@@ -706,7 +706,9 @@
     "deletedProjectBanner": "Este proyecto fue eliminado y solo lo ven los admins. Para recuperarlo, usa Admin › Estimaciones eliminadas.",
     "deletedVersionBanner": "Esta versión fue eliminada y solo la ven los admins. Para recuperarla, usa Admin › Estimaciones eliminadas.",
     "shortcutFilledHint_one": "El atajo está completando {{count}} ítem.",
-    "shortcutFilledHint_other": "El atajo está completando {{count}} ítems."
+    "shortcutFilledHint_other": "El atajo está completando {{count}} ítems.",
+    "migrationFromAE": "Discovery de la Calculadora AE (V{{version}}, #{{id}})",
+    "migrationHoursMissing": "Migración sin horas: complete el total en la línea \"{{item}}\" (ajuste manual)."
   },
   "errors": {
     "aeClientNameRequired": "Ingresa el nombre del cliente antes de guardar.",
@@ -2250,7 +2252,8 @@
     "unmappedTitle_one": "{{count}} línea de la Calculadora sin ítem correspondiente en la biblioteca",
     "unmappedTitle_other": "{{count}} líneas de la Calculadora sin ítem correspondiente en la biblioteca",
     "unmappedHint": "Completa esos ítems a mano en el editor, o vincula las horas de la Calculadora a ítems de la biblioteca en Admin › Calculadora AE › Números.",
-    "open": "Abrir estimación"
+    "open": "Abrir estimación",
+    "migrationCopyFailed": "No se pudo guardar el resumen de la migración en esta versión."
   },
   "deletedAdmin": {
     "title": "Estimaciones eliminadas",

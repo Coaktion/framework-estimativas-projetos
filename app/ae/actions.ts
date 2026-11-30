@@ -5,7 +5,15 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
-import { needsSCWithMigration, normalizeMigration } from "@/lib/migration";
+import {
+  AE_MIGRATION_DATA_KEY,
+  MIGRATION_SCOPE_CATEGORY,
+  migrationScopeLines,
+  needsSCWithMigration,
+  normalizeMigration,
+  writeAeMigrationCopy,
+} from "@/lib/migration";
+import { safeJsonParse } from "@/lib/framework-estimate";
 
 /**
  * Erro de salvamento com detalhes suficientes para o usuário reportar.
@@ -270,6 +278,20 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
     const result = calculateAEEstimate(inputs, config);
     const mapped = aeToFrameworkItems({ estimate: result, inputs, config, library, deploymentType: data?.deploymentType });
 
+    // Migração: o módulo "Migração de dados" entra no escopo com as linhas do
+    // discovery do AE; item que não existir na biblioteca volta como não mapeado.
+    const aeMigration = normalizeMigration(data?.migration);
+    const migrationPackages = aeMigration.enabled
+      ? await prisma.package.findMany({
+          where: { categoryName: MIGRATION_SCOPE_CATEGORY, isActive: true },
+          select: { id: true, name: true },
+        })
+      : [];
+    const migrationLines = migrationScopeLines(
+      aeMigration,
+      Object.fromEntries(migrationPackages.map((p) => [p.name, p.id])),
+    );
+
     const origin = (process.env.NEXTAUTH_URL || process.env.URL || '').replace(/\/+$/, '');
     const ctx = { user: { id: String(user.id), email: String(user.email || ''), name: user.name || null, role: String(user.role || ''), isAdmin, apiKeyId: 0 }, origin };
     const projectId = target.mode === 'new'
@@ -283,21 +305,38 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
       plan: mapped.plan,
       sku: mapped.sku,
       deploymentType: mapped.deploymentType,
-      items: mapped.items.map((i) => ({ id: i.id, quantity: i.quantity })),
+      items: [...mapped.items.map((i) => ({ id: i.id, quantity: i.quantity })), ...migrationLines.items],
       customItems: [],
       marketplaceApps: [],
-      modules: [],
+      modules: aeMigration.enabled ? [MIGRATION_SCOPE_CATEGORY] : [],
       zohoLink: estimate.zohoLink || undefined,
     } as any);
+    // Cópia do discovery na versão: o SC e o Dev a veem no editor de escopo, e
+    // ela segue nas próximas versões (o editor preserva chaves que não conhece).
+    // A versão já existe: se gravar a cópia falhar, a estimativa continua valendo
+    // (com aviso), para não criar outra versão numa nova tentativa.
+    const warnings = [...(created.warnings || [])];
+    if (aeMigration.enabled) {
+      try {
+        const saved = await prisma.projectVersion.findUnique({ where: { id: created.version.id }, select: { data: true } });
+        const versionData = safeJsonParse<Record<string, unknown> | null>(saved?.data, null);
+        if (!versionData) throw new Error('dados da versão ilegíveis');
+        versionData[AE_MIGRATION_DATA_KEY] = writeAeMigrationCopy({ estimateId: estimate.id, version, discovery: aeMigration });
+        await prisma.projectVersion.update({ where: { id: created.version.id }, data: { data: JSON.stringify(versionData) } });
+      } catch (e) {
+        console.error('[ae→estimate] cópia do discovery de migração', e);
+        warnings.push(getServerT()('aeToEstimate.migrationCopyFailed'));
+      }
+    }
     revalidatePath('/sc');
     return {
       ok: true as const,
       projectId,
       versionId: created.version.id,
       url: `/sc/project/${projectId}?version_id=${created.version.id}`,
-      itemCount: mapped.items.length,
-      unmapped: mapped.unmapped,
-      warnings: created.warnings,
+      itemCount: mapped.items.length + migrationLines.items.length,
+      unmapped: [...mapped.unmapped, ...migrationLines.unmapped.map((source) => ({ source, quantity: 1 }))],
+      warnings,
       totalHours: created.grandTotal,
     };
   } catch (e: any) {

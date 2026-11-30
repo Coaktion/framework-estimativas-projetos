@@ -15,6 +15,12 @@ import {
   migrationHasAttachments,
   migrationHasCustomFields,
   migrationHasMessages,
+  MIGRATION_SCOPE_CATEGORY,
+  MIGRATION_SCOPE_ITEMS,
+  migrationScopeLines,
+  writeAeMigrationCopy,
+  readAeMigrationCopy,
+  isMigrationHoursMissing,
   missingMigrationFields,
   needsSCWithMigration,
   normalizeMigration,
@@ -226,6 +232,84 @@ test('migração só de artigos ainda pergunta sobre anexos, mas não sobre mens
   });
   assert.equal(comAnexos.hasAttachments, true);
   assert.equal(comAnexos.attachmentsGb, 5);
+});
+
+const scopeIds: Record<string, number> = {
+  [MIGRATION_SCOPE_ITEMS.technical]: 100,
+  [MIGRATION_SCOPE_ITEMS.delta]: 101,
+};
+
+test('migrationScopeLines: sem delta nem exceções, só a estimativa técnica', () => {
+  assert.deepEqual(migrationScopeLines(complete(), scopeIds), {
+    items: [{ id: 100, quantity: 1 }],
+    unmapped: [],
+  });
+});
+
+test('migrationScopeLines: delta vira linha; exceções ficam só no discovery', () => {
+  const m = { ...complete(), needsDelta: true, exceptions: ['csat' as const, 'sla' as const] };
+  assert.deepEqual(migrationScopeLines(m, scopeIds), {
+    items: [
+      { id: 100, quantity: 1 },
+      { id: 101, quantity: 1 },
+    ],
+    unmapped: [],
+  });
+  assert.deepEqual(Object.keys(MIGRATION_SCOPE_ITEMS).sort(), ['delta', 'technical']);
+});
+
+test('migrationScopeLines: item que não existe na biblioteca vai para unmapped', () => {
+  const m = { ...complete(), needsDelta: true };
+  const r = migrationScopeLines(m, { [MIGRATION_SCOPE_ITEMS.technical]: 100 });
+  assert.deepEqual(r.items, [{ id: 100, quantity: 1 }]);
+  assert.deepEqual(r.unmapped, [MIGRATION_SCOPE_ITEMS.delta]);
+});
+
+test('migrationScopeLines: sem migração, nada entra no escopo', () => {
+  assert.deepEqual(migrationScopeLines({ ...complete(), enabled: false }, scopeIds), {
+    items: [],
+    unmapped: [],
+  });
+});
+
+test('cópia do discovery na versão do escopo: grava, lê e ignora o que estiver torto', () => {
+  const copy = { estimateId: 12, version: 3, discovery: complete() };
+  assert.deepEqual(readAeMigrationCopy({ ae_migration: writeAeMigrationCopy(copy) }), copy);
+  assert.equal(readAeMigrationCopy({ ae_migration: '{x' }), null);
+  assert.equal(readAeMigrationCopy({}), null);
+  assert.equal(readAeMigrationCopy(null), null);
+  assert.deepEqual(
+    readAeMigrationCopy({ ae_migration: JSON.stringify({ discovery: complete() }) }),
+    {
+      estimateId: 0,
+      version: 1,
+      discovery: complete(),
+    },
+  );
+  const off = writeAeMigrationCopy({ ...copy, discovery: { ...complete(), enabled: false } });
+  assert.equal(readAeMigrationCopy({ ae_migration: off }), null);
+});
+
+test('isMigrationHoursMissing: só avisa com o módulo marcado e sem ajuste manual > 0', () => {
+  const area = `check_area_${MIGRATION_SCOPE_CATEGORY}`;
+  assert.equal(isMigrationHoursMissing({}, 100), false);
+  assert.equal(isMigrationHoursMissing({ [area]: 'on' }, 100), true);
+  assert.equal(
+    isMigrationHoursMissing(
+      { [area]: 'on', item_override_check_100: 'on', item_override_val_100: '0' },
+      100,
+    ),
+    true,
+  );
+  assert.equal(
+    isMigrationHoursMissing(
+      { [area]: 'on', item_override_check_100: 'on', item_override_val_100: '40' },
+      100,
+    ),
+    false,
+  );
+  assert.equal(isMigrationHoursMissing({ [area]: 'on' }, null), false);
+  assert.equal(isMigrationHoursMissing({ [area]: 'on', item_override_val_100: '40' }, 100), true);
 });
 
 test('histórico de conversas: no "sim" a média de mensagens é obrigatória', () => {

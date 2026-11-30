@@ -3,8 +3,9 @@
  *
  * O AE registra, junto com a estimativa, o discovery de uma migração de dados
  * para o Zendesk (perguntas do Playbook do AE: volumetria + as cinco perguntas
- * que mudam o esforço + exceções). Estimativa com migração sempre exige SC, que
- * faz a cotação.
+ * que mudam o esforço + exceções). A cotação é feita pelo SC no escopo de
+ * estimativa, no módulo "Migração de dados" da biblioteca: o "levar para
+ * Estimativa" cria as linhas do módulo e grava uma cópia do discovery na versão.
  *
  * Tudo o que o AE preenche viaja dentro do JSON da estimativa (`data.migration`),
  * sem coluna nova em AEEstimate.
@@ -344,6 +345,94 @@ export function normalizeMigration(raw: unknown): MigrationDiscovery {
 export function hasMigration(data: unknown): boolean {
   const m = (data as any)?.migration;
   return Boolean(m && typeof m === 'object' && m.enabled);
+}
+
+/* -------------------------------------------------------------------------- */
+/*                 Migração no escopo do SC (módulo da biblioteca)            */
+/* -------------------------------------------------------------------------- */
+
+/** Categoria raiz criada pela migration `18_migration_scope_module`. */
+export const MIGRATION_SCOPE_CATEGORY = 'Migração de dados';
+
+/** Nomes dos itens do módulo, iguais aos da migration (o código os acha por nome). */
+export const MIGRATION_SCOPE_ITEMS = {
+  technical: 'Migração de dados: estimativa técnica',
+  delta: 'Migração: carga delta no go-live',
+} as const;
+
+export type MigrationScopeLine = { id: number; quantity: number };
+
+/**
+ * Linhas do módulo "Migração de dados" que o "levar para Estimativa" cria a
+ * partir do discovery do AE: a estimativa técnica (0h, o SC ou o Dev preenche o
+ * total) e a carga delta, se marcada. As exceções ficam só no discovery (o SC
+ * as vê no resumo e cobra no total). Item que não existe na biblioteca
+ * (renomeado ou desativado no Admin) volta em `unmapped`.
+ */
+export function migrationScopeLines(
+  m: MigrationDiscovery,
+  packageIdByName: Record<string, number>,
+): { items: MigrationScopeLine[]; unmapped: string[] } {
+  if (!m.enabled) return { items: [], unmapped: [] };
+  const names = [
+    MIGRATION_SCOPE_ITEMS.technical,
+    ...(m.needsDelta ? [MIGRATION_SCOPE_ITEMS.delta] : []),
+  ];
+  const items: MigrationScopeLine[] = [];
+  const unmapped: string[] = [];
+  for (const name of names) {
+    const id = packageIdByName[name];
+    if (id === undefined) unmapped.push(name);
+    else items.push({ id, quantity: 1 });
+  }
+  return { items, unmapped };
+}
+
+/** Chave, no `data` da versão do escopo, da cópia do discovery do AE. */
+export const AE_MIGRATION_DATA_KEY = 'ae_migration';
+
+export type AeMigrationCopy = {
+  estimateId: number;
+  version: number;
+  discovery: MigrationDiscovery;
+};
+
+export function writeAeMigrationCopy(copy: AeMigrationCopy): string {
+  return JSON.stringify(copy);
+}
+
+/** Cópia gravada na versão; `null` se não houver, estiver torta ou sem migração. */
+export function readAeMigrationCopy(
+  data: Record<string, unknown> | null | undefined,
+): AeMigrationCopy | null {
+  const raw = data?.[AE_MIGRATION_DATA_KEY];
+  if (typeof raw !== 'string') return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const p = (parsed ?? {}) as Partial<Record<keyof AeMigrationCopy, unknown>>;
+  const discovery = normalizeMigration(p.discovery);
+  if (!discovery.enabled) return null;
+  return {
+    estimateId: Number(p.estimateId) || 0,
+    version: Number(p.version) || 1,
+    discovery,
+  };
+}
+
+/** Módulo marcado e a estimativa técnica ainda sem ajuste manual com horas. */
+export function isMigrationHoursMissing(
+  data: Record<string, unknown>,
+  technicalItemId: number | null,
+): boolean {
+  if (technicalItemId === null) return false;
+  if (data[`check_area_${MIGRATION_SCOPE_CATEGORY}`] !== 'on') return false;
+  const overridden = data[`item_override_check_${technicalItemId}`] === 'on';
+  const hours = parseFloat(String(data[`item_override_val_${technicalItemId}`] ?? ''));
+  return !(overridden && hours > 0);
 }
 
 /**

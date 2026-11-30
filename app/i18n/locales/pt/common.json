@@ -706,7 +706,9 @@
     "deletedProjectBanner": "Este projeto foi excluído e só aparece para admins. Para trazê-lo de volta, use Admin › Estimativas excluídas.",
     "deletedVersionBanner": "Esta versão foi excluída e só aparece para admins. Para trazê-la de volta, use Admin › Estimativas excluídas.",
     "shortcutFilledHint_one": "O atalho está preenchendo {{count}} item.",
-    "shortcutFilledHint_other": "O atalho está preenchendo {{count}} itens."
+    "shortcutFilledHint_other": "O atalho está preenchendo {{count}} itens.",
+    "migrationFromAE": "Discovery da Calculadora AE (V{{version}}, #{{id}})",
+    "migrationHoursMissing": "Migração sem horas: preencha o total na linha \"{{item}}\" (ajuste manual)."
   },
   "errors": {
     "aeClientNameRequired": "Informe o nome do cliente antes de salvar.",
@@ -2250,7 +2252,8 @@
     "unmappedTitle_one": "{{count}} linha da Calculadora sem item correspondente na biblioteca",
     "unmappedTitle_other": "{{count}} linhas da Calculadora sem item correspondente na biblioteca",
     "unmappedHint": "Preencha esses itens à mão no editor, ou vincule as horas da Calculadora a itens da biblioteca em Admin › Calculadora AE › Números.",
-    "open": "Abrir estimativa"
+    "open": "Abrir estimativa",
+    "migrationCopyFailed": "Não foi possível guardar o resumo da migração nesta versão."
   },
   "deletedAdmin": {
     "title": "Estimativas excluídas",

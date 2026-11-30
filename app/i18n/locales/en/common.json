@@ -706,7 +706,9 @@
     "deletedProjectBanner": "This project was deleted and is only visible to admins. To bring it back, use Admin › Deleted estimates.",
     "deletedVersionBanner": "This version was deleted and is only visible to admins. To bring it back, use Admin › Deleted estimates.",
     "shortcutFilledHint_one": "This shortcut is filling in {{count}} item.",
-    "shortcutFilledHint_other": "This shortcut is filling in {{count}} items."
+    "shortcutFilledHint_other": "This shortcut is filling in {{count}} items.",
+    "migrationFromAE": "Discovery from the AE Calculator (V{{version}}, #{{id}})",
+    "migrationHoursMissing": "Migration without hours: fill in the total on the \"{{item}}\" line (manual adjustment)."
   },
   "errors": {
     "aeClientNameRequired": "Enter the client name before saving.",
@@ -2250,7 +2252,8 @@
     "unmappedTitle_one": "{{count}} Calculator line has no matching library item",
     "unmappedTitle_other": "{{count}} Calculator lines have no matching library item",
     "unmappedHint": "Fill those items in by hand in the editor, or bind the Calculator hours to library items in Admin › AE Calculator › Numbers.",
-    "open": "Open estimate"
+    "open": "Open estimate",
+    "migrationCopyFailed": "Could not save the migration summary in this version."
   },
   "deletedAdmin": {
     "title": "Deleted estimates",

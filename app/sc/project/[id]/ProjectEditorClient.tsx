@@ -42,6 +42,8 @@ import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
 import { renameProjectAction } from '../../actions';
 import { deleteProjectVersionAction, updateVersionDescriptionAction } from './actions';
 import { useSession } from 'next-auth/react';
+import MigrationSummary from '@/components/MigrationSummary';
+import { isMigrationHoursMissing, MIGRATION_SCOPE_ITEMS, readAeMigrationCopy } from '@/lib/migration';
 import {
   appliedCount, reconcileShortcuts, shortcutFlagKey, shortcutName, turnOffShortcut, type EditorShortcut,
 } from '@/lib/editor-shortcuts';
@@ -648,6 +650,15 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   const allPackages = useMemo<any[]>(() => {
     return Object.values(packagesByCategory).flat() as any[];
   }, [packagesByCategory]);
+
+  // Migração vinda da Calculadora AE: o discovery (cópia gravada no "Criar
+  // estimativa") e o aviso enquanto a estimativa técnica não tem horas.
+  const aeMigration = useMemo(() => readAeMigrationCopy(formData), [formData]);
+  const migrationTechnicalItemId = useMemo<number | null>(
+    () => allPackages.find((p: any) => p.name === MIGRATION_SCOPE_ITEMS.technical)?.id ?? null,
+    [allPackages],
+  );
+  const migrationHoursMissing = isMigrationHoursMissing(formData || {}, migrationTechnicalItemId);
 
   const packageRootCategoryById = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -2622,6 +2633,20 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         </div>
       )}
 
+      {migrationHoursMissing && (
+        <div role="status" className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-3xl px-6 py-4 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-label text-amber-800 dark:text-amber-200">{t('editor.migrationHoursMissing', { item: packageNameById(migrationTechnicalItemId) })}</p>
+        </div>
+      )}
+
+      {aeMigration && (
+        <MigrationSummary
+          migration={aeMigration.discovery}
+          subtitle={t('editor.migrationFromAE', { version: aeMigration.version, id: aeMigration.estimateId })}
+        />
+      )}
+
       {!priceSnapshot && currentVersion && Number(currentVersion.totalHours) > 0 && !isDirty
         && Math.abs(Number(totals.grandTotal) - Number(currentVersion.totalHours)) >= 0.5 && (
         <div role="status" className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-3xl px-6 py-4 flex items-start gap-3">
@@ -4155,6 +4180,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
               <div>
                 <h3 id="save-version-title" className="text-brand-dark dark:text-[color:var(--text-main)] font-heading text-section">{t('editor.saveDialogTitle')}</h3>
                 <p className="text-slate-500 dark:text-[color:var(--text-muted)] text-body mt-1">{t('editor.saveDialogSubtitle')}</p>
+                {migrationHoursMissing && (
+                  <p role="status" className="mt-3 text-label text-amber-700 dark:text-amber-300">{t('editor.migrationHoursMissing', { item: packageNameById(migrationTechnicalItemId) })}</p>
+                )}
               </div>
               <button
                 type="button"
