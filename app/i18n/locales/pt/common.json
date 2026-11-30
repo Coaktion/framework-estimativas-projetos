@@ -331,7 +331,10 @@
     "viewingAs": "Visualizando como {{segment}}",
     "voiceConfig": "Configuração de Voice",
     "wfmConfig": "Configuração de WFM",
-    "workshopOf": "Workshop: {{module}}"
+    "workshopOf": "Workshop: {{module}}",
+    "migrationRow": "Migração de dados: {{platform}} (cotada pelo SC)",
+    "migrationRowNoPlatform": "Migração de dados (cotada pelo SC)",
+    "pendingSC": "SC"
   },
   "aeValidation": {
     "channelQtyZero": "Pelo menos um canal selecionado precisa ter quantidade maior que zero.",
@@ -2414,5 +2417,94 @@
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Atalhos",
     "area_deletedEstimates": "Estimativas excluídas"
+  },
+  "migration": {
+    "sectionTitle": "Migração de dados",
+    "sectionHint": "Discovery para o time técnico estimar a migração. Não entra no total da Calculadora.",
+    "enable": "Inclui migração",
+    "selectPlatform": "Selecione a plataforma",
+    "select": "Selecione",
+    "guideTitle": "Guia de levantamento para enviar ao cliente",
+    "guideHint": "Mostra ao cliente como levantar volume, estrutura e amostra desta plataforma, sem pedir acesso ao ambiente dele. Escolha o idioma do cliente.",
+    "guideNoConnector": "Ainda não temos conector para esta plataforma: o cliente começa por uma amostra em CSV.",
+    "blockA": "Volumetria",
+    "blockB": "O que muda o esforço",
+    "blockC": "O cliente também quer migrar…?",
+    "periodPlaceholder": "Todo o histórico, ou a partir de MM/AAAA",
+    "notesPlaceholder": "Contexto da conversa com o cliente",
+    "missing": "Falta preencher para o time técnico estimar: {{fields}}.",
+    "ready": "Discovery completo: o time técnico já consegue estimar.",
+    "playbookLink": "Ver o kit de migração",
+    "access": {
+      "api": "API (token de leitura)",
+      "file": "Export de arquivo",
+      "documents": "Documentos (PDF)",
+      "tbd": "A definir"
+    },
+    "entities": {
+      "tickets": "Tickets",
+      "users": "Usuários",
+      "organizations": "Organizações",
+      "articles": "Artigos"
+    },
+    "dataQuality": {
+      "good": "Boa",
+      "medium": "Média",
+      "poor": "Ruim",
+      "unknown": "Desconhecida"
+    },
+    "exceptions": {
+      "csat": "CSAT",
+      "side_conversations": "Side conversations",
+      "sla": "SLA",
+      "problem_incident": "Problema e incidente",
+      "custom_objects": "Objetos personalizados",
+      "multiple_destinations": "Múltiplos destinos",
+      "multilingual_hc": "Help Center multi-idioma"
+    },
+    "guideStatus": {
+      "not_sent": "Não enviado",
+      "sent": "Enviado",
+      "data_received": "Dados recebidos"
+    },
+    "fields": {
+      "platform": "Plataforma de origem",
+      "platformOther": "Nome e versão da plataforma",
+      "access": "Forma de acesso aos dados",
+      "entities": "O que migrar",
+      "tickets": "Qtd. de tickets",
+      "users": "Qtd. de usuários",
+      "organizations": "Qtd. de organizações",
+      "articles": "Qtd. de artigos",
+      "period": "Período a migrar",
+      "avgMessagesPerTicket": "Média de mensagens por ticket",
+      "attachmentsGb": "Volume de anexos (GB)",
+      "customFields": "Qtd. de campos personalizados",
+      "dataQuality": "Qualidade dos dados",
+      "testCycles": "Ciclos de teste esperados",
+      "needsDelta": "Carga complementar no go-live (delta)",
+      "guideStatus": "Guia de levantamento",
+      "notes": "Observações",
+      "hasAttachments": "Migrar anexos?",
+      "migratesConversations": "Vai ter migração do histórico de conversas?"
+    },
+    "summary": {
+      "attachments": "Anexos",
+      "extras": "Itens extras",
+      "conversations": "Histórico de conversas",
+      "conversationsYes": "Sim · {{avg}} mensagens por ticket"
+    },
+    "blockCHint": "Itens fora da migração padrão: cada um soma horas na avaliação técnica.",
+    "exceptionHints": {
+      "csat": "Avaliações de satisfação dos tickets",
+      "side_conversations": "Conversas paralelas registradas nos tickets",
+      "sla": "Histórico de SLA (metas cumpridas e violadas)",
+      "problem_incident": "Vínculos entre tickets de problema e seus incidentes",
+      "custom_objects": "Registros de objetos personalizados",
+      "multiple_destinations": "Dados divididos entre mais de uma instância ou marca",
+      "multilingual_hc": "Artigos em mais de um idioma"
+    },
+    "needsSCReason": "Inclui migração de dados: o SC avalia e, se precisar, envolve um Dev.",
+    "guideLanguageHint": "Abrir o guia em {{lang}}"
   }
 }

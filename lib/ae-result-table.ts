@@ -4,6 +4,7 @@ import {
   type AEEstimateResult,
   type AEInputData,
 } from './ae-engine';
+import { migrationPlatform, normalizeMigration } from './migration';
 
 /**
  * Monta a tabela de resultado da Calculadora AE a partir da SAÍDA DO ENGINE.
@@ -26,6 +27,8 @@ export interface AETableRow {
   qty: number;
   unitHours: number;
   hours: number;
+  /** Linha sem horas na Calculadora: quem cota é o SC (ex.: migração). */
+  pendingSC?: boolean;
 }
 
 export interface AETableSection {
@@ -33,6 +36,8 @@ export interface AETableSection {
   title: string;
   rows: AETableRow[];
   subtotal: number;
+  /** Seção cotada pelo SC: o subtotal aparece como "SC", não como 0h. */
+  pendingSC?: boolean;
 }
 
 type TFunc = (key: string, params?: Record<string, any>) => string;
@@ -82,10 +87,37 @@ function section(
   return { key, title, rows: kept, subtotal };
 }
 
+/**
+ * A migração não soma horas na Calculadora (o SC cota no escopo), mas entra na
+ * lista de itens considerados para o AE ver que ela foi registrada.
+ */
+export function migrationResultSection(migration: unknown, t: TFunc): AETableSection | null {
+  const m = normalizeMigration(migration);
+  if (!m.enabled) return null;
+  // "Outra" sem nome cai no rótulo sem plataforma (o label "Outra" é fixo em pt).
+  const platform = m.platform === 'other' ? m.platformOther : migrationPlatform(m.platform)?.label ?? '';
+  return {
+    key: 'migration',
+    title: t('migration.sectionTitle'),
+    rows: [
+      {
+        label: platform ? t('aeTable.migrationRow', { platform }) : t('aeTable.migrationRowNoPlatform'),
+        qty: 1,
+        unitHours: 0,
+        hours: 0,
+        pendingSC: true,
+      },
+    ],
+    subtotal: 0,
+    pendingSC: true,
+  };
+}
+
 export function buildAEResultTable(
   estimation: AEEstimateResult | null | undefined,
   inputs: Partial<AEInputData> | null | undefined,
   t: TFunc,
+  migration?: unknown,
 ): { sections: AETableSection[]; lineItemTotal: number; grandTotal: number } {
   if (!estimation) return { sections: [], lineItemTotal: 0, grandTotal: 0 };
 
@@ -292,6 +324,9 @@ export function buildAEResultTable(
       estimation.commTechHours +
       estimation.gpHours,
   });
+
+  const migrationSection = migrationResultSection(migration, t);
+  if (migrationSection) sections.push(migrationSection);
 
   return {
     sections: sections.filter((s) => s.rows.length > 0),

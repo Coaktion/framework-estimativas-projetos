@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
+import { needsSCWithMigration, normalizeMigration } from "@/lib/migration";
 
 /**
  * Erro de salvamento com detalhes suficientes para o usuário reportar.
@@ -83,11 +84,17 @@ export async function saveAEEstimateAction(formData: any): Promise<AESaveResult>
     version: forcedVersion,
     aeConfigId,
     aeNumbers,
+    migration,
   } = formData;
 
   if (!String(clientName || '').trim()) {
     return saveError('validation', getServerT()('errors.aeClientNameRequired'));
   }
+
+  // Discovery de migração do AE (lib/migration.ts). Normalizado aqui porque
+  // o payload vem do cliente; migração ligada sempre exige SC.
+  const savedMigration = normalizeMigration(migration);
+  const savedNeedsSC = needsSCWithMigration(Boolean(needsSC), { migration: savedMigration });
 
   const userId = parseInt(session.user.id);
   const userSession = session.user as any;
@@ -178,9 +185,10 @@ export async function saveAEEstimateAction(formData: any): Promise<AESaveResult>
       aeConfigId: aeConfigId ?? null,
       // Retrato das horas efetivas do cálculo (biblioteca + ajustes manuais).
       aeNumbers: aeNumbers && typeof aeNumbers === 'object' ? aeNumbers : null,
+      migration: savedMigration,
     }),
     resultHours,
-    needsSC,
+    needsSC: savedNeedsSC,
     createdBy: userId,
   };
 

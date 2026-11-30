@@ -331,7 +331,10 @@
     "viewingAs": "Viewing as {{segment}}",
     "voiceConfig": "Voice configuration",
     "wfmConfig": "WFM configuration",
-    "workshopOf": "Workshop: {{module}}"
+    "workshopOf": "Workshop: {{module}}",
+    "migrationRow": "Data migration: {{platform}} (quoted by the SC)",
+    "migrationRowNoPlatform": "Data migration (quoted by the SC)",
+    "pendingSC": "SC"
   },
   "aeValidation": {
     "channelQtyZero": "At least one selected channel must have a quantity greater than zero.",
@@ -2414,5 +2417,94 @@
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Shortcuts",
     "area_deletedEstimates": "Deleted estimates"
+  },
+  "migration": {
+    "sectionTitle": "Data migration",
+    "sectionHint": "Discovery for the tech team to estimate the migration. Not added to the Calculator total.",
+    "enable": "Includes migration",
+    "selectPlatform": "Select the platform",
+    "select": "Select",
+    "guideTitle": "Discovery guide to send to the client",
+    "guideHint": "Shows the client how to gather volume, structure and a sample from this platform, without asking for access to their environment. Pick the client's language.",
+    "guideNoConnector": "No connector for this platform yet: the client starts with a CSV sample.",
+    "blockA": "Volume",
+    "blockB": "What changes the effort",
+    "blockC": "Does the client also want to migrate…?",
+    "periodPlaceholder": "Full history, or from MM/YYYY",
+    "notesPlaceholder": "Context from the conversation with the client",
+    "missing": "Still needed for the tech team to estimate: {{fields}}.",
+    "ready": "Discovery complete: the tech team can estimate.",
+    "playbookLink": "Open the migration kit",
+    "access": {
+      "api": "API (read token)",
+      "file": "File export",
+      "documents": "Documents (PDF)",
+      "tbd": "To be defined"
+    },
+    "entities": {
+      "tickets": "Tickets",
+      "users": "Users",
+      "organizations": "Organizations",
+      "articles": "Articles"
+    },
+    "dataQuality": {
+      "good": "Good",
+      "medium": "Medium",
+      "poor": "Poor",
+      "unknown": "Unknown"
+    },
+    "exceptions": {
+      "csat": "CSAT",
+      "side_conversations": "Side conversations",
+      "sla": "SLA",
+      "problem_incident": "Problem and incident",
+      "custom_objects": "Custom objects",
+      "multiple_destinations": "Multiple destinations",
+      "multilingual_hc": "Multilingual Help Center"
+    },
+    "guideStatus": {
+      "not_sent": "Not sent",
+      "sent": "Sent",
+      "data_received": "Data received"
+    },
+    "fields": {
+      "platform": "Source platform",
+      "platformOther": "Platform name and version",
+      "access": "Data access",
+      "entities": "What to migrate",
+      "tickets": "Tickets",
+      "users": "Users",
+      "organizations": "Organizations",
+      "articles": "Articles",
+      "period": "Period to migrate",
+      "avgMessagesPerTicket": "Avg. messages per ticket",
+      "attachmentsGb": "Attachments volume (GB)",
+      "customFields": "Custom fields",
+      "dataQuality": "Data quality",
+      "testCycles": "Expected test cycles",
+      "needsDelta": "Delta load at go-live",
+      "guideStatus": "Discovery guide",
+      "notes": "Notes",
+      "hasAttachments": "Migrate attachments?",
+      "migratesConversations": "Will the conversation history be migrated?"
+    },
+    "summary": {
+      "attachments": "Attachments",
+      "extras": "Extra items",
+      "conversations": "Conversation history",
+      "conversationsYes": "Yes · {{avg}} messages per ticket"
+    },
+    "blockCHint": "Items outside the standard migration: each one adds hours to the technical assessment.",
+    "exceptionHints": {
+      "csat": "Satisfaction ratings on tickets",
+      "side_conversations": "Side conversations recorded on tickets",
+      "sla": "SLA history (achieved and breached targets)",
+      "problem_incident": "Links between problem tickets and their incidents",
+      "custom_objects": "Custom object records",
+      "multiple_destinations": "Data split across more than one instance or brand",
+      "multilingual_hc": "Articles in more than one language"
+    },
+    "needsSCReason": "Includes data migration: the SC reviews it and brings in a Dev if needed.",
+    "guideLanguageHint": "Open the guide in {{lang}}"
   }
 }
