@@ -5,6 +5,8 @@ import { useLanguage } from '@/components/LanguageProvider';
 import { canUseSeTools, canViewExecutiveReport } from '@/lib/segments';
 import AEResultTable from '@/components/AEResultTable';
 import AEInputsSummary from '@/components/AEInputsSummary';
+import MigrationSummary from '@/components/MigrationSummary';
+import { needsSCWithMigration } from '@/lib/migration';
 import AEToEstimateButton from '@/components/AEToEstimateButton';
 import AEConfigVersionNotice, { type AEConfigInfo } from '@/components/AEConfigVersionNotice';
 import ExportPreview from '@/components/ExportPreview';
@@ -129,7 +131,7 @@ export default function AEViewClient(props: any) {
       ? {
           ...raw,
           total: raw.totalHours,
-          needsSC: raw.requiresSalesEngineer,
+          needsSC: needsSCWithMigration(raw.requiresSalesEngineer, data),
           variables: {
             discovery: raw.discoveryHours,
             validation: raw.validationHours,
@@ -174,13 +176,13 @@ export default function AEViewClient(props: any) {
   const exportPreviewRef = useRef<HTMLDivElement>(null);
 
   const exportDocument = useMemo<ExportDocument>(() => {
-    const table = buildAEResultTable(engineResult, engineInputs, t);
+    const table = buildAEResultTable(engineResult, engineInputs, t, data?.migration);
     const rows = table.sections.flatMap((section) => section.rows.map((row) => ({
       section: section.title,
       item: row.label,
       quantity: row.qty,
-      unitHours: row.unitHours,
-      total: row.hours,
+      unitHours: row.pendingSC ? null : row.unitHours,
+      total: row.pendingSC ? t('aeTable.pendingSC') : row.hours,
     })));
     const columns: ExportDocument['columns'] = itemsOnly
       ? [{ key: 'section', label: t('aeReport.block'), width: 36 }, { key: 'item', label: t('aeTable.item'), width: 60 }]
@@ -219,7 +221,7 @@ export default function AEViewClient(props: any) {
       grandTotalNote: t('aeView.consultSC'),
       hoursUnit: t('common.hours'),
     };
-  }, [engineResult, engineInputs, t, itemsOnly, language, clientName, version, needsSCFinal, dateLocale, inputDetails, total]);
+  }, [engineResult, engineInputs, t, itemsOnly, language, clientName, version, needsSCFinal, dateLocale, inputDetails, total, data?.migration]);
 
   const handleExport = async (format: ExportFormat) => {
     setIsExportMenuOpen(false);
@@ -629,10 +631,15 @@ export default function AEViewClient(props: any) {
       ) : null}
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xl p-8 md:p-10 mb-8">
-        <AEResultTable estimation={engineResult} inputs={engineInputs} />
+        <AEResultTable estimation={engineResult} inputs={engineInputs} migration={data?.migration} />
       </div>
 
       <AEInputsSummary details={inputDetails} />
+
+      {/* Módulo Migração: o discovery do AE (o SC cota a migração no escopo). */}
+      <div className="mt-8">
+        <MigrationSummary migration={data?.migration} />
+      </div>
 
       {sessionIsAdmin && aeConfigInfo && <AEConfigVersionNotice info={aeConfigInfo} dateLocale={dateLocale} />}
 
