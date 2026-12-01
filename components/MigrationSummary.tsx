@@ -45,8 +45,8 @@ export default function MigrationSummary({ migration, subtitle }: Props) {
       t('migration.fields.platform'),
       platform
         ? m.platform === 'other'
-          ? `${platform.label}: ${m.platformOther || '—'}`
-          : platform.label
+          ? `${t(`migration.platforms.${platform.key}`)}: ${m.platformOther || '—'}`
+          : t(`migration.platforms.${platform.key}`)
         : '—',
     ],
     [t('migration.fields.access'), t(`migration.access.${m.access}`)],

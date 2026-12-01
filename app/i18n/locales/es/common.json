@@ -2448,6 +2448,16 @@
       "documents": "Documentos (PDF)",
       "tbd": "A definir"
     },
+    "platforms": {
+      "zendesk": "Zendesk",
+      "intercom": "Intercom",
+      "osticket": "osTicket",
+      "bmc_helix": "BMC Helix (base de conocimiento)",
+      "freshdesk": "Freshdesk",
+      "salesforce": "Salesforce Service Cloud",
+      "jira_sm": "Jira Service Management",
+      "other": "Otra"
+    },
     "entities": {
       "tickets": "Tickets",
       "users": "Usuarios",

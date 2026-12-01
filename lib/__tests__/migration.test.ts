@@ -6,7 +6,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EMPTY_MIGRATION,
-  hasMigration,
   MIGRATION_GUIDES,
   MIGRATION_PLAYBOOK_URL,
   migrationGuideLanguage,
@@ -81,9 +80,10 @@ test('missingMigrationFields: artigos só são cobrados quando a entidade está 
   assert.ok(missingMigrationFields(other).includes('platformOther'));
 });
 
-test('hasMigration e guias por plataforma', () => {
-  assert.equal(hasMigration({ migration: { enabled: true } }), true);
-  assert.equal(hasMigration({}), false);
+test('needsSCWithMigration: migração habilitada exige SC mesmo abaixo dos limites', () => {
+  assert.equal(needsSCWithMigration(false, { migration: { enabled: true } }), true);
+  assert.equal(needsSCWithMigration(false, {}), false);
+  assert.equal(needsSCWithMigration(true, {}), true);
 });
 
 test('anexos e média de mensagens: JSON antigo vira sim/não sem quebrar', () => {

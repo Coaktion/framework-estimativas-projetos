@@ -17,7 +17,7 @@ test('migração ligada vira uma seção com uma linha "cotada pelo SC", sem hor
     title: 'migration.sectionTitle',
     rows: [
       {
-        label: 'aeTable.migrationRow({"platform":"Zendesk"})',
+        label: 'aeTable.migrationRow({"platform":"migration.platforms.zendesk"})',
         qty: 1,
         unitHours: 0,
         hours: 0,
@@ -27,6 +27,14 @@ test('migração ligada vira uma seção com uma linha "cotada pelo SC", sem hor
     subtotal: 0,
     pendingSC: true,
   });
+});
+
+test('plataforma conhecida usa o nome traduzido pela chave i18n', () => {
+  const s = migrationResultSection({ enabled: true, platform: 'bmc_helix' }, t);
+  assert.equal(
+    s?.rows[0].label,
+    'aeTable.migrationRow({"platform":"migration.platforms.bmc_helix"})',
+  );
 });
 
 test('plataforma "Outra" usa o nome informado pelo AE', () => {

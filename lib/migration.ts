@@ -121,7 +121,6 @@ export function migrationPlaybookUrl(language?: string | null): string {
 
 export interface MigrationPlatform {
   key: MigrationPlatformKey;
-  label: string;
   /** Como os dados chegam, quando a plataforma define isso. */
   access: MigrationAccess;
   /** Já existe conector no Migration Service (pesa no fator de complexidade). */
@@ -130,32 +129,29 @@ export interface MigrationPlatform {
 }
 
 export const MIGRATION_PLATFORMS: readonly MigrationPlatform[] = [
-  { key: 'zendesk', label: 'Zendesk', access: 'api', hasConnector: true, guide: 'zendesk' },
-  { key: 'intercom', label: 'Intercom', access: 'api', hasConnector: true, guide: 'intercom' },
-  { key: 'osticket', label: 'osTicket', access: 'file', hasConnector: true, guide: 'osticket' },
+  { key: 'zendesk', access: 'api', hasConnector: true, guide: 'zendesk' },
+  { key: 'intercom', access: 'api', hasConnector: true, guide: 'intercom' },
+  { key: 'osticket', access: 'file', hasConnector: true, guide: 'osticket' },
   {
     key: 'bmc_helix',
-    label: 'BMC Helix (base de conhecimento)',
     access: 'documents',
     hasConnector: true,
     guide: 'pdf',
   },
-  { key: 'freshdesk', label: 'Freshdesk', access: 'file', hasConnector: false, guide: 'csv' },
+  { key: 'freshdesk', access: 'file', hasConnector: false, guide: 'csv' },
   {
     key: 'salesforce',
-    label: 'Salesforce Service Cloud',
     access: 'file',
     hasConnector: false,
     guide: 'csv',
   },
   {
     key: 'jira_sm',
-    label: 'Jira Service Management',
     access: 'file',
     hasConnector: false,
     guide: 'csv',
   },
-  { key: 'other', label: 'Outra', access: 'tbd', hasConnector: false, guide: 'csv' },
+  { key: 'other', access: 'tbd', hasConnector: false, guide: 'csv' },
 ];
 
 export function migrationPlatform(key?: string | null): MigrationPlatform | null {
@@ -342,7 +338,7 @@ export function normalizeMigration(raw: unknown): MigrationDiscovery {
 }
 
 /** Estimativa salva traz migração? Aceita o objeto `data` inteiro da estimativa. */
-export function hasMigration(data: unknown): boolean {
+function hasMigration(data: unknown): boolean {
   const m = (data as any)?.migration;
   return Boolean(m && typeof m === 'object' && m.enabled);
 }
@@ -351,7 +347,7 @@ export function hasMigration(data: unknown): boolean {
 /*                 Migração no escopo do SC (módulo da biblioteca)            */
 /* -------------------------------------------------------------------------- */
 
-/** Categoria raiz criada pela migration `18_migration_scope_module`. */
+/** Categoria raiz criada pela migration `19_migration_scope_module`. */
 export const MIGRATION_SCOPE_CATEGORY = 'Migração de dados';
 
 /** Nomes dos itens do módulo, iguais aos da migration (o código os acha por nome). */

@@ -6,14 +6,19 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
 import {
-  AE_MIGRATION_DATA_KEY,
   MIGRATION_SCOPE_CATEGORY,
   migrationScopeLines,
   needsSCWithMigration,
   normalizeMigration,
-  writeAeMigrationCopy,
 } from "@/lib/migration";
-import { safeJsonParse } from "@/lib/framework-estimate";
+import { attachAeMigrationCopy, type VersionDataStore } from "@/lib/migration-copy";
+
+const versionDataStore: VersionDataStore = {
+  read: async (id) => (await prisma.projectVersion.findUnique({ where: { id }, select: { data: true } }))?.data,
+  write: async (id, data) => {
+    await prisma.projectVersion.update({ where: { id }, data: { data } });
+  },
+};
 
 /**
  * Erro de salvamento com detalhes suficientes para o usuário reportar.
@@ -318,11 +323,11 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
     const warnings = [...(created.warnings || [])];
     if (aeMigration.enabled) {
       try {
-        const saved = await prisma.projectVersion.findUnique({ where: { id: created.version.id }, select: { data: true } });
-        const versionData = safeJsonParse<Record<string, unknown> | null>(saved?.data, null);
-        if (!versionData) throw new Error('dados da versão ilegíveis');
-        versionData[AE_MIGRATION_DATA_KEY] = writeAeMigrationCopy({ estimateId: estimate.id, version, discovery: aeMigration });
-        await prisma.projectVersion.update({ where: { id: created.version.id }, data: { data: JSON.stringify(versionData) } });
+        await attachAeMigrationCopy(versionDataStore, created.version.id, {
+          estimateId: estimate.id,
+          version,
+          discovery: aeMigration,
+        });
       } catch (e) {
         console.error('[ae→estimate] cópia do discovery de migração', e);
         warnings.push(getServerT()('aeToEstimate.migrationCopyFailed'));

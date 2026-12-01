@@ -194,7 +194,7 @@ export default function AEMigrationSection({ value: m, onChange }: Props) {
                 <option value="">{t('migration.selectPlatform')}</option>
                 {MIGRATION_PLATFORMS.map((p) => (
                   <option key={p.key} value={p.key}>
-                    {p.label}
+                    {t(`migration.platforms.${p.key}`)}
                   </option>
                 ))}
               </select>

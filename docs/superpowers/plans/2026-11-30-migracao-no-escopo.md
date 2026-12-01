@@ -69,7 +69,7 @@ Task 1 → Tasks 2 e 5 (juntas, um commit: o schema sem `MigrationAssessment` s�
 
 **Files:**
 - Delete: `prisma/migrations/18_migration_assessments/`
-- Create: `prisma/migrations/18_migration_scope_module/migration.sql`
+- Create: `prisma/migrations/19_migration_scope_module/migration.sql`
 - Modify: `prisma/schema.prisma` (remove `MigrationAssessment` e a relação `migrationAssessment` em `AEEstimate`)
 
 **Interfaces:**
@@ -88,7 +88,7 @@ Task 1 → Tasks 2 e 5 (juntas, um commit: o schema sem `MigrationAssessment` s�
 | Migração: Help Center multi-idioma | Migration: multilingual Help Center | Migración: Help Center multilingüe | 4 |
 
 - [ ] **Step 1:** SQL idempotente: `INSERT INTO "Skill" ("name") VALUES ('Desenvolvimento') ON CONFLICT ("name") DO NOTHING;` (conferir colunas obrigatórias de `Skill` em `0_init`), `INSERT INTO "Category" (...) ... ON CONFLICT ("name") DO NOTHING;` com `displayOrder` 900, e os 9 `INSERT INTO "Package" (...) ON CONFLICT ("name") DO NOTHING;`. Remover o modelo do schema.
-- [ ] **Step 2:** banco local: `DROP TABLE "MigrationAssessment"` e apagar a linha `18_migration_assessments` de `_prisma_migrations`; depois `npx prisma migrate deploy` (com a `DATABASE_URL` local) → aplica só `18_migration_scope_module`. Rodar de novo → "No pending migrations" (idempotência do deploy). Conferir com `psql` que existem 1 categoria e 9 itens com skill e `excludedFromVariables` certos.
+- [ ] **Step 2:** banco local: `DROP TABLE "MigrationAssessment"` e apagar a linha `18_migration_assessments` de `_prisma_migrations`; depois `npx prisma migrate deploy` (com a `DATABASE_URL` local) → aplica só `19_migration_scope_module`. Rodar de novo → "No pending migrations" (idempotência do deploy). Conferir com `psql` que existem 1 categoria e 9 itens com skill e `excludedFromVariables` certos.
 - [ ] **Step 3:** `npx prisma migrate diff --from-migrations <cópia ordenada numericamente, como na validação anterior> --to-schema-datamodel prisma/schema.prisma --shadow-database-url <shadow local>` → vazio. `npx prisma generate`.
 - [ ] **Step 4:** commit junto com a Task 5 (o schema sem `MigrationAssessment` só compila depois que o código da avaliação sai). Ver Task 5.
 

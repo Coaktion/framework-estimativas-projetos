@@ -94,8 +94,10 @@ function section(
 export function migrationResultSection(migration: unknown, t: TFunc): AETableSection | null {
   const m = normalizeMigration(migration);
   if (!m.enabled) return null;
-  // "Outra" sem nome cai no rótulo sem plataforma (o label "Outra" é fixo em pt).
-  const platform = m.platform === 'other' ? m.platformOther : migrationPlatform(m.platform)?.label ?? '';
+  // "Outra" sem nome cai no rótulo sem plataforma: "Outra" sozinho não diz qual é.
+  const known = migrationPlatform(m.platform);
+  const platform =
+    m.platform === 'other' ? m.platformOther : known ? t(`migration.platforms.${known.key}`) : '';
   return {
     key: 'migration',
     title: t('migration.sectionTitle'),
