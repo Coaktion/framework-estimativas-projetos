@@ -1477,6 +1477,72 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   );
 
   /**
+   * Fase em lote: itens da biblioteca do módulo (ou só de uma subcategoria) e,
+   * no módulo inteiro, também os personalizados e os apps de Marketplace.
+   * Vale para todos os itens do grupo, com ou sem quantidade, para que um
+   * item preenchido depois já entre na fase escolhida.
+   */
+  const phaseGroupPackages = (cat: string, subcategory: string | null) =>
+    ((packagesByCategory[cat] || []) as any[]).filter((p) => subcategory === null || subcategoryOf(p) === subcategory);
+  /** Fase comum do grupo, ou 0 quando há itens em fases diferentes. */
+  const groupPhaseOf = (cat: string, subcategory: string | null): number => {
+    const phases = new Set<number>(phaseGroupPackages(cat, subcategory).map((p) => itemPhaseOf(p.id)));
+    if (subcategory === null) {
+      customPackages.filter((cp) => cp.category === cat).forEach((cp) => phases.add(normalizeItemPhase(cp.phase, phaseCount)));
+      if (cat === MARKETPLACE_CATEGORY) marketplaceApps.forEach((app) => phases.add(normalizeItemPhase(app.phase, phaseCount)));
+    }
+    if (phases.size === 0) return 1;
+    return phases.size === 1 ? Array.from(phases)[0] : 0;
+  };
+  const applyGroupPhase = (cat: string, subcategory: string | null, phase: number) => {
+    const stored = phase > 1 ? String(phase) : '';
+    const pkgs = phaseGroupPackages(cat, subcategory);
+    const customs = subcategory === null ? customPackages.filter((cp) => cp.category === cat) : [];
+    setFormData((prev: any) => {
+      const next = { ...prev };
+      pkgs.forEach((p) => {
+        if (stored) next[itemPhaseKey(p.id)] = stored;
+        else delete next[itemPhaseKey(p.id)];
+      });
+      customs.forEach((cp) => { next[formKeyForField(cp.category, cp.index, 'phase')] = stored; });
+      return next;
+    });
+    if (customs.length) {
+      setCustomPackages((prev) => prev.map((cp) => (cp.category === cat ? { ...cp, phase: stored } : cp)));
+    }
+    if (subcategory === null && cat === MARKETPLACE_CATEGORY && marketplaceApps.length) {
+      setMarketplaceApps((prev) => prev.map((app) => ({ ...app, phase: stored })));
+    }
+  };
+  /** Seletor "Fase de todos" dos cabeçalhos de módulo e de subcategoria. */
+  const renderGroupPhaseSelect = (cat: string, subcategory: string | null, compact = false) => {
+    const current = groupPhaseOf(cat, subcategory);
+    return (
+      <span
+        className="inline-flex items-center gap-1.5"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {!compact && (
+          <span className="hidden md:inline text-caption font-medium text-brand-dark whitespace-nowrap">{t('editor.phaseBulkLabel')}</span>
+        )}
+        <select
+          value={current}
+          onChange={(e) => { const n = Number(e.target.value); if (n >= 1) applyGroupPhase(cat, subcategory, n); }}
+          aria-label={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
+          title={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
+          className="bg-white dark:bg-[color:var(--bg-input-solid)] text-brand-dark dark:text-[color:var(--text-main)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-2 py-1 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
+        >
+          {current === 0 && <option value={0} disabled>{t('editor.phaseMixed')}</option>}
+          {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>{t('editor.phaseLabel', { n })}</option>
+          ))}
+        </select>
+      </span>
+    );
+  };
+
+  /**
    * Módulos do resumo lateral: os que têm horas (do maior para o menor) e, em
    * seguida, os selecionados ainda sem horas — todos clicáveis, para navegar
    * direto ao cabeçalho do módulo na página.
@@ -3235,6 +3301,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   <h3 className={`font-heading ${ultraCompact ? 'text-[22px]' : 'text-section'} leading-none text-brand-dark truncate`}>{catLabelOf(cat)}</h3>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
+                  {isPhased && renderGroupPhaseSelect(cat, null, ultraCompact)}
                   <span className={`font-heading ${ultraCompact ? 'text-[20px]' : 'text-[26px]'} leading-none text-brand-dark tabular-nums`}>{fmtWholeHours(totals.catTotals?.[cat])}</span>
                   <span className={`${ultraCompact ? 'hidden' : 'hidden md:inline'} text-label font-medium text-brand-dark`}>{t('editor.configureItems')}</span>
                   <ChevronDown className={`w-5 h-5 text-brand-dark transition-transform ${collapsedSections[cat] ? '' : 'rotate-180'}`} />
@@ -3292,6 +3359,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       </span>
                                     </button>
                                     <div className="flex flex-wrap items-center gap-3">
+                                      {isPhased && renderGroupPhaseSelect(cat, subcategory, ultraCompact)}
                                       <span className="text-body font-bold text-brand-dark tabular-nums mr-1">{fmtLiveHours(subcategoryHours)}</span>
                                       <button
                                         type="button"

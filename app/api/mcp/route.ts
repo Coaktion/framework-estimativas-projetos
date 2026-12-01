@@ -82,6 +82,24 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
   plan: { type: 'string', enum: ['team', 'growth', 'professional', 'enterprise'], description: 'Plano Zendesk Suite do cliente. Padrão: professional.' },
   sku: { type: 'string', enum: ['CS', 'ES'], description: 'CS = Customer Service, ES = Employee Service. Padrão: CS.' },
   deploymentType: { type: 'string', enum: ['new', 'optimization'], description: 'Implantação nova ou otimização de instância existente. Padrão: new.' },
+  phaseCount: {
+    type: 'integer', minimum: 1, maximum: 8,
+    description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo.',
+  },
+  phaseDefaults: {
+    type: 'array',
+    description: 'Fase de um módulo inteiro ou de uma subcategoria (como o seletor "Fase de todos" do editor). A fase do próprio item vence a da subcategoria, que vence a do módulo.',
+    items: {
+      type: 'object',
+      properties: {
+        module: { type: 'string', description: 'Módulo (campo `module` de get_catalog).' },
+        subcategory: { type: 'string', description: 'Opcional: subcategoria do módulo (campo `subcategory` de get_catalog).' },
+        phase: { type: 'integer', minimum: 1, maximum: 8 },
+      },
+      required: ['module', 'phase'],
+      additionalProperties: false,
+    },
+  },
   items: {
     type: 'array',
     description: 'Itens do catálogo (ids de get_catalog).',
@@ -91,6 +109,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
         id: { type: 'integer' },
         quantity: { type: 'number', minimum: 0 },
         hours: { type: 'number', minimum: 0, description: 'Opcional: total manual de horas da linha (substitui quantidade × horas unitárias).' },
+        phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' },
       },
       required: ['id', 'quantity'],
       additionalProperties: false,
@@ -109,6 +128,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
         skill: { type: 'string', description: 'Implantação (padrão), Solution Design, Desenvolvimento, Design ou GP.' },
         scopeIncluded: { type: 'string' },
         scopeExcluded: { type: 'string' },
+        phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' },
       },
       required: ['module', 'name', 'unitHours'],
       additionalProperties: false,
@@ -119,7 +139,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
     description: 'Apps do Marketplace Zendesk (5h cada).',
     items: {
       type: 'object',
-      properties: { name: { type: 'string' }, link: { type: 'string' } },
+      properties: { name: { type: 'string' }, link: { type: 'string' }, phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' }, },
       required: ['name'],
       additionalProperties: false,
     },
@@ -184,7 +204,7 @@ const TOOLS: Tool[] = [
   {
     name: 'get_estimate_version',
     title: 'Ver versão de estimativa',
-    description: 'Uma versão salva: plano, itens que contam, horas por linha, por módulo e por skill, Discovery/Validação/GP/DRN e o total.',
+    description: 'Uma versão salva: plano, itens que contam, horas por linha, por módulo e por skill, Discovery/Validação/GP/DRN e o total. Com faseamento (phaseCount ≥ 2), a fase de cada linha e byPhase (horas de cada fase por módulo).',
     inputSchema: {
       type: 'object',
       properties: { versionId: { type: 'integer' } },
