@@ -23,6 +23,7 @@ import {
 import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
+import { deliveryPhaseOfLine, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
 import {
   FRAMEWORK_NUMBERS, formatScopeNumber, normalizeScopeLocale, scopeDict,
   type ScopeExportChannel, type ScopeExportInput, type ScopeExportIntegration, type ScopeExportItem,
@@ -58,6 +59,7 @@ const TEXT: Record<ScopeExportLocale, {
   facts: { agents: string; brands: string; groups: string; sso: string; slack: string; teams: string };
   reasons: { notSelected: string; categoryPlan: string; plan: string; dependency: (name: string) => string; hidden: string };
   yes: string; no: string;
+  deliveryPhase: (n: number) => string;
 }> = {
   pt: {
     skills: { [SKILL_IMPL]: 'Implantação', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Projeto', [SKILL_DEV]: 'Desenvolvimento', [SKILL_DESIGN]: 'Design' },
@@ -77,6 +79,7 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'item acima do plano Zendesk escolhido', dependency: (name) => `depende de "${name}", que está sem quantidade`, hidden: 'item oculto',
     },
     yes: 'sim', no: 'não',
+    deliveryPhase: (n) => `Fase ${n}`,
   },
   en: {
     skills: { [SKILL_IMPL]: 'Implementation', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Project Manager', [SKILL_DEV]: 'Development', [SKILL_DESIGN]: 'Design' },
@@ -96,6 +99,7 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'item above the selected Zendesk plan', dependency: (name) => `depends on "${name}", which has no quantity`, hidden: 'hidden item',
     },
     yes: 'yes', no: 'no',
+    deliveryPhase: (n) => `Phase ${n}`,
   },
   es: {
     skills: { [SKILL_IMPL]: 'Implementación', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Proyecto', [SKILL_DEV]: 'Desarrollo', [SKILL_DESIGN]: 'Diseño' },
@@ -115,6 +119,7 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'ítem por encima del plan de Zendesk elegido', dependency: (name) => `depende de "${name}", que no tiene cantidad`, hidden: 'ítem oculto',
     },
     yes: 'sí', no: 'no',
+    deliveryPhase: (n) => `Fase ${n}`,
   },
 };
 
@@ -136,6 +141,8 @@ export interface FrameworkScopeArgs {
   planTier: ZendeskPlanTier;
   sku: ZendeskSku;
   deploymentType?: 'new' | 'optimization' | null;
+  /** Número de fases de entrega (ausente ou 1 = sem faseamento). Ver lib/delivery-phases.ts. */
+  phaseCount?: number | null;
   project: { id: number; name: string; ownerName?: string | null };
   version: {
     id: number;
@@ -259,6 +266,11 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
 
   // ---- Itens (as linhas que contam) --------------------------------------
   const lines: CalcLine[] = (totals.lines || []).filter((l) => Number(l.hours) > 0);
+  // Faseamento: com 2 ou mais fases, cada linha diz em que fase entra.
+  const phaseCount = normalizePhaseCount(args.phaseCount);
+  const phaseOfLine = (line: CalcLine) => deliveryPhaseOfLine(line, {
+    data, customPackages: args.customPackages, marketplaceApps: args.marketplaceApps, phaseCount,
+  });
   const lineLabel = (line: CalcLine) => {
     if (line.kind === 'marketplace') return String(line.label || '').trim() || T.unnamedApp;
     if (line.kind === 'custom') return String(line.label || '').trim() || T.unnamedCustom;
@@ -287,6 +299,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
       includes: pkg ? pkg.scopeIncluded : custom ? custom.scopeIn : null,
       excludes: pkg ? pkg.scopeExcluded : custom ? custom.scopeOut : null,
       link: app ? app.link : pkg?.link || null,
+      deliveryPhase: phaseCount > 1 ? T.deliveryPhase(phaseOfLine(line)) : null,
     };
   });
   items.sort((a, b) =>
@@ -422,6 +435,15 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     subcategories: row.subs.map((s) => ({ label: subLabel(row.cat, s.sub) || T.categoryItems, hours: s.hours })),
   }));
 
+  // ---- Faseamento: categorias de cada fase, com o mesmo rateio do detalhamento ----
+  const deliveryPhases = phaseCount > 1
+    ? phaseBreakdownOf(totals, phaseOfLine, phaseCount).phases.map((p) => ({
+        label: T.deliveryPhase(p.phase),
+        hours: p.totalWithVariables,
+        categories: p.rows.map((r) => ({ label: groupCategory(r.cat), hours: r.totalWithVariables })),
+      }))
+    : null;
+
   // ---- Dados informados (das quantidades dos itens) --------------------------
   const qtyOf = (id: number) => Number(byId(id)?.quantity) || 0;
   const facts = [
@@ -500,6 +522,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     integrations,
     flags,
     categories,
+    deliveryPhases,
     items,
     facts,
     otherVersions,
