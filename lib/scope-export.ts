@@ -93,6 +93,7 @@ const PT = {
     integrations: 'INTEGRAÇÕES E APPS',
     flags: 'FLAGS DE SUPRESSÃO',
     breakdown: 'DETALHAMENTO POR CATEGORIA',
+    deliveryPhases: 'FASEAMENTO DO PROJETO',
     items: 'ITENS SELECIONADOS',
     versions: 'OUTRAS VERSÕES DO PROJETO',
     notCounted: 'ITENS PREENCHIDOS QUE NÃO CONTAM',
@@ -114,6 +115,9 @@ const PT = {
     integrations: '# Integrações e apps para a tabela de configuração (pelo nome).',
     flags: '# "nao" significa REMOVER do documento o trecho correspondente. Copie esta seção literalmente.',
     breakdown: '# Horas por categoria: evidência de que um módulo ou seção tem horas.',
+    deliveryPhases:
+      '# O projeto será entregue em fases (Fase 1, Fase 2…). Use para organizar o documento por fase; ' +
+      'não confundir com as fases de serviço (Workshop, Setup, Go-Live). Horas já com Discovery, Validação, GP e DRN rateados.',
     items:
       '# Use para decidir quais bullets de capacidade permanecem no documento. ' +
       '"Descrição", "Inclui" e "Não inclui" descrevem a entrega de cada item.',
@@ -216,6 +220,7 @@ const EN: Dict = {
     integrations: 'INTEGRATIONS AND APPS',
     flags: 'SUPPRESSION FLAGS',
     breakdown: 'BREAKDOWN BY CATEGORY',
+    deliveryPhases: 'PROJECT PHASING',
     items: 'SELECTED ITEMS',
     versions: 'OTHER VERSIONS OF THE PROJECT',
     notCounted: 'FILLED-IN ITEMS THAT DO NOT COUNT',
@@ -238,6 +243,9 @@ const EN: Dict = {
     integrations: '# Integrations and apps for the configuration table (by name).',
     flags: '# "nao" means REMOVE the corresponding passage from the document. Copy this section literally.',
     breakdown: '# Hours by category: evidence that a module or section has hours.',
+    deliveryPhases:
+      '# The project will be delivered in phases (Phase 1, Phase 2…). Use it to organize the document by phase; ' +
+      'not to be confused with service phases (Workshop, Setup, Go-Live). Hours already include Discovery, Validation, PM and DRN shares.',
     items:
       '# Use this to decide which capability bullets stay in the document. ' +
       '"Description", "Includes" and "Does not include" describe what each item delivers.',
@@ -338,6 +346,7 @@ const ES: Dict = {
     integrations: 'INTEGRACIONES Y APPS',
     flags: 'FLAGS DE SUPRESIÓN',
     breakdown: 'DESGLOSE POR CATEGORÍA',
+    deliveryPhases: 'FASES DEL PROYECTO',
     items: 'ÍTEMS SELECCIONADOS',
     versions: 'OTRAS VERSIONES DEL PROYECTO',
     notCounted: 'ÍTEMS CON CANTIDAD QUE NO CUENTAN',
@@ -359,6 +368,9 @@ const ES: Dict = {
     integrations: '# Integraciones y apps para la tabla de configuración (por nombre).',
     flags: '# "nao" significa ELIMINAR del documento el fragmento correspondiente. Copia esta sección literalmente.',
     breakdown: '# Horas por categoría: evidencia de que un módulo o sección tiene horas.',
+    deliveryPhases:
+      '# El proyecto se entregará en fases (Fase 1, Fase 2…). Úselo para organizar el documento por fase; ' +
+      'no confundir con las fases de servicio (Workshop, Setup, Go-Live). Horas ya con Discovery, Validación, GP y DRN prorrateados.',
     items:
       '# Úsalo para decidir qué viñetas de capacidades se quedan en el documento. ' +
       '"Descripción", "Incluye" y "No incluye" describen la entrega de cada ítem.',
@@ -514,6 +526,8 @@ export interface ScopeExportItem {
   hoursNote?: string | null;
   /** Só a linha "Nome — Xh", sem quantidade (grupos de esforço da Calculadora). */
   totalOnly?: boolean;
+  /** Fase de entrega do item ("Fase 2"), quando o projeto tem 2 ou mais fases. */
+  deliveryPhase?: string | null;
 }
 
 export interface ScopeExportCategory {
@@ -594,6 +608,8 @@ export interface ScopeExportInput {
   categories?: ScopeExportCategory[] | null;
   /** Rodapé do detalhamento (Calculadora): total dos itens e esforço total. */
   categoryFooter?: { lineItems: number; total: number } | null;
+  /** Faseamento do projeto (2+ fases): horas de cada fase por categoria, com rateio. Ausente = seção omitida. */
+  deliveryPhases?: Array<{ label: string; hours: number; categories: Array<{ label: string; hours: number }> }> | null;
   items?: ScopeExportItem[] | null;
   /** Grupos (category / subcategory) que recebem o comentário de quantidades estimadas. */
   estimatedItemGroups?: string[] | null;
@@ -836,6 +852,18 @@ export function buildScopePrompt(input: ScopeExportInput): string {
   }
   push();
 
+  // ---- Faseamento (só com 2 ou mais fases) ---------------------------------
+  const deliveryPhases = (input.deliveryPhases || []).filter((p) => p && p.label);
+  if (deliveryPhases.length > 1) {
+    push(`[${L.sec.deliveryPhases}]`);
+    push(L.note.deliveryPhases);
+    deliveryPhases.forEach((phase) => {
+      push(`${phase.label} — ${hrs(phase.hours)}`);
+      (phase.categories || []).forEach((cat) => push(`  ${cat.label}: ${hrs(cat.hours)}`));
+    });
+    push();
+  }
+
   // ---- Itens -------------------------------------------------------------
   const items = (input.items || []).filter((i) => i && String(i.label || '').trim());
   const estimatedGroups = new Set(input.estimatedItemGroups || []);
@@ -873,7 +901,7 @@ export function buildScopePrompt(input: ScopeExportInput): string {
       } else {
         sizing = `${q > 1 ? `×${qty(q)} — ` : ''}${hrs(item.hours)}`;
       }
-      push(`- ${label} — ${sizing}${item.skill ? ` · ${item.skill}` : ''}`);
+      push(`- ${label} — ${sizing}${item.skill ? ` · ${item.skill}` : ''}${item.deliveryPhase ? ` · ${item.deliveryPhase}` : ''}`);
       const description = textBlock(item.description);
       const includes = textBlock(item.includes);
       const excludes = textBlock(item.excludes);
