@@ -13,6 +13,7 @@ import { buildFrameworkScopeInput, categoryBreakdownOf } from '../scope-framewor
 import { buildScopePrompt } from '../scope-export';
 import {
   deliveryPhaseOfLine, itemPhaseKey, normalizeItemPhase, normalizePhaseCount, phaseBreakdownOf, PHASE_COUNT_KEY,
+  sortBreakdownRows,
 } from '../delivery-phases';
 
 const FIX = join(__dirname, 'fixtures');
@@ -113,4 +114,34 @@ test('2 fases: soma das fases fecha com o detalhamento por categoria e o total g
   assert.ok(/^Fase 1 — /m.test(r.text) && /^Fase 2 — /m.test(r.text));
   assert.ok(r.text.includes(' · Fase 2'));
   assert.equal(r.input.totalHours, plain.input.totalHours);
+});
+
+test('ordem fixa: Workshop, Solution Design, demais, Treinamento, Go-Live', () => {
+  const rows = [
+    { cat: 'Go-Live', total: 50 }, { cat: 'Treinamentos', total: 40 }, { cat: 'Zendesk Support', total: 30 },
+    { cat: 'Solution Design', total: 5 }, { cat: 'AI Agents Advanced', total: 60 }, { cat: 'Workshop', total: 1 },
+  ];
+  const phase: Record<string, string> = { 'Go-Live': 'GOLIVE', Treinamentos: 'TRAINING', Workshop: 'WORKSHOP' };
+  const sorted = sortBreakdownRows(rows, (cat) => phase[cat] || 'SETUP').map((r) => r.cat);
+  assert.deepEqual(sorted, ['Workshop', 'Solution Design', 'AI Agents Advanced', 'Zendesk Support', 'Treinamentos', 'Go-Live']);
+});
+
+test('Go-Live é dividido igualmente entre as fases, qualquer que seja a fase do item', () => {
+  const extra: Record<string, any> = { [PHASE_COUNT_KEY]: 3 };
+  Object.keys(logos.quantities).forEach((id) => { extra[itemPhaseKey(id)] = '2'; });
+  const r = run(logosData(extra));
+  const phaseOf = (line: any) => deliveryPhaseOfLine(line, { data: r.data, phaseCount: r.phaseCount });
+  const byPhase = phaseBreakdownOf(r.totals, phaseOf, r.phaseCount);
+  const goLive = byPhase.phases.map((p) => p.rows.find((x) => x.cat === 'Go-Live'));
+  assert.ok(goLive.every(Boolean));
+  close(goLive[0]!.total, goLive[2]!.total);
+  const goLiveTotal = categoryBreakdownOf(r.totals).rows.find((x) => x.cat === 'Go-Live')!.totalWithVariables;
+  close(goLive.reduce((acc, x) => acc + x!.totalWithVariables, 0), goLiveTotal, 'Go-Live');
+  // Fase 1 e Fase 3 só têm Go-Live (todo o resto está na Fase 2), e ele vem por último na Fase 2.
+  assert.deepEqual(byPhase.phases[0].rows.map((x) => x.cat), ['Go-Live']);
+  const phase2 = byPhase.phases[1].rows.map((x) => x.cat);
+  assert.equal(phase2[0], 'Workshop');
+  assert.equal(phase2[phase2.length - 2], 'Treinamentos');
+  assert.equal(phase2[phase2.length - 1], 'Go-Live');
+  assert.ok(r.text.includes(' · dividido entre todas as fases'));
 });

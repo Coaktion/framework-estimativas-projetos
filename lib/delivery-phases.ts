@@ -14,7 +14,7 @@
  * Não confundir com `CalcLine.phase` (fase de serviço: Workshop, Setup,
  * Treinamento…), que é outra coisa.
  */
-import { lineEligibility, type CalcLine, type CalcResult, type ShareKey } from './framework-calc';
+import { lineEligibility, normalizePhase, type CalcLine, type CalcResult, type ShareKey } from './framework-calc';
 
 export const PHASE_COUNT_KEY = '__phaseCount';
 export const MAX_DELIVERY_PHASES = 8;
@@ -44,6 +44,49 @@ export interface PhaseSources {
   customPackages?: Array<{ phase?: unknown }> | null;
   marketplaceApps?: Array<{ phase?: unknown }> | null;
   phaseCount: number;
+}
+
+/**
+ * Linhas de Go-Live (módulo com fase de serviço GOLIVE) não têm uma fase só:
+ * cada fase entregue tem o seu go-live, então as horas são divididas em
+ * partes iguais entre todas as fases.
+ */
+export function isSplitAcrossPhases(line: Pick<CalcLine, 'phase'>): boolean {
+  return normalizePhase(line.phase) === 'GOLIVE';
+}
+
+const foldText = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/**
+ * Posição fixa de uma categoria nos detalhamentos: Workshop primeiro,
+ * Solution Design em segundo, as demais (da maior para a menor), Treinamento
+ * no penúltimo lugar e Go-Live por último. Workshop, Treinamento e Go-Live
+ * são reconhecidos pela fase de serviço do módulo; Solution Design, pelo nome.
+ */
+export function breakdownRank(cat: string, implementationPhase: unknown, label?: string | null): number {
+  const phase = normalizePhase(implementationPhase);
+  if (phase === 'WORKSHOP') return 0;
+  if (foldText(cat) === 'solution design' || foldText(label) === 'solution design') return 1;
+  if (phase === 'TRAINING') return 3;
+  if (phase === 'GOLIVE') return 4;
+  return 2;
+}
+
+/** Ordena linhas de detalhamento pela posição fixa e, dentro do grupo do meio, pelas horas. */
+export function sortBreakdownRows<T extends { cat: string; total: number }>(
+  rows: T[],
+  implementationPhaseOf: (cat: string) => unknown,
+  labelOf?: (cat: string) => string | null | undefined,
+): T[] {
+  const rank = (cat: string) => breakdownRank(cat, implementationPhaseOf(cat), labelOf?.(cat));
+  return [...rows].sort((a, b) => rank(a.cat) - rank(b.cat) || b.total - a.total);
+}
+
+/** Fase de serviço de cada categoria, tirada das próprias linhas do cálculo. */
+export function implementationPhaseByCategory(lines: Array<Pick<CalcLine, 'category' | 'phase'>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  (lines || []).forEach((l) => { if (!(l.category in out)) out[l.category] = l.phase; });
+  return out;
 }
 
 /** Fase (1…N) de uma linha do cálculo. */
@@ -85,11 +128,15 @@ export interface PhaseBucket {
  * suas horas elegíveis (respeitando as tags de não incidência). Por isso a
  * soma das fases de uma categoria é exatamente o total dela no detalhamento,
  * e a soma das fases fecha com o total geral.
+ *
+ * Go-Live (ver isSplitAcrossPhases) é dividido em partes iguais entre todas
+ * as fases, qualquer que seja a fase marcada no item.
  */
 export function phaseBreakdownOf(
   totals: Pick<CalcResult, 'lines' | 'discVal' | 'validVal' | 'gpVal' | 'drnVal'>,
   phaseOfLine: (line: CalcLine) => number,
   phaseCount: number,
+  labelOf?: (cat: string) => string | null | undefined,
 ): { phases: PhaseBucket[]; grand: number; grandWithVariables: number } {
   const count = normalizePhaseCount(phaseCount);
   const buckets = new Map<number, Map<string, { total: number; elig: Elig }>>();
@@ -99,18 +146,25 @@ export function phaseBreakdownOf(
   (totals.lines || []).forEach((line) => {
     const hours = Number(line.hours) || 0;
     if (!hours) return;
-    const phase = normalizeItemPhase(phaseOfLine(line), count);
-    const byCat = buckets.get(phase)!;
-    if (!byCat.has(line.category)) byCat.set(line.category, { total: 0, elig: zero() });
-    const entry = byCat.get(line.category)!;
-    entry.total += hours;
+    const split = isSplitAcrossPhases(line);
+    const targets = split
+      ? Array.from({ length: count }, (_, i) => i + 1)
+      : [normalizeItemPhase(phaseOfLine(line), count)];
+    const share = hours / targets.length;
     const elig = lineEligibility(line, totals as CalcResult);
-    SHARE_KEYS.forEach((key) => {
-      if (!elig[key]) return;
-      entry.elig[key] += hours;
-      eligibleGrand[key] += hours;
+    targets.forEach((phase) => {
+      const byCat = buckets.get(phase)!;
+      if (!byCat.has(line.category)) byCat.set(line.category, { total: 0, elig: zero() });
+      const entry = byCat.get(line.category)!;
+      entry.total += share;
+      SHARE_KEYS.forEach((key) => {
+        if (!elig[key]) return;
+        entry.elig[key] += share;
+        eligibleGrand[key] += share;
+      });
     });
   });
+  const implPhase = implementationPhaseByCategory(totals.lines || []);
 
   const varTotals: Elig = {
     discovery: Number(totals.discVal) || 0,
@@ -127,12 +181,14 @@ export function phaseBreakdownOf(
   };
 
   const phases: PhaseBucket[] = Array.from(buckets.entries()).map(([phase, byCat]) => {
-    const rows = Array.from(byCat.entries())
-      .map(([cat, entry]) => {
+    const rows = sortBreakdownRows(
+      Array.from(byCat.entries()).map(([cat, entry]) => {
         const contrib = contribOf(entry.elig);
         return { cat, total: entry.total, contrib, totalWithVariables: entry.total + sumOf(contrib) };
-      })
-      .sort((a, b) => b.total - a.total);
+      }),
+      (cat) => implPhase[cat],
+      labelOf,
+    );
     const contrib = zero();
     rows.forEach((r) => SHARE_KEYS.forEach((key) => { contrib[key] += r.contrib[key]; }));
     const total = rows.reduce((acc, r) => acc + r.total, 0);

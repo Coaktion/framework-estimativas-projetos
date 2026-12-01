@@ -84,7 +84,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
   deploymentType: { type: 'string', enum: ['new', 'optimization'], description: 'Implantação nova ou otimização de instância existente. Padrão: new.' },
   phaseCount: {
     type: 'integer', minimum: 1, maximum: 8,
-    description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo.',
+    description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo. Go-Live é dividido igualmente entre as fases.',
   },
   phaseDefaults: {
     type: 'array',

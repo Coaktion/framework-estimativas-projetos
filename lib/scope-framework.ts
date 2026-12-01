@@ -23,7 +23,7 @@ import {
 import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
-import { deliveryPhaseOfLine, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
+import { deliveryPhaseOfLine, isSplitAcrossPhases, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
 import {
   FRAMEWORK_NUMBERS, formatScopeNumber, normalizeScopeLocale, scopeDict,
   type ScopeExportChannel, type ScopeExportInput, type ScopeExportIntegration, type ScopeExportItem,
@@ -60,6 +60,7 @@ const TEXT: Record<ScopeExportLocale, {
   reasons: { notSelected: string; categoryPlan: string; plan: string; dependency: (name: string) => string; hidden: string };
   yes: string; no: string;
   deliveryPhase: (n: number) => string;
+  deliveryPhaseSplit: string;
 }> = {
   pt: {
     skills: { [SKILL_IMPL]: 'Implantação', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Projeto', [SKILL_DEV]: 'Desenvolvimento', [SKILL_DESIGN]: 'Design' },
@@ -80,6 +81,7 @@ const TEXT: Record<ScopeExportLocale, {
     },
     yes: 'sim', no: 'não',
     deliveryPhase: (n) => `Fase ${n}`,
+    deliveryPhaseSplit: 'dividido entre todas as fases',
   },
   en: {
     skills: { [SKILL_IMPL]: 'Implementation', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Project Manager', [SKILL_DEV]: 'Development', [SKILL_DESIGN]: 'Design' },
@@ -100,6 +102,7 @@ const TEXT: Record<ScopeExportLocale, {
     },
     yes: 'yes', no: 'no',
     deliveryPhase: (n) => `Phase ${n}`,
+    deliveryPhaseSplit: 'split across all phases',
   },
   es: {
     skills: { [SKILL_IMPL]: 'Implementación', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Proyecto', [SKILL_DEV]: 'Desarrollo', [SKILL_DESIGN]: 'Diseño' },
@@ -120,6 +123,7 @@ const TEXT: Record<ScopeExportLocale, {
     },
     yes: 'sí', no: 'no',
     deliveryPhase: (n) => `Fase ${n}`,
+    deliveryPhaseSplit: 'dividido entre todas las fases',
   },
 };
 
@@ -299,7 +303,9 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
       includes: pkg ? pkg.scopeIncluded : custom ? custom.scopeIn : null,
       excludes: pkg ? pkg.scopeExcluded : custom ? custom.scopeOut : null,
       link: app ? app.link : pkg?.link || null,
-      deliveryPhase: phaseCount > 1 ? T.deliveryPhase(phaseOfLine(line)) : null,
+      deliveryPhase: phaseCount > 1
+        ? (isSplitAcrossPhases(line) ? T.deliveryPhaseSplit : T.deliveryPhase(phaseOfLine(line)))
+        : null,
     };
   });
   items.sort((a, b) =>
@@ -437,7 +443,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
 
   // ---- Faseamento: categorias de cada fase, com o mesmo rateio do detalhamento ----
   const deliveryPhases = phaseCount > 1
-    ? phaseBreakdownOf(totals, phaseOfLine, phaseCount).phases.map((p) => ({
+    ? phaseBreakdownOf(totals, phaseOfLine, phaseCount, catLabel).phases.map((p) => ({
         label: T.deliveryPhase(p.phase),
         hours: p.totalWithVariables,
         categories: p.rows.map((r) => ({ label: groupCategory(r.cat), hours: r.totalWithVariables })),

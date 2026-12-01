@@ -23,7 +23,8 @@ import {
 } from '@/lib/framework-estimate';
 import { SKILL_IMPL } from '@/lib/framework-calc';
 import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, itemPhaseKey, normalizePhaseCount, phaseBreakdownOf,
+  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizePhaseCount,
+  phaseBreakdownOf,
 } from '@/lib/delivery-phases';
 import { ZENDESK_PLANS } from '@/lib/zendesk-plans';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
@@ -130,7 +131,7 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       'Item com dependsOnItemId só conta se o item de que depende tiver quantidade.',
       'Horas = quantidade × unitHours, a não ser que se informe um total manual (hours).',
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
-      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas.',
+      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
     ],
     modules,
     items,
@@ -498,7 +499,7 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
   };
   const phaseOf = (line: (typeof totals.lines)[number]) => deliveryPhaseOfLine(line, phaseSources);
   const byPhase = phaseCount > 1
-    ? phaseBreakdownOf(totals, phaseOf, phaseCount).phases.map((p) => ({
+    ? phaseBreakdownOf(totals, phaseOf, phaseCount, label).phases.map((p) => ({
         phase: p.phase,
         itemHours: round1(p.total),
         totalHours: round1(p.totalWithVariables),
@@ -531,7 +532,8 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
       unitHours: l.unitHours,
       hours: round1(l.hours),
       skill: l.skill,
-      ...(phaseCount > 1 ? { phase: phaseOf(l) } : {}),
+      // Go-Live não tem fase: as horas são divididas igualmente entre as fases.
+      ...(phaseCount > 1 ? (isSplitAcrossPhases(l) ? { phase: 'todas', phaseSplit: true } : { phase: phaseOf(l) }) : {}),
     })),
   };
 }

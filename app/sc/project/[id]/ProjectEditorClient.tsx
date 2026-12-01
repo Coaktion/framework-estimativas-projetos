@@ -15,8 +15,8 @@ import {
 import { buildScopePrompt } from '@/lib/scope-export';
 import { buildFrameworkScopeInput } from '@/lib/scope-framework';
 import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, itemPhaseKey, normalizeItemPhase,
-  normalizePhaseCount, phaseBreakdownOf,
+  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizeItemPhase,
+  normalizePhaseCount, phaseBreakdownOf, sortBreakdownRows,
 } from '@/lib/delivery-phases';
 import { zohoSectionFor } from '@/lib/zoho-section';
 import {
@@ -1411,7 +1411,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     });
     const sumOf = (c: Record<ShareKey, number>) => VAR_KEYS.reduce((acc, key) => acc + c[key], 0);
 
-    const rows = Array.from(byCategory.entries())
+    const unsortedRows = Array.from(byCategory.entries())
       .map(([cat, entry]) => {
         const contrib = contribOf(entry.elig);
         return {
@@ -1431,14 +1431,15 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             })
             .sort((a, b) => b.hours - a.hours),
         };
-      })
-      .sort((a, b) => b.total - a.total);
+      });
+    // Ordem fixa: Workshop, Solution Design, demais (maior → menor), Treinamento, Go-Live.
+    const rows = sortBreakdownRows(unsortedRows, phaseOf, catLabelOf);
 
     const grand = rows.reduce((acc, r) => acc + r.total, 0);
     const grandWithVariables = rows.reduce((acc, r) => acc + r.totalWithVariables, 0);
 
     return { rows, grand, grandWithVariables, varTotals };
-  }, [totals]);
+  }, [totals, phaseOf, catLabelOf]);
 
   /** Total do detalhamento conforme o toggle das horas proporcionais. */
   const breakdownGrand = breakdownWithVariables
@@ -1457,8 +1458,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
    * das fases fecha com o total de cada categoria e com o total geral.
    */
   const phaseBreakdown = useMemo(
-    () => (isPhased ? phaseBreakdownOf(totals, lineDeliveryPhase, phaseCount) : null),
-    [isPhased, totals, lineDeliveryPhase, phaseCount],
+    () => (isPhased ? phaseBreakdownOf(totals, lineDeliveryPhase, phaseCount, catLabelOf) : null),
+    [isPhased, totals, lineDeliveryPhase, phaseCount, catLabelOf],
   );
   const itemPhaseOf = (id: number | string) => normalizeItemPhase(formData[itemPhaseKey(id)], phaseCount);
   /** Fase 1 não é gravada: item sem fase já vale Fase 1. */
@@ -1774,7 +1775,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           quantity: line.quantity,
           unitHours: line.unitHours,
           total: line.hours,
-          ...(isPhased ? { phase: t('editor.phaseLabel', { n: lineDeliveryPhase(line) }) } : {}),
+          ...(isPhased ? { phase: isSplitAcrossPhases(line) ? t('editor.phaseSplitShort') : t('editor.phaseLabel', { n: lineDeliveryPhase(line) }) } : {}),
         };
       });
     return {
@@ -3301,7 +3302,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   <h3 className={`font-heading ${ultraCompact ? 'text-[22px]' : 'text-section'} leading-none text-brand-dark truncate`}>{catLabelOf(cat)}</h3>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
-                  {isPhased && renderGroupPhaseSelect(cat, null, ultraCompact)}
+                  {isPhased && (phaseOf(cat) === 'GOLIVE'
+                    ? <span className="hidden md:inline text-caption font-medium text-brand-dark">{t('editor.phaseSplit')}</span>
+                    : renderGroupPhaseSelect(cat, null, ultraCompact))}
                   <span className={`font-heading ${ultraCompact ? 'text-[20px]' : 'text-[26px]'} leading-none text-brand-dark tabular-nums`}>{fmtWholeHours(totals.catTotals?.[cat])}</span>
                   <span className={`${ultraCompact ? 'hidden' : 'hidden md:inline'} text-label font-medium text-brand-dark`}>{t('editor.configureItems')}</span>
                   <ChevronDown className={`w-5 h-5 text-brand-dark transition-transform ${collapsedSections[cat] ? '' : 'rotate-180'}`} />
@@ -3359,7 +3362,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       </span>
                                     </button>
                                     <div className="flex flex-wrap items-center gap-3">
-                                      {isPhased && renderGroupPhaseSelect(cat, subcategory, ultraCompact)}
+                                      {isPhased && phaseOf(cat) !== 'GOLIVE' && renderGroupPhaseSelect(cat, subcategory, ultraCompact)}
                                       <span className="text-body font-bold text-brand-dark tabular-nums mr-1">{fmtLiveHours(subcategoryHours)}</span>
                                       <button
                                         type="button"
@@ -3499,7 +3502,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       </td>
                                       {isPhased && (
                                       <td className="py-4 px-2 text-center">
-                                        {renderPhaseSelect(itemPhaseOf(p.id), (n) => setItemPhase(p.id, n))}
+                                        {phaseOf(cat) === 'GOLIVE'
+                                          ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
+                                          : renderPhaseSelect(itemPhaseOf(p.id), (n) => setItemPhase(p.id, n))}
                                       </td>
                                       )}
                                       {!ultraCompact && (
@@ -3632,7 +3637,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                               </td>
                               {isPhased && (
                               <td className="py-4 px-2 text-center align-top pt-6">
-                                {renderPhaseSelect(normalizeItemPhase(pkg.phase, phaseCount), (n) => updateCustomPackage(pkg.id, 'phase', n > 1 ? String(n) : ''))}
+                                {phaseOf(cat) === 'GOLIVE'
+                                  ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
+                                  : renderPhaseSelect(normalizeItemPhase(pkg.phase, phaseCount), (n) => updateCustomPackage(pkg.id, 'phase', n > 1 ? String(n) : ''))}
                               </td>
                               )}
                               {!ultraCompact && (
