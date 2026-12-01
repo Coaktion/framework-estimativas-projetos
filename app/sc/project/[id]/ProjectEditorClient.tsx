@@ -14,10 +14,6 @@ import {
 } from '@/lib/localized-names';
 import { buildScopePrompt } from '@/lib/scope-export';
 import { buildFrameworkScopeInput } from '@/lib/scope-framework';
-import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizeItemPhase,
-  normalizePhaseCount, phaseBreakdownOf, sortBreakdownRows,
-} from '@/lib/delivery-phases';
 import { zohoSectionFor } from '@/lib/zoho-section';
 import {
   computeFrameworkTotals, lineEligibility, normalizePhase, roundHalfUp,
@@ -605,8 +601,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   const [collapsedSubcats, setCollapsedSubcats] = useState<Record<string, boolean>>({});
   // Detalhamento por categoria: começa recolhido para não empurrar o resumo para baixo.
   const [categoryBreakdownOpen, setCategoryBreakdownOpen] = useState(false);
-  // Detalhamento por categoria por fase: acordeão, também recolhido por padrão.
-  const [phaseBreakdownOpen, setPhaseBreakdownOpen] = useState(false);
   /**
    * Somar Discovery, Validação, GP e DRN proporcionais aos totais do detalhamento.
    * Ligado por padrão: é a visão que fecha com o total geral do projeto.
@@ -648,20 +642,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       return 'new';
     }
   });
-  /**
-   * Faseamento: em quantas fases o projeto será entregue (padrão 1). Fica no
-   * JSON `data` (`__phaseCount`), como SKU e plano; a fase de cada item
-   * também (ver lib/delivery-phases.ts). Não altera o cálculo: só agrupa.
-   */
-  const [phaseCount, setPhaseCount] = useState<number>(() => {
-    try {
-      const saved = currentVersion?.data ? JSON.parse(currentVersion.data) : {};
-      return normalizePhaseCount(saved[PHASE_COUNT_KEY]);
-    } catch {
-      return 1;
-    }
-  });
-  const isPhased = phaseCount > 1;
   const [openBreakdownCats, setOpenBreakdownCats] = useState<Record<string, boolean>>({});
 
   // Flatten packages for easy lookup
@@ -1018,8 +998,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             scopeIn: safeFormData[buildKey(category, index, 'scopeIn')],
             scopeOut: safeFormData[buildKey(category, index, 'scopeOut')],
             overrideCheck: safeFormData[buildKey(category, index, 'overrideCheck')] === 'on',
-            overrideVal: safeFormData[buildKey(category, index, 'overrideVal')],
-            phase: safeFormData[buildKey(category, index, 'phase')]
+            overrideVal: safeFormData[buildKey(category, index, 'overrideVal')]
           });
         } catch {
           /* ignora pacote com campos quebrados */
@@ -1413,7 +1392,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     });
     const sumOf = (c: Record<ShareKey, number>) => VAR_KEYS.reduce((acc, key) => acc + c[key], 0);
 
-    const unsortedRows = Array.from(byCategory.entries())
+    const rows = Array.from(byCategory.entries())
       .map(([cat, entry]) => {
         const contrib = contribOf(entry.elig);
         return {
@@ -1433,120 +1412,19 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             })
             .sort((a, b) => b.hours - a.hours),
         };
-      });
-    // Ordem fixa: Workshop, Solution Design, demais (maior → menor), Treinamento, Go-Live.
-    const rows = sortBreakdownRows(unsortedRows, phaseOf, catLabelOf);
+      })
+      .sort((a, b) => b.total - a.total);
 
     const grand = rows.reduce((acc, r) => acc + r.total, 0);
     const grandWithVariables = rows.reduce((acc, r) => acc + r.totalWithVariables, 0);
 
     return { rows, grand, grandWithVariables, varTotals };
-  }, [totals, phaseOf, catLabelOf]);
+  }, [totals]);
 
   /** Total do detalhamento conforme o toggle das horas proporcionais. */
   const breakdownGrand = breakdownWithVariables
     ? categoryBreakdown.grandWithVariables
     : categoryBreakdown.grand;
-
-  /** Fase (1…N) de uma linha do cálculo: item, pacote personalizado ou app. */
-  const lineDeliveryPhase = useCallback(
-    (line: CalcLine) => deliveryPhaseOfLine(line, { data: formData, customPackages, marketplaceApps, phaseCount }),
-    [formData, customPackages, marketplaceApps, phaseCount],
-  );
-  /**
-   * Detalhamento por categoria por fase (só com 2+ fases). Discovery,
-   * Validação, GP e DRN seguem a regra do detalhamento por categoria: cada
-   * linha leva a parcela proporcional às suas horas elegíveis, então a soma
-   * das fases fecha com o total de cada categoria e com o total geral.
-   */
-  const phaseBreakdown = useMemo(
-    () => (isPhased ? phaseBreakdownOf(totals, lineDeliveryPhase, phaseCount, catLabelOf) : null),
-    [isPhased, totals, lineDeliveryPhase, phaseCount, catLabelOf],
-  );
-  /** Aba do detalhamento por fase: 0 = todas as fases; N = só a Fase N. */
-  const [phaseView, setPhaseView] = useState(0);
-  const selectedPhaseBucket = phaseBreakdown?.phases.find((p) => p.phase === phaseView) || null;
-  const itemPhaseOf = (id: number | string) => normalizeItemPhase(formData[itemPhaseKey(id)], phaseCount);
-  /** Fase 1 não é gravada: item sem fase já vale Fase 1. */
-  const setItemPhase = (id: number | string, phase: number) => setFormValue(itemPhaseKey(id), phase > 1 ? String(phase) : '');
-  const renderPhaseSelect = (value: number, onChange: (phase: number) => void) => (
-    <select
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value) || 1)}
-      aria-label={t('editor.phaseSelectAria')}
-      className="bg-white dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-300 rounded-lg px-2 py-1.5 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
-    >
-      {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
-        <option key={n} value={n}>{t('editor.phaseLabel', { n })}</option>
-      ))}
-    </select>
-  );
-
-  /**
-   * Fase em lote: itens da biblioteca do módulo (ou só de uma subcategoria) e,
-   * no módulo inteiro, também os personalizados e os apps de Marketplace.
-   * Vale para todos os itens do grupo, com ou sem quantidade, para que um
-   * item preenchido depois já entre na fase escolhida.
-   */
-  const phaseGroupPackages = (cat: string, subcategory: string | null) =>
-    ((packagesByCategory[cat] || []) as any[]).filter((p) => subcategory === null || subcategoryOf(p) === subcategory);
-  /** Fase comum do grupo, ou 0 quando há itens em fases diferentes. */
-  const groupPhaseOf = (cat: string, subcategory: string | null): number => {
-    const phases = new Set<number>(phaseGroupPackages(cat, subcategory).map((p) => itemPhaseOf(p.id)));
-    if (subcategory === null) {
-      customPackages.filter((cp) => cp.category === cat).forEach((cp) => phases.add(normalizeItemPhase(cp.phase, phaseCount)));
-      if (cat === MARKETPLACE_CATEGORY) marketplaceApps.forEach((app) => phases.add(normalizeItemPhase(app.phase, phaseCount)));
-    }
-    if (phases.size === 0) return 1;
-    return phases.size === 1 ? Array.from(phases)[0] : 0;
-  };
-  const applyGroupPhase = (cat: string, subcategory: string | null, phase: number) => {
-    const stored = phase > 1 ? String(phase) : '';
-    const pkgs = phaseGroupPackages(cat, subcategory);
-    const customs = subcategory === null ? customPackages.filter((cp) => cp.category === cat) : [];
-    setFormData((prev: any) => {
-      const next = { ...prev };
-      pkgs.forEach((p) => {
-        if (stored) next[itemPhaseKey(p.id)] = stored;
-        else delete next[itemPhaseKey(p.id)];
-      });
-      customs.forEach((cp) => { next[formKeyForField(cp.category, cp.index, 'phase')] = stored; });
-      return next;
-    });
-    if (customs.length) {
-      setCustomPackages((prev) => prev.map((cp) => (cp.category === cat ? { ...cp, phase: stored } : cp)));
-    }
-    if (subcategory === null && cat === MARKETPLACE_CATEGORY && marketplaceApps.length) {
-      setMarketplaceApps((prev) => prev.map((app) => ({ ...app, phase: stored })));
-    }
-  };
-  /** Seletor "Fase de todos" dos cabeçalhos de módulo e de subcategoria. */
-  const renderGroupPhaseSelect = (cat: string, subcategory: string | null, compact = false) => {
-    const current = groupPhaseOf(cat, subcategory);
-    return (
-      <span
-        className="inline-flex items-center gap-1.5"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        {!compact && (
-          <span className="hidden md:inline text-caption font-medium text-brand-dark whitespace-nowrap">{t('editor.phaseBulkLabel')}</span>
-        )}
-        <select
-          value={current}
-          onChange={(e) => { const n = Number(e.target.value); if (n >= 1) applyGroupPhase(cat, subcategory, n); }}
-          aria-label={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
-          title={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
-          className="bg-white dark:bg-[color:var(--bg-input-solid)] text-brand-dark dark:text-[color:var(--text-main)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-2 py-1 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
-        >
-          {current === 0 && <option value={0} disabled>{t('editor.phaseMixed')}</option>}
-          {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>{t('editor.phaseLabel', { n })}</option>
-          ))}
-        </select>
-      </span>
-    );
-  };
 
   /**
    * Módulos do resumo lateral: os que têm horas (do maior para o menor) e, em
@@ -1564,14 +1442,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       .map((cat: string) => ({ cat, value: 0 }));
     return [...withHours, ...withoutHours];
   })();
-
-  /**
-   * AI Agents na estimativa (módulo selecionado ou com horas) exige o serviço
-   * gerenciado na proposta: o alerta acima do Resumo de Horas aparece sempre.
-   */
-  const temAiAgents = liveSummaryModules.some(
-    (m) => /ai\s*agents?/i.test(String(m.cat)) || /ai\s*agents?/i.test(catLabelOf(m.cat)),
-  );
 
   /** Rola até o cabeçalho do módulo (expandindo-o, se estiver recolhido). */
   const jumpToCategory = (cat: string) => {
@@ -1630,7 +1500,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       planTier,
       sku: skuType,
       deploymentType,
-      phaseCount,
       project: { id: Number(project?.id), name: projectName, ownerName: project?.owner?.name || null },
       version: currentVersion
         ? {
@@ -1653,7 +1522,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     });
   }, [
     language, categories, categoryRecords, packagesByCategory, formData, totals, percents, overrides,
-    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType, phaseCount,
+    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType,
     project, projectName, currentVersion, versionName, versionDescription, techLink, zohoLink, allVersions,
   ]);
 
@@ -1698,8 +1567,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   /** Tudo o que o salvar grava, num texto comparável. */
   const serializedState = useMemo(() => JSON.stringify({
     formData, customPackages, marketplaceApps, percents, overrides,
-    techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount,
-  }), [formData, customPackages, marketplaceApps, percents, overrides, techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount]);
+    techLink, zohoLink, skuType, planTier, deploymentType, priceMode,
+  }), [formData, customPackages, marketplaceApps, percents, overrides, techLink, zohoLink, skuType, planTier, deploymentType, priceMode]);
   const savedStateRef = useRef<string | null>(null);
   if (savedStateRef.current === null) savedStateRef.current = serializedState;
   const isDirty = serializedState !== savedStateRef.current;
@@ -1742,15 +1611,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       out.push({ label: skillLabel(t, skill), hours: totals.skillTotals[skill] || 0, level: 0 });
     });
     out.push({ label: `${skillLabel(t, SKILL_GP)} (${percents.gp}%)`, hours: totals.skillTotals[SKILL_GP] || 0, level: 0 });
-    // Faseamento: total de cada fase, já com as horas proporcionais rateadas.
-    if (phaseBreakdown) {
-      out.push({ label: t('editor.phaseExportTitle'), hours: null, note: t('editor.phaseExportNote'), level: 0 });
-      phaseBreakdown.phases.forEach((p) => {
-        out.push({ label: t('editor.phaseLabel', { n: p.phase }), hours: p.totalWithVariables, level: 1 });
-      });
-    }
     return out;
-  }, [totals, extraSkills, percents.gp, phaseBreakdown, t]);
+  }, [totals, extraSkills, percents.gp, t]);
 
   const exportDocument = useMemo<ExportDocument>(() => {
     const versionLabel = versionName
@@ -1780,7 +1642,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           quantity: line.quantity,
           unitHours: line.unitHours,
           total: line.hours,
-          ...(isPhased ? { phase: isSplitAcrossPhases(line) ? t('editor.phaseSplitShort') : t('editor.phaseLabel', { n: lineDeliveryPhase(line) }) } : {}),
         };
       });
     return {
@@ -1792,7 +1653,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         { key: 'category', label: t('common.category'), width: 28 },
         { key: 'subcategory', label: t('editor.subcategory'), width: 26 },
         { key: 'item', label: t('common.item'), width: 48 },
-        ...(isPhased ? [{ key: 'phase', label: t('editor.phaseColumn'), width: 10 }] : []),
         { key: 'skill', label: t('export.skill'), width: 18 },
         { key: 'quantity', label: t('common.quantity'), numeric: true, width: 10 },
         { key: 'unitHours', label: t('editor.unitHours'), numeric: true, width: 12 },
@@ -1805,7 +1665,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       grandTotal: totals.grandTotal,
       hoursUnit: t('common.hours'),
     };
-  }, [totals, summaryLines, versionName, currentVersion, nextVersionLabel, isDirty, planTier, skuType, language, dateLocale, priceMode, hasPriceChanges, projectName, catLabelOf, subLabelOf, packageById, isPhased, lineDeliveryPhase, t]);
+  }, [totals, summaryLines, versionName, currentVersion, nextVersionLabel, isDirty, planTier, skuType, language, dateLocale, priceMode, hasPriceChanges, projectName, catLabelOf, subLabelOf, packageById, t]);
 
   const handleExport = async (format: ExportFormat) => {
     setIsExportMenuOpen(false);
@@ -1919,14 +1779,13 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           delete mergedFormData[`item_${id}_qty`];
           delete mergedFormData[`item_override_check_${id}`];
           delete mergedFormData[`item_override_val_${id}`];
-          delete mergedFormData[itemPhaseKey(id)];
         });
 
         // 2. Escreve as flat keys a partir do estado atual customPackages
         customPackages.forEach(pkg => {
           const fields = [
             'name', 'hours', 'qty', 'skill', 'scopeIn', 'scopeOut',
-            'overrideCheck', 'overrideVal', 'phase'
+            'overrideCheck', 'overrideVal'
           ] as const;
           fields.forEach(field => {
             const key = formKeyForField(pkg.category, pkg.index, field);
@@ -1959,7 +1818,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             __skuType: skuType,
             __planTier: planTier,
             __deploymentType: deploymentType,
-            [PHASE_COUNT_KEY]: phaseCount,
             __priceSnapshot: buildPriceSnapshot(mergedFormData),
           }
         };
@@ -2145,7 +2003,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         const next = { ...prev };
         [
           'name', 'hours', 'qty', 'skill', 'scopeIn', 'scopeOut',
-          'overrideCheck', 'overrideVal', 'phase'
+          'overrideCheck', 'overrideVal'
         ].forEach(f => delete next[formKeyForField(pkg.category, pkg.index, f)]);
         return next;
       });
@@ -2584,7 +2442,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                 ))}
               </select>
             </div>
-            <div className="space-y-2">
+            <div className="md:col-span-2 space-y-2">
               <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.deploymentType')}</label>
               <div className="flex bg-slate-100 dark:bg-[color:var(--bg-input)] p-1 rounded-xl max-w-md">
                 <button
@@ -2610,20 +2468,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   {t('editor.deploymentOptimization')}
                 </button>
               </div>
-            </div>
-            <div className="space-y-2">
-              <label htmlFor="editor-phase-count" className="block text-caption font-medium text-slate-400 ml-1">{t('editor.phaseCount')}</label>
-              <select
-                id="editor-phase-count"
-                value={phaseCount}
-                onChange={(e) => setPhaseCount(normalizePhaseCount(e.target.value))}
-                className="w-full max-w-md bg-white border border-slate-300 rounded-xl px-5 py-3 text-label font-medium tracking-tight focus:ring-2 focus:ring-brand-primary outline-none transition-all"
-              >
-                {Array.from({ length: MAX_DELIVERY_PHASES }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{n === 1 ? t('editor.phaseCountSingle') : t('editor.phaseCountMany', { count: n })}</option>
-                ))}
-              </select>
-              <p className="text-caption text-slate-400 dark:text-[color:var(--text-muted)] ml-1">{t('editor.phaseCountHint')}</p>
             </div>
             <div className="md:col-span-2 flex flex-wrap items-center gap-3">
               <p className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
@@ -3307,9 +3151,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   <h3 className={`font-heading ${ultraCompact ? 'text-[22px]' : 'text-section'} leading-none text-brand-dark truncate`}>{catLabelOf(cat)}</h3>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
-                  {isPhased && (phaseOf(cat) === 'GOLIVE'
-                    ? <span className="hidden md:inline text-caption font-medium text-brand-dark">{t('editor.phaseSplit')}</span>
-                    : renderGroupPhaseSelect(cat, null, ultraCompact))}
                   <span className={`font-heading ${ultraCompact ? 'text-[20px]' : 'text-[26px]'} leading-none text-brand-dark tabular-nums`}>{fmtWholeHours(totals.catTotals?.[cat])}</span>
                   <span className={`${ultraCompact ? 'hidden' : 'hidden md:inline'} text-label font-medium text-brand-dark`}>{t('editor.configureItems')}</span>
                   <ChevronDown className={`w-5 h-5 text-brand-dark transition-transform ${collapsedSections[cat] ? '' : 'rotate-180'}`} />
@@ -3325,7 +3166,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                           <th className="pb-3 text-left text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('common.items')}</th>
                           <th className="pb-3 text-center text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('editor.unitHours')}</th>
                           <th className="pb-3 text-center text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] w-32">{t('common.quantity')}</th>
-                          {isPhased && <th className="pb-3 px-2 text-center text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('editor.phaseColumn')}</th>}
                           {!ultraCompact && <th className="pb-3 text-center text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('common.organization')}</th>}
                           <th className="pb-3 text-right text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('editor.manualAdjustment')}</th>
                           <th className="pb-3 text-right text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ">{t('common.subtotal')}</th>
@@ -3348,7 +3188,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                             <Fragment key={`${cat}_${subcategory}`}>
                               {!isRootGroup && (
                               <tr id={`subcat_${domSafeId(cat)}_${domSafeId(subcategory)}`} key={`${cat}_${subcategory}_header`} className="bg-slate-100 dark:bg-[color:var(--bg-input-solid)] border-t-2 border-slate-300">
-                                <td colSpan={(ultraCompact ? 5 : 6) + (isPhased ? 1 : 0)} className="py-3.5 px-4">
+                                <td colSpan={ultraCompact ? 5 : 6} className="py-3.5 px-4">
                                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                                     {/* Cabeçalho da SUBCATEGORIA (ex.: Campos e Formulários) */}
                                     {/* Clicar no nome também recolhe/expande a subcategoria */}
@@ -3367,7 +3207,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       </span>
                                     </button>
                                     <div className="flex flex-wrap items-center gap-3">
-                                      {isPhased && phaseOf(cat) !== 'GOLIVE' && renderGroupPhaseSelect(cat, subcategory, ultraCompact)}
                                       <span className="text-body font-bold text-brand-dark tabular-nums mr-1">{fmtLiveHours(subcategoryHours)}</span>
                                       <button
                                         type="button"
@@ -3505,13 +3344,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                           />
                                         </div>
                                       </td>
-                                      {isPhased && (
-                                      <td className="py-4 px-2 text-center">
-                                        {phaseOf(cat) === 'GOLIVE'
-                                          ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
-                                          : renderPhaseSelect(itemPhaseOf(p.id), (n) => setItemPhase(p.id, n))}
-                                      </td>
-                                      )}
                                       {!ultraCompact && (
                                       <td className="py-4 text-center">
                                         <div className="flex items-center justify-center gap-2">
@@ -3570,7 +3402,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                           && !(layoutConfig.subcategoryOrder[cat] || []).some((sub) => getOrderedPackagesForSubcategory(cat, sub).some((p: any) => isPackageVisible(p) && isLineFilled(p.id)))
                           && !customPackages.some((cp) => cp.category === cat) && (
                           <tr>
-                            <td colSpan={(ultraCompact ? 5 : 6) + (isPhased ? 1 : 0)} className="py-4 text-center text-label text-slate-500">
+                            <td colSpan={ultraCompact ? 5 : 6} className="py-4 text-center text-label text-slate-500">
                               {t('editor.noFilledLines')}{' '}
                               <button type="button" onClick={() => updateEditorView({ hideEmpty: false })} className="font-medium text-brand-primary hover:underline">
                                 {t('editor.showEmptyLines')}
@@ -3640,13 +3472,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                   className="w-16 bg-white dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-200 rounded-lg px-2 py-1.5 text-label font-medium text-center focus:ring-2 focus:ring-brand-primary dark:focus:bg-[color:var(--bg-card)] outline-none"
                                 />
                               </td>
-                              {isPhased && (
-                              <td className="py-4 px-2 text-center align-top pt-6">
-                                {phaseOf(cat) === 'GOLIVE'
-                                  ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
-                                  : renderPhaseSelect(normalizeItemPhase(pkg.phase, phaseCount), (n) => updateCustomPackage(pkg.id, 'phase', n > 1 ? String(n) : ''))}
-                              </td>
-                              )}
                               {!ultraCompact && (
                               <td className="py-4 text-center align-top pt-6">
                                 <span className="inline-flex px-3 py-1 rounded-lg bg-slate-50 border border-slate-200 text-caption font-medium text-slate-400">
@@ -3763,12 +3588,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                   className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-label font-medium text-brand-dark focus:ring-2 focus:ring-brand-primary outline-none transition-all"
                                 />
                               </div>
-                              {isPhased && (
-                                <div className="space-y-1">
-                                  <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.phaseColumn')}</label>
-                                  {renderPhaseSelect(normalizeItemPhase(app.phase, phaseCount), (n) => updateMarketplaceApp(app.id, 'phase', n > 1 ? String(n) : ''))}
-                                </div>
-                              )}
                             </div>
                             <button 
                               type="button"
@@ -3804,19 +3623,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         </div>
       </div>
 
-      {/* AI Agents exige serviço gerenciado: alerta fixo acima do Resumo de Horas */}
-      {temAiAgents && (
-        <div role="alert" className="mt-12 bg-red-50 dark:bg-red-900/20 border-2 border-red-400 dark:border-red-700 rounded-3xl px-6 py-4 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-label font-bold text-red-800 dark:text-red-200">{t('editor.aiAgentsManagedTitle')}</p>
-            <p className="text-label text-red-700 dark:text-red-300">{t('editor.aiAgentsManagedText')}</p>
-          </div>
-        </div>
-      )}
-
       {/* Totals & Calculations Summary */}
-      <div id="resumo-horas" className={`scroll-mt-24 bg-white dark:bg-[color:var(--bg-card-solid)] dark:border dark:border-[color:var(--border-main)] border-2 border-brand-primary p-6 md:p-8 rounded-3xl shadow-xl ${temAiAgents ? 'mt-4' : 'mt-12'}`}>
+      <div id="resumo-horas" className="scroll-mt-24 bg-white dark:bg-[color:var(--bg-card-solid)] dark:border dark:border-[color:var(--border-main)] border-2 border-brand-primary p-6 md:p-8 rounded-3xl shadow-xl mt-12">
         <div className="max-w-7xl mx-auto flex flex-col space-y-8">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-brand-dark dark:text-[color:var(--text-main)] font-heading text-section leading-none">
@@ -4152,263 +3960,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           </div>
         )}
       </div>
-
-      {/* ---------------- Detalhamento por Categoria por Fase ----------------
-          Só com 2 ou mais fases. Mesmas categorias e mesmo rateio do
-          detalhamento acima; cada coluna é uma fase e o rodapé dá o total de
-          cada fase. A soma das colunas fecha com o total de cada categoria. */}
-      {isPhased && phaseBreakdown && (
-        <div className="bg-white dark:bg-[color:var(--bg-card-solid)] dark:border dark:border-[color:var(--border-main)] border border-slate-200 rounded-3xl shadow-lg mt-6 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setPhaseBreakdownOpen((v) => !v)}
-            aria-expanded={phaseBreakdownOpen}
-            className="w-full flex items-center justify-between gap-4 px-6 md:px-8 py-6 text-left hover:bg-slate-50/60 dark:hover:bg-[color:var(--bg-input)] transition-colors"
-          >
-            <div className="min-w-0">
-              <h2 className="text-brand-dark dark:text-[color:var(--text-main)] leading-none text-title font-bold">
-                {t('editor.phaseBreakdown')}
-              </h2>
-              <p className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] mt-1.5">
-                {t('editor.phaseBreakdownShortHint', { count: phaseCount })}
-              </p>
-            </div>
-            <div className="flex items-center gap-4 shrink-0">
-              <div className="text-right">
-                <div className="text-brand-primary dark:text-[color:var(--primary)] font-heading text-[22px] tabular-nums leading-none">
-                  {breakdownGrand.toFixed(1)}<span className="text-label ml-0.5">h</span>
-                </div>
-                <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-0.5">
-                  {formatHoursMinutes(breakdownGrand)}
-                </div>
-              </div>
-              <ChevronRight className={`w-5 h-5 text-slate-400 transition-transform ${phaseBreakdownOpen ? 'rotate-90' : ''}`} />
-            </div>
-          </button>
-
-          {phaseBreakdownOpen && (
-          <div className="px-6 md:px-8 pb-8 animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="mb-5 rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/60 dark:bg-[color:var(--bg-card)] px-4 py-3.5">
-              <label className="flex items-start justify-between gap-4 cursor-pointer">
-                <span className="min-w-0">
-                  <span className="block text-label font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                    {t('editor.includeProportionalVariables')}
-                  </span>
-                  <span className="block text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-1 leading-relaxed">
-                    {t('editor.phaseBreakdownHint')}
-                  </span>
-                </span>
-                <span className="shrink-0 inline-flex items-center pt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={breakdownWithVariables}
-                    onChange={(e) => setBreakdownWithVariables(e.target.checked)}
-                    className="sr-only peer"
-                  />
-                  <span className="relative w-11 h-6 bg-slate-200 dark:bg-[color:var(--bg-input-solid)] rounded-full peer peer-focus:ring-2 peer-focus:ring-brand-primary peer-checked:brand-bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border after:border-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white" />
-                </span>
-              </label>
-            </div>
-            {/* Abas: "Todas as fases" (matriz categoria × fase) ou uma fase só,
-                com Discovery, Validação, GP e DRN no mesmo formato do
-                detalhamento por categoria. */}
-            <p className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] mb-2">
-              {t('editor.phaseViewHint')}
-            </p>
-            <div role="tablist" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 mb-5">
-              {[{ phase: 0, value: breakdownGrand }, ...phaseBreakdown.phases.map((p) => ({
-                phase: p.phase,
-                value: breakdownWithVariables ? p.totalWithVariables : p.total,
-              }))].map(({ phase, value }) => {
-                const active = (selectedPhaseBucket ? selectedPhaseBucket.phase : 0) === phase;
-                return (
-                  <button
-                    key={phase}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setPhaseView(phase)}
-                    className={`text-left rounded-xl border px-3 py-2.5 transition-colors ${
-                      active
-                        ? 'border-brand-primary bg-brand-primary/10 dark:bg-[color:var(--bg-input-solid)]'
-                        : 'border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/60 dark:bg-[color:var(--bg-card)] hover:border-slate-400'
-                    }`}
-                  >
-                    <div className="text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)]">
-                      {phase === 0 ? t('editor.phaseViewAll') : t('editor.phaseLabel', { n: phase })}
-                    </div>
-                    <div className="text-body font-bold tabular-nums text-brand-dark dark:text-[color:var(--text-main)] mt-1">
-                      {value.toFixed(1)}h
-                    </div>
-                    <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
-                      {formatHoursMinutes(value)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedPhaseBucket ? (
-              <>
-                <div className={`hidden md:grid ${breakdownGridClass} gap-x-4 px-4 pb-2 mb-1 border-b border-slate-200 dark:border-[color:var(--border-main)]`}>
-                  <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                    {t('editor.breakdownColCategory')}
-                  </span>
-                  <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                    {t('editor.breakdownColShare')}
-                  </span>
-                  {breakdownWithVariables && (
-                    <>
-                      <span className="text-right text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                        {t('editor.breakdownColBase')}
-                      </span>
-                      {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
-                        <span key={col.key} className={`text-right text-caption font-medium ${col.textClass}`}>
-                          {t(col.shortKey)}
-                        </span>
-                      ))}
-                    </>
-                  )}
-                  <span className="text-right text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                    {t('editor.breakdownColTotal')}
-                  </span>
-                </div>
-
-                {selectedPhaseBucket.rows.length === 0 ? (
-                  <div className="py-8 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                    {t('editor.phaseNoHours')}
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {selectedPhaseBucket.rows.map((row) => {
-                      const phaseValue = breakdownWithVariables ? selectedPhaseBucket.totalWithVariables : selectedPhaseBucket.total;
-                      const rowValue = breakdownWithVariables ? row.totalWithVariables : row.total;
-                      const share = phaseValue > 0 ? (rowValue / phaseValue) * 100 : 0;
-                      return (
-                        <div
-                          key={row.cat}
-                          className={`md:grid ${breakdownGridClass} gap-x-4 items-center flex flex-wrap justify-between px-4 py-3 rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/70 dark:bg-[color:var(--bg-card)]`}
-                        >
-                          <span className="text-label font-medium tracking-tight text-brand-dark dark:text-[color:var(--text-main)] truncate">
-                            {catLabelOf(row.cat)}
-                          </span>
-                          <div className="hidden md:flex items-center gap-2 min-w-0">
-                            <div className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-[color:var(--bg-input-solid)] overflow-hidden">
-                              <div className="h-full rounded-full brand-bg-primary" style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
-                            </div>
-                            <span className="shrink-0 w-9 text-right text-caption font-medium tabular-nums text-slate-400 dark:text-[color:var(--text-muted)]">
-                              {share.toFixed(0)}%
-                            </span>
-                          </div>
-                          {breakdownWithVariables && (
-                            <>
-                              <BreakdownCell value={row.total} labelKey="editor.breakdownColBase" muted />
-                              {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
-                                <BreakdownCell key={col.key} value={row.contrib[col.key]} labelKey={col.shortKey} prefix="+" className={col.textClass} />
-                              ))}
-                            </>
-                          )}
-                          <div className="text-right shrink-0">
-                            <div className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)] tabular-nums leading-none">
-                              {rowValue.toFixed(1)}<span className="text-caption ml-0.5">h</span>
-                            </div>
-                            <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-0.5">
-                              {formatHoursMinutes(rowValue)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className={`hidden md:grid ${breakdownGridClass} gap-x-4 items-center px-4 pt-3 mt-2 border-t-2 border-brand-primary/30`}>
-                  <span className="text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                    {t('editor.phaseBreakdownTotal')}
-                  </span>
-                  <span />
-                  {breakdownWithVariables && (
-                    <>
-                      <BreakdownCell value={selectedPhaseBucket.total} labelKey="editor.breakdownColBase" muted />
-                      {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
-                        <BreakdownCell key={col.key} value={selectedPhaseBucket.contrib[col.key]} labelKey={col.shortKey} prefix="+" className={col.textClass} />
-                      ))}
-                    </>
-                  )}
-                  <span className="text-right text-body font-bold text-brand-primary dark:text-[color:var(--primary)] tabular-nums">
-                    {(breakdownWithVariables ? selectedPhaseBucket.totalWithVariables : selectedPhaseBucket.total).toFixed(1)}h
-                  </span>
-                </div>
-              </>
-            ) : categoryBreakdown.rows.length === 0 ? (
-              <div className="py-8 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                {t('editor.categoryBreakdownEmpty')}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-[color:var(--border-main)]">
-                      <th className="pb-2 pr-4 text-left text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                        {t('editor.breakdownColCategory')}
-                      </th>
-                      {phaseBreakdown.phases.map((p) => (
-                        <th key={p.phase} className="pb-2 px-3 text-right text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] whitespace-nowrap">
-                          {t('editor.phaseLabel', { n: p.phase })}
-                        </th>
-                      ))}
-                      <th className="pb-2 pl-3 text-right text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                        {t('editor.breakdownColTotal')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-[color:var(--border-main)]">
-                    {categoryBreakdown.rows.map((row) => (
-                      <tr key={row.cat}>
-                        <td className="py-2.5 pr-4 text-label font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                          {catLabelOf(row.cat)}
-                        </td>
-                        {phaseBreakdown.phases.map((p) => {
-                          const cell = p.rows.find((r) => r.cat === row.cat);
-                          const value = cell ? (breakdownWithVariables ? cell.totalWithVariables : cell.total) : 0;
-                          return (
-                            <td key={p.phase} className={`py-2.5 px-3 text-right text-label ${value > 0 ? 'text-brand-dark dark:text-[color:var(--text-main)]' : 'text-slate-300 dark:text-[color:var(--text-muted)]'}`}>
-                              {value > 0 ? `${value.toFixed(1)}h` : '—'}
-                            </td>
-                          );
-                        })}
-                        <td className="py-2.5 pl-3 text-right text-label font-bold text-brand-dark dark:text-[color:var(--text-main)]">
-                          {(breakdownWithVariables ? row.totalWithVariables : row.total).toFixed(1)}h
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-brand-primary/30">
-                      <td className="pt-3 pr-4 text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
-                        {t('editor.phaseBreakdownTotal')}
-                      </td>
-                      {phaseBreakdown.phases.map((p) => {
-                        const value = breakdownWithVariables ? p.totalWithVariables : p.total;
-                        return (
-                          <td key={p.phase} className="pt-3 px-3 text-right">
-                            <div className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)]">{value.toFixed(1)}h</div>
-                            <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">{formatHoursMinutes(value)}</div>
-                          </td>
-                        );
-                      })}
-                      <td className="pt-3 pl-3 text-right align-top text-body font-bold text-brand-primary dark:text-[color:var(--primary)]">
-                        {breakdownGrand.toFixed(1)}h
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            )}
-          </div>
-          )}
-        </div>
-      )}
       </div>
 
       {/* Resumo de horas lateral (só leitura): acompanha a rolagem enquanto a

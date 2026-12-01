@@ -22,10 +22,6 @@ import {
   MARKETPLACE_CATEGORY, REMOVED_CATEGORY,
 } from '@/lib/framework-estimate';
 import { SKILL_IMPL } from '@/lib/framework-calc';
-import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizePhaseCount,
-  phaseBreakdownOf,
-} from '@/lib/delivery-phases';
 import { ZENDESK_PLANS } from '@/lib/zendesk-plans';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
 import type { ApiKeyUser } from '@/lib/api-keys';
@@ -131,7 +127,6 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       'Item com dependsOnItemId só conta se o item de que depende tiver quantidade.',
       'Horas = quantidade × unitHours, a não ser que se informe um total manual (hours).',
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
-      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
     ],
     modules,
     items,
@@ -244,15 +239,11 @@ const estimateFields = {
   plan: z.enum(ZENDESK_PLANS).optional(),
   sku: z.enum(['CS', 'ES']).optional(),
   deploymentType: z.enum(['new', 'optimization']).optional(),
-  /** Número de fases de entrega (1 a 8). Ausente = a maior fase informada, ou 1. */
-  phaseCount: z.number().int().min(1).max(MAX_DELIVERY_PHASES).optional(),
   items: z.array(z.object({
     id: z.number().int(),
     quantity: z.number().min(0),
     /** Total manual de horas da linha (substitui quantidade × horas). */
     hours: z.number().min(0).optional(),
-    /** Fase de entrega do item (1…phaseCount). */
-    phase: z.number().int().min(1).optional(),
   })).default([]),
   customItems: z.array(z.object({
     module: z.string(),
@@ -262,23 +253,8 @@ const estimateFields = {
     skill: z.string().optional(),
     scopeIncluded: z.string().optional(),
     scopeExcluded: z.string().optional(),
-    phase: z.number().int().min(1).optional(),
   })).default([]),
-  marketplaceApps: z.array(z.object({
-    name: z.string().trim().min(1),
-    link: z.string().optional(),
-    phase: z.number().int().min(1).optional(),
-  })).default([]),
-  /**
-   * Fase de um módulo inteiro ou de uma subcategoria (como o seletor "Fase de
-   * todos" do editor). Vale para todos os itens do grupo; a fase do próprio
-   * item (items[].phase) tem prioridade, e a da subcategoria vence a do módulo.
-   */
-  phaseDefaults: z.array(z.object({
-    module: z.string(),
-    subcategory: z.string().optional(),
-    phase: z.number().int().min(1),
-  })).default([]),
+  marketplaceApps: z.array(z.object({ name: z.string().trim().min(1), link: z.string().optional() })).default([]),
   /** Módulos a marcar mesmo sem itens (os dos itens enviados são marcados sozinhos). */
   modules: z.array(z.string()).default([]),
   percents: percentsInput,
@@ -307,11 +283,11 @@ export const estimateInput = z.object({
   dryRun: z.boolean().optional(),
 });
 
-export type EstimateContent = z.infer<typeof simulateInput>;
+type EstimateContent = z.infer<typeof simulateInput>;
 type EstimateInput = z.infer<typeof estimateInput>;
 
 /** Monta o JSON `data` da versão no formato do editor e lista o que não vai contar. */
-export function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
+function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
   const warnings: string[] = [];
   const data: Record<string, any> = {
     __skuType: input.sku ?? 'CS',
@@ -369,8 +345,6 @@ export function buildVersionData(catalog: FrameworkCatalog, input: EstimateConte
     data.marketplace_apps = '[]';
   }
 
-  applyPhases(catalog, input, data, warnings);
-
   modules.forEach((m) => {
     if (!m) return;
     if (!catalog.categories.includes(m)) {
@@ -396,90 +370,6 @@ export function buildVersionData(catalog: FrameworkCatalog, input: EstimateConte
   return { data, warnings };
 }
 
-const foldName = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-
-/**
- * Faseamento (lib/delivery-phases.ts): grava `__phaseCount` e a fase de cada
- * linha no mesmo formato do editor. Fase 1 não é gravada (é o padrão).
- */
-function applyPhases(catalog: FrameworkCatalog, input: EstimateContent, data: Record<string, any>, warnings: string[]) {
-  const asked = [
-    ...input.items.map((i) => i.phase),
-    ...input.customItems.map((c) => c.phase),
-    ...input.marketplaceApps.map((a) => a.phase),
-    ...input.phaseDefaults.map((d) => d.phase),
-  ].filter((p): p is number => typeof p === 'number');
-  const maxAsked = asked.length ? Math.max(...asked) : 1;
-  const count = normalizePhaseCount(input.phaseCount ?? maxAsked);
-  if (input.phaseCount === undefined && maxAsked > MAX_DELIVERY_PHASES) {
-    warnings.push(`O máximo é ${MAX_DELIVERY_PHASES} fases.`);
-  }
-  if (count <= 1) {
-    if (asked.some((p) => p > 1)) warnings.push('phaseCount = 1: as fases informadas foram ignoradas (tudo na Fase 1).');
-    return;
-  }
-  data[PHASE_COUNT_KEY] = count;
-
-  const valid = (phase: number | undefined, what: string): number | undefined => {
-    if (phase === undefined) return undefined;
-    if (phase > count) {
-      warnings.push(`${what}: fase ${phase} maior que phaseCount (${count}); ficou na Fase 1.`);
-      return 1;
-    }
-    return phase;
-  };
-  const store = (key: string, phase: number) => {
-    if (phase > 1) data[key] = String(phase);
-    else delete data[key];
-  };
-
-  // 1) módulo inteiro, 2) subcategoria — a mais específica vence.
-  const moduleDefault: Record<string, number> = {};
-  const sorted = [...input.phaseDefaults].sort((a, b) => Number(Boolean(a.subcategory)) - Number(Boolean(b.subcategory)));
-  sorted.forEach((d) => {
-    if (!catalog.categories.includes(d.module)) {
-      warnings.push(`phaseDefaults: módulo "${d.module}" não existe e foi ignorado.`);
-      return;
-    }
-    const phase = valid(d.phase, `phaseDefaults ${d.module}${d.subcategory ? ` / ${d.subcategory}` : ''}`);
-    if (phase === undefined) return;
-    let pkgs = (catalog.packagesByCategory[d.module] || []) as any[];
-    if (d.subcategory) {
-      const wanted = foldName(d.subcategory);
-      pkgs = pkgs.filter((p) => p.__subcategory && (
-        foldName(p.__subcategory) === wanted || foldName(catalog.categoryRecords[p.__subcategory]?.displayName) === wanted
-      ));
-      if (!pkgs.length) {
-        warnings.push(`phaseDefaults: subcategoria "${d.subcategory}" não encontrada em "${d.module}" e foi ignorada.`);
-        return;
-      }
-    } else {
-      moduleDefault[d.module] = phase;
-    }
-    pkgs.forEach((p) => store(itemPhaseKey(p.id), phase));
-  });
-
-  // 3) fase do próprio item.
-  input.items.forEach((item) => {
-    const phase = valid(item.phase, `Item ${item.id}`);
-    if (phase !== undefined) store(itemPhaseKey(item.id), phase);
-  });
-
-  // Personalizados e apps: fase própria ou a do módulo.
-  parseCustomPackages(data).forEach((cp) => {
-    const own = input.customItems.find((c) => c.module === cp.category && c.name === cp.name)?.phase;
-    const phase = valid(own, `Item personalizado "${cp.name}"`) ?? moduleDefault[cp.category];
-    if (phase !== undefined) store(customPackageKey(cp.category, cp.index, 'phase'), phase);
-  });
-  const apps = parseMarketplaceApps(data);
-  if (apps.length) {
-    data.marketplace_apps = JSON.stringify(apps.map((app: any, i: number) => {
-      const phase = valid(input.marketplaceApps[i]?.phase, `App "${app.name}"`) ?? moduleDefault[MARKETPLACE_CATEGORY];
-      return phase && phase > 1 ? { ...app, phase: String(phase) } : app;
-    }));
-  }
-}
-
 /** Itens que o usuário escondeu no editor: lá eles não contam, então aqui também não. */
 async function hiddenItemsOf(ctx: ToolCenterContext): Promise<number[]> {
   const pref = await prisma.userPreference.findUnique({ where: { userId: userId(ctx) } }).catch(() => null);
@@ -488,31 +378,10 @@ async function hiddenItemsOf(ctx: ToolCenterContext): Promise<number[]> {
 }
 
 /** Resumo legível de uma estimativa: totais por skill e por módulo, e as linhas. */
-function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimateVersion>, data: Record<string, any> = {}) {
+function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimateVersion>) {
   const label = (cat: string) =>
     cat === REMOVED_CATEGORY ? 'Itens fora da biblioteca atual' : (catalog.categoryRecords[cat]?.displayName || cat);
-  // Faseamento: fase de cada linha e horas por fase (com Discovery, Validação,
-  // GP e DRN rateados pela mesma regra do detalhamento do editor).
-  const phaseCount = normalizePhaseCount(data[PHASE_COUNT_KEY]);
-  const phaseSources = {
-    data, customPackages: parseCustomPackages(data), marketplaceApps: parseMarketplaceApps(data), phaseCount,
-  };
-  const phaseOf = (line: (typeof totals.lines)[number]) => deliveryPhaseOfLine(line, phaseSources);
-  const byPhase = phaseCount > 1
-    ? phaseBreakdownOf(totals, phaseOf, phaseCount, label).phases.map((p) => ({
-        phase: p.phase,
-        itemHours: round1(p.total),
-        totalHours: round1(p.totalWithVariables),
-        variables: { discovery: round1(p.contrib.discovery), validation: round1(p.contrib.validation), gp: round1(p.contrib.gp), drn: round1(p.contrib.drn) },
-        modules: p.rows.map((r) => ({
-          module: r.cat, label: label(r.cat), itemHours: round1(r.total), totalHours: round1(r.totalWithVariables),
-          variables: { discovery: round1(r.contrib.discovery), validation: round1(r.contrib.validation), gp: round1(r.contrib.gp), drn: round1(r.contrib.drn) },
-        })),
-      }))
-    : null;
   return {
-    phaseCount,
-    ...(byPhase ? { byPhase } : {}),
     grandTotal: totals.grandTotal,
     bySkill: Object.fromEntries(Object.entries(totals.skillTotals).filter(([, v]) => v > 0)),
     byModule: Object.entries(totals.catTotals)
@@ -534,8 +403,6 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
       unitHours: l.unitHours,
       hours: round1(l.hours),
       skill: l.skill,
-      // Go-Live não tem fase: as horas são divididas igualmente entre as fases.
-      ...(phaseCount > 1 ? (isSplitAcrossPhases(l) ? { phase: 'todas', phaseSplit: true } : { phase: phaseOf(l) }) : {}),
     })),
   };
 }
@@ -547,7 +414,6 @@ async function computeEstimate(ctx: ToolCenterContext, input: EstimateContent) {
 
   const { data, warnings } = buildVersionData(catalog, input);
   hiddenIds.forEach((id) => {
-    delete data[itemPhaseKey(id)];
     if (data[`item_${id}_qty`]) {
       warnings.push(`Item ${id} está oculto no seu editor e não conta (no editor ele também não apareceria). Mostre o item no editor ou remova-o da estimativa.`);
       delete data[`item_${id}_qty`];
@@ -568,7 +434,7 @@ async function computeEstimate(ctx: ToolCenterContext, input: EstimateContent) {
     validationOverride: null,
   };
   const totals = estimateVersion(catalog, version, { hiddenIds, priceMode: 'current' });
-  return { data, version, totals, warnings, summary: summarize(catalog, totals, data) };
+  return { data, version, totals, warnings, summary: summarize(catalog, totals) };
 }
 
 export async function simulateEstimate(ctx: ToolCenterContext, input: EstimateContent) {
@@ -639,7 +505,6 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
       plan: data.__planTier ?? null,
       sku: data.__skuType ?? null,
       deploymentType: data.__deploymentType ?? null,
-      phaseCount: normalizePhaseCount(data[PHASE_COUNT_KEY]),
       technicalScopeLink: version.technicalScopeLink,
       zohoLink: version.zohoLink,
       createdAt: version.createdAt.toISOString(),
@@ -647,6 +512,6 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
     },
     customItems: parseCustomPackages(data).map((c) => ({ module: c.category, name: c.name, scopeIncluded: c.scopeIn || null, scopeExcluded: c.scopeOut || null })),
     marketplaceApps: parseMarketplaceApps(data).map((a: any) => a?.name).filter(Boolean),
-    ...summarize(catalog, totals, data),
+    ...summarize(catalog, totals),
   };
 }
