@@ -24,9 +24,12 @@ import type { AEEstimateResult, AEInputData } from '@/lib/ae-engine';
 export default function AEResultTable({
   estimation,
   inputs,
+  migration,
 }: {
   estimation: AEEstimateResult | null | undefined;
   inputs: Partial<AEInputData> | null | undefined;
+  /** Discovery de migração: entra como linha "cotada pelo SC", sem horas. */
+  migration?: unknown;
 }) {
   const { t } = useTranslation();
   const { data: session } = useSession();
@@ -37,8 +40,8 @@ export default function AEResultTable({
   const itemsOnly = viewerSegment === 'AE';
 
   const { sections, lineItemTotal, grandTotal } = useMemo(
-    () => buildAEResultTable(estimation, inputs, t),
-    [estimation, inputs, t],
+    () => buildAEResultTable(estimation, inputs, t, migration),
+    [estimation, inputs, t, migration],
   );
 
   if (!sections.length) {
@@ -108,7 +111,12 @@ export default function AEResultTable({
                       <span className="text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
                         {sec.title}
                       </span>
-                      {!itemsOnly && (
+                      {!itemsOnly && sec.pendingSC && (
+                        <span className="text-caption font-medium text-brand-primary dark:text-[color:var(--primary)]">
+                          {t('aeTable.pendingSC')}
+                        </span>
+                      )}
+                      {!itemsOnly && !sec.pendingSC && (
                         <span className="text-caption font-medium tabular-nums text-brand-primary dark:text-[color:var(--primary)]">
                           {sec.subtotal.toFixed(2)}h
                           <span className="ml-2 font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
@@ -137,10 +145,16 @@ export default function AEResultTable({
                           {r.unitHours ? `${r.unitHours.toFixed(2)}h` : '—'}
                         </td>
                         <td className="px-4 py-2.5 text-right text-label font-medium tabular-nums text-brand-dark dark:text-[color:var(--text-main)]">
-                          <div>{r.hours.toFixed(2)}h</div>
-                          <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
-                            {formatHoursMinutes(r.hours)}
-                          </div>
+                          {r.pendingSC ? (
+                            t('aeTable.pendingSC')
+                          ) : (
+                            <>
+                              <div>{r.hours.toFixed(2)}h</div>
+                              <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
+                                {formatHoursMinutes(r.hours)}
+                              </div>
+                            </>
+                          )}
                         </td>
                       </>
                     )}

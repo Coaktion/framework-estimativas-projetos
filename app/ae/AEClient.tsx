@@ -21,6 +21,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { saveAEEstimateAction } from './actions';
+import AEMigrationSection from '@/components/AEMigrationSection';
+import {
+  needsSCWithMigration,
+  normalizeMigration,
+  type MigrationDiscovery,
+} from '@/lib/migration';
 import {
   AE_PLAN_RANK,
   buildEngineInputs,
@@ -92,6 +98,8 @@ function formFromInitial(initialData: any, initialClientName: string) {
     hasSlackSideConv: Boolean(d?.hasSlackSideConv),
     hasAppCondicionais: Boolean(d?.hasAppCondicionais),
     hasAppTicketManager: Boolean(d?.hasAppTicketManager),
+    // Discovery de migração (módulo Migração, lib/migration.ts).
+    migration: normalizeMigration(d?.migration),
   };
 }
 
@@ -118,6 +126,8 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     total: number;
     techHours: number;
     needsSC: boolean;
+    /** Discovery de migração no momento do cálculo (motivo do SC e linha na lista). */
+    migration: MigrationDiscovery | null;
     variables: Record<string, number>;
     clientName: string;
   } | null>(null);
@@ -169,6 +179,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
 
   const [hasAppCondicionais, setHasAppCondicionais] = useState(initialForm.hasAppCondicionais);
   const [hasAppTicketManager, setHasAppTicketManager] = useState(initialForm.hasAppTicketManager);
+  const [migration, setMigration] = useState<MigrationDiscovery>(initialForm.migration);
 
   /** Aplica um estado completo de formulário (restauração ou limpeza). */
   const applyForm = (form: ReturnType<typeof formFromInitial>) => {
@@ -198,6 +209,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     setHasSlackSideConv(form.hasSlackSideConv);
     setHasAppCondicionais(form.hasAppCondicionais);
     setHasAppTicketManager(form.hasAppTicketManager);
+    setMigration(form.migration);
   };
 
   const resetForm = () => {
@@ -447,6 +459,8 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     [skuType, zendeskPlan]
   );
 
+  // Só o liga/desliga da migração mexe no cálculo (exige SC); os demais campos não.
+  const migrationEnabled = migration.enabled;
   const { engineInputs, engineResult, validation, estimation } = useMemo(() => {
     const formState = {
       agents,
@@ -504,6 +518,10 @@ export default function AEClient({ packages, variables, initialClientName = '', 
       db.commTechHours +
       db.gpHours;
 
+    const needsSC = needsSCWithMigration(db.requiresSalesEngineer, {
+      migration: { enabled: migrationEnabled },
+    });
+
     return {
       engineInputs: inputs,
       // Saída crua do engine — usada pela tabela de resultado. Sai daqui em vez
@@ -513,8 +531,8 @@ export default function AEClient({ packages, variables, initialClientName = '', 
       estimation: {
         total: totalHours,
         techHours: db.lineItemHours,
-        needsSC: db.requiresSalesEngineer,
-        escalationRequired: db.requiresSalesEngineer,
+        needsSC,
+        escalationRequired: needsSC,
         escalationMessage:
           t('ae.escalationDefault'),
         breakdown: db.breakdown || {},
@@ -605,6 +623,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     hasAppCondicionais,
     hasAppTicketManager,
     aeConfig,
+    migrationEnabled,
   ]);
 
   /* ------------------------------------------------------------------------ */
@@ -627,6 +646,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     operationTypes, skuType, deploymentType, selectedApps, appQuantities, otherApp, zendeskPlan,
     selectedNativeConnections, selectedActionFlows, agents, brands, selectedChannels, channelQuantities,
     areas, hasSSO, hasTeamsSideConv, hasSlackSideConv, hasAppCondicionais, hasAppTicketManager,
+    migration,
   });
   // Ponto de partida da guarda. É ESTADO (não ref) para que, ao acompanhar o
   // formulário logo depois de carregar, a tela re-renderize e a guarda desarme.
@@ -718,6 +738,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
       total: estimation.total,
       techHours: estimation.techHours,
       needsSC: estimation.needsSC,
+      migration: migrationEnabled ? migration : null,
       variables: estimation.calculatedResults.variables,
       clientName,
     });
@@ -750,6 +771,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
         hasSlackSideConv,
         hasAppCondicionais,
         hasAppTicketManager,
+        migration,
         resultHours: estimation.total,
         needsSC: estimation.needsSC,
         appQuantities,
@@ -773,6 +795,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     total: 0,
     techHours: 0,
     needsSC: false,
+    migration: null,
     variables: {} as Record<string, number>,
     clientName: '',
   };
@@ -1348,6 +1371,8 @@ export default function AEClient({ packages, variables, initialClientName = '', 
               </div>
             </div>
 
+            <AEMigrationSection value={migration} onChange={setMigration} />
+
             <div className="bg-brand-dark dark:bg-[color:var(--bg-card)] rounded-3xl p-10 space-y-8 text-[color:var(--bg-main)] shadow-2xl dark:border dark:border-[color:var(--border-main)] dark:text-[color:var(--text-main)]">
               <div className="flex items-center space-x-4 border-b border-white/10 dark:border-[color:var(--border-main)] pb-6">
                 <div className="brand-bg-primary p-3 rounded-2xl text-brand-ink">
@@ -1433,6 +1458,11 @@ export default function AEClient({ packages, variables, initialClientName = '', 
                 }`}>
                   {shown.needsSC ? t('ae.effortNeedsSC') : t('ae.estimatedEffort')}
                 </p>
+                {shown.needsSC && shown.migration && (
+                  <p className="text-caption text-amber-600 dark:text-[color:var(--text-muted)]">
+                    {t('migration.needsSCReason')}
+                  </p>
+                )}
               </div>
 
               {!shown.needsSC && (
@@ -1521,7 +1551,11 @@ export default function AEClient({ packages, variables, initialClientName = '', 
           {/* Tabela de itens considerados — detalhe conforme o segmento do LEITOR */}
           <div className="mt-12">
             <div className="bg-white dark:bg-[color:var(--bg-card)] dark:border dark:border-[color:var(--border-main)] rounded-3xl border border-slate-200 p-8 md:p-10 shadow-xl">
-              <AEResultTable estimation={shown.engineResult} inputs={shown.engineInputs} />
+              <AEResultTable
+                estimation={shown.engineResult}
+                inputs={shown.engineInputs}
+                migration={shown.migration}
+              />
 
               {/* Escopo Padrão: mesmo envelope do framework, template menor.
                   Cópia manual por decisão de projeto — sem chamada de API. */}

@@ -331,7 +331,10 @@
     "viewingAs": "Viendo como {{segment}}",
     "voiceConfig": "Configuración de Voice",
     "wfmConfig": "Configuración de WFM",
-    "workshopOf": "Workshop: {{module}}"
+    "workshopOf": "Workshop: {{module}}",
+    "migrationRow": "Migración de datos: {{platform}} (cotizada por el SC)",
+    "migrationRowNoPlatform": "Migración de datos (cotizada por el SC)",
+    "pendingSC": "SC"
   },
   "aeValidation": {
     "channelQtyZero": "Al menos un canal seleccionado debe tener una cantidad mayor que cero.",
@@ -726,6 +729,8 @@
     "deletedVersionBanner": "Esta versión fue eliminada y solo la ven los admins. Para recuperarla, usa Admin › Estimaciones eliminadas.",
     "shortcutFilledHint_one": "El atajo está completando {{count}} ítem.",
     "shortcutFilledHint_other": "El atajo está completando {{count}} ítems.",
+    "migrationFromAE": "Discovery de la Calculadora AE (V{{version}}, #{{id}})",
+    "migrationHoursMissing": "Migración sin horas: complete el total en la línea \"{{item}}\" (ajuste manual).",
     "aiAgentsManagedTitle": "Servicio gestionado obligatorio",
     "aiAgentsManagedText": "Esta estimación incluye AI Agents. Incluya el servicio gestionado en la propuesta: es necesario siempre que haya AI Agents."
   },
@@ -2273,7 +2278,8 @@
     "unmappedTitle_one": "{{count}} línea de la Calculadora sin ítem correspondiente en la biblioteca",
     "unmappedTitle_other": "{{count}} líneas de la Calculadora sin ítem correspondiente en la biblioteca",
     "unmappedHint": "Completa esos ítems a mano en el editor, o vincula las horas de la Calculadora a ítems de la biblioteca en Admin › Calculadora AE › Números.",
-    "open": "Abrir estimación"
+    "open": "Abrir estimación",
+    "migrationCopyFailed": "No se pudo guardar el resumen de la migración en esta versión."
   },
   "deletedAdmin": {
     "title": "Estimaciones eliminadas",
@@ -2440,6 +2446,105 @@
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Atajos",
     "area_deletedEstimates": "Estimaciones eliminadas"
+  },
+  "migration": {
+    "sectionTitle": "Migración de datos",
+    "sectionHint": "Discovery para que el equipo técnico estime la migración. No suma al total de la Calculadora.",
+    "enable": "Incluye migración",
+    "selectPlatform": "Seleccione la plataforma",
+    "select": "Seleccione",
+    "guideTitle": "Guía de relevamiento para enviar al cliente",
+    "guideHint": "Muestra al cliente cómo relevar volumen, estructura y una muestra de esta plataforma, sin pedir acceso a su entorno. Elija el idioma del cliente.",
+    "guideNoConnector": "Aún no hay conector para esta plataforma: el cliente empieza con una muestra en CSV.",
+    "blockA": "Volumen",
+    "blockB": "Lo que cambia el esfuerzo",
+    "blockC": "¿El cliente también quiere migrar…?",
+    "periodPlaceholder": "Todo el historial, o desde MM/AAAA",
+    "notesPlaceholder": "Contexto de la conversación con el cliente",
+    "missing": "Falta completar para que el equipo técnico estime: {{fields}}.",
+    "ready": "Discovery completo: el equipo técnico ya puede estimar.",
+    "playbookLink": "Ver el kit de migración",
+    "access": {
+      "api": "API (token de lectura)",
+      "file": "Exportación de archivo",
+      "documents": "Documentos (PDF)",
+      "tbd": "A definir"
+    },
+    "platforms": {
+      "zendesk": "Zendesk",
+      "intercom": "Intercom",
+      "osticket": "osTicket",
+      "bmc_helix": "BMC Helix (base de conocimiento)",
+      "freshdesk": "Freshdesk",
+      "salesforce": "Salesforce Service Cloud",
+      "jira_sm": "Jira Service Management",
+      "other": "Otra"
+    },
+    "entities": {
+      "tickets": "Tickets",
+      "users": "Usuarios",
+      "organizations": "Organizaciones",
+      "articles": "Artículos"
+    },
+    "dataQuality": {
+      "good": "Buena",
+      "medium": "Media",
+      "poor": "Mala",
+      "unknown": "Desconocida"
+    },
+    "exceptions": {
+      "csat": "CSAT",
+      "side_conversations": "Side conversations",
+      "sla": "SLA",
+      "problem_incident": "Problema e incidente",
+      "custom_objects": "Objetos personalizados",
+      "multiple_destinations": "Múltiples destinos",
+      "multilingual_hc": "Help Center multilingüe"
+    },
+    "guideStatus": {
+      "not_sent": "No enviada",
+      "sent": "Enviada",
+      "data_received": "Datos recibidos"
+    },
+    "fields": {
+      "platform": "Plataforma de origen",
+      "platformOther": "Nombre y versión de la plataforma",
+      "access": "Acceso a los datos",
+      "entities": "Qué migrar",
+      "tickets": "Cant. de tickets",
+      "users": "Cant. de usuarios",
+      "organizations": "Cant. de organizaciones",
+      "articles": "Cant. de artículos",
+      "period": "Período a migrar",
+      "avgMessagesPerTicket": "Promedio de mensajes por ticket",
+      "attachmentsGb": "Volumen de adjuntos (GB)",
+      "customFields": "Cant. de campos personalizados",
+      "dataQuality": "Calidad de los datos",
+      "testCycles": "Ciclos de prueba esperados",
+      "needsDelta": "Carga complementaria en el go-live (delta)",
+      "guideStatus": "Guía de relevamiento",
+      "notes": "Observaciones",
+      "hasAttachments": "¿Migrar adjuntos?",
+      "migratesConversations": "¿Se migrará el historial de conversaciones?"
+    },
+    "summary": {
+      "attachments": "Adjuntos",
+      "extras": "Ítems extra",
+      "conversations": "Historial de conversaciones",
+      "conversationsYes": "Sí · {{avg}} mensajes por ticket"
+    },
+    "blockCHint": "Ítems fuera de la migración estándar: cada uno suma horas en la evaluación técnica.",
+    "exceptionHints": {
+      "csat": "Calificaciones de satisfacción de los tickets",
+      "side_conversations": "Conversaciones paralelas registradas en los tickets",
+      "sla": "Historial de SLA (metas cumplidas e incumplidas)",
+      "problem_incident": "Vínculos entre tickets de problema y sus incidentes",
+      "custom_objects": "Registros de objetos personalizados",
+      "multiple_destinations": "Datos divididos entre más de una instancia o marca",
+      "multilingual_hc": "Artículos en más de un idioma"
+    },
+    "needsSCReason": "Incluye migración de datos: el SC la evalúa y, si hace falta, involucra a un Dev.",
+    "guideLanguageHint": "Abrir la guía en {{lang}}"
   },
   "scoping": {
     "answer": {
