@@ -25,6 +25,18 @@ import {
   estimateInput, createEstimateVersion,
   getVersionInput, getVersion,
 } from '@/lib/toolcenter';
+import {
+  scopingToolsEnabled,
+  listTracksInput, scopingListTracks,
+  searchSessionsInput, scopingSearchSessions,
+  createSessionInput, scopingCreateSession,
+  getSessionInput, scopingGetSession,
+  proposeInput, scopingProposeAnswers,
+  setPendingInput, scopingSetPending,
+  sessionIdInput, scopingPreviewEstimate, scopingGetNotes,
+  exportInput, scopingExport,
+  appendNotesInput, scopingAppendNotes,
+} from '@/lib/toolcenter-scoping';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -39,6 +51,14 @@ const INSTRUCTIONS = [
   '(3) simulate_estimate para conferir totais e avisos (não grava; o projeto é opcional);',
   '(4) create_project se o cliente ainda não tiver projeto; (5) create_estimate_version para salvar a versão nova.',
   'Nenhuma ferramenta altera ou apaga versões existentes. Responda ao usuário com o link da versão.',
+  ...(scopingToolsEnabled ? [
+    'Scoping a partir de uma gravação: (1) leia a transcrição com as ferramentas de reunião que você tiver;',
+    '(2) scoping_search_sessions (ou scoping_create_session) para achar a sessão; (3) scoping_get_session (sem onlyOpen, para ver também o que o pré-vendas já anotou) e scoping_get_notes;',
+    '(4) scoping_propose_answers só com o que o cliente disse, cada proposta com citação literal e o minuto; para pergunta já respondida, proponha só o que falta (mode complement);',
+    '(4b) scoping_append_notes com o que não cabe em nenhuma pergunta;',
+    '(5) scoping_set_pending para o que ficou de o cliente confirmar; (6) responda com o link de revisão e a lista de reuniões usadas.',
+    'Propostas nunca viram resposta sozinhas: o pré-vendas revisa no Tool Center.',
+  ] : []),
 ].join(' ');
 
 type Tool = {
@@ -62,6 +82,24 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
   plan: { type: 'string', enum: ['team', 'growth', 'professional', 'enterprise'], description: 'Plano Zendesk Suite do cliente. Padrão: professional.' },
   sku: { type: 'string', enum: ['CS', 'ES'], description: 'CS = Customer Service, ES = Employee Service. Padrão: CS.' },
   deploymentType: { type: 'string', enum: ['new', 'optimization'], description: 'Implantação nova ou otimização de instância existente. Padrão: new.' },
+  phaseCount: {
+    type: 'integer', minimum: 1, maximum: 8,
+    description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo. Go-Live é dividido igualmente entre as fases.',
+  },
+  phaseDefaults: {
+    type: 'array',
+    description: 'Fase de um módulo inteiro ou de uma subcategoria (como o seletor "Fase de todos" do editor). A fase do próprio item vence a da subcategoria, que vence a do módulo.',
+    items: {
+      type: 'object',
+      properties: {
+        module: { type: 'string', description: 'Módulo (campo `module` de get_catalog).' },
+        subcategory: { type: 'string', description: 'Opcional: subcategoria do módulo (campo `subcategory` de get_catalog).' },
+        phase: { type: 'integer', minimum: 1, maximum: 8 },
+      },
+      required: ['module', 'phase'],
+      additionalProperties: false,
+    },
+  },
   items: {
     type: 'array',
     description: 'Itens do catálogo (ids de get_catalog).',
@@ -71,6 +109,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
         id: { type: 'integer' },
         quantity: { type: 'number', minimum: 0 },
         hours: { type: 'number', minimum: 0, description: 'Opcional: total manual de horas da linha (substitui quantidade × horas unitárias).' },
+        phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' },
       },
       required: ['id', 'quantity'],
       additionalProperties: false,
@@ -89,6 +128,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
         skill: { type: 'string', description: 'Implantação (padrão), Solution Design, Desenvolvimento, Design ou GP.' },
         scopeIncluded: { type: 'string' },
         scopeExcluded: { type: 'string' },
+        phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' },
       },
       required: ['module', 'name', 'unitHours'],
       additionalProperties: false,
@@ -99,7 +139,7 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
     description: 'Apps do Marketplace Zendesk (5h cada).',
     items: {
       type: 'object',
-      properties: { name: { type: 'string' }, link: { type: 'string' } },
+      properties: { name: { type: 'string' }, link: { type: 'string' }, phase: { type: 'integer', minimum: 1, maximum: 8, description: 'Fase de entrega (1…phaseCount). Sem fase = Fase 1.' }, },
       required: ['name'],
       additionalProperties: false,
     },
@@ -164,7 +204,7 @@ const TOOLS: Tool[] = [
   {
     name: 'get_estimate_version',
     title: 'Ver versão de estimativa',
-    description: 'Uma versão salva: plano, itens que contam, horas por linha, por módulo e por skill, Discovery/Validação/GP/DRN e o total.',
+    description: 'Uma versão salva: plano, itens que contam, horas por linha, por módulo e por skill, Discovery/Validação/GP/DRN e o total. Com faseamento (phaseCount ≥ 2), a fase de cada linha e byPhase (horas de cada fase por módulo).',
     inputSchema: {
       type: 'object',
       properties: { versionId: { type: 'integer' } },
@@ -235,6 +275,178 @@ const TOOLS: Tool[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Scoping (lib/toolcenter-scoping.ts): só onde o módulo está ligado
+// ---------------------------------------------------------------------------
+
+const LANG_PROP = { type: 'string', enum: ['pt', 'en', 'es'], description: 'Idioma dos textos. Padrão: o da sessão.' };
+const SESSION_PROP = { type: 'string', description: 'sessionId (de scoping_search_sessions ou scoping_create_session).' };
+
+const SCOPING_TOOLS: Tool[] = [
+  {
+    name: 'scoping_list_tracks',
+    title: 'Scoping: trilhas e etapas',
+    description: 'Trilhas do banco de perguntas (núcleo, produtos, casos de uso, segmentos), os portes da oportunidade (P, M, G) e as etapas do roteiro da reunião.',
+    inputSchema: { type: 'object', properties: { language: LANG_PROP }, additionalProperties: false },
+    annotations: READ_ONLY,
+    input: listTracksInput,
+    run: scopingListTracks,
+  },
+  {
+    name: 'scoping_search_sessions',
+    title: 'Scoping: buscar sessões',
+    description: 'Sessões de scoping pelo nome do cliente ou título (as 20 mais recentes sem filtro). Use antes de criar, para não duplicar.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Parte do nome do cliente ou do título.' } }, additionalProperties: false },
+    annotations: READ_ONLY,
+    input: searchSessionsInput,
+    run: scopingSearchSessions,
+  },
+  {
+    name: 'scoping_create_session',
+    title: 'Scoping: criar sessão',
+    description: 'Cria uma sessão de scoping para um cliente. Só crie se scoping_search_sessions não encontrar uma.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        clientName: { type: 'string' },
+        title: { type: 'string', description: 'Ex.: "Reunião de scoping 1".' },
+        language: { type: 'string', enum: ['pt', 'en', 'es'], description: 'Idioma das perguntas. Padrão: pt.' },
+        deploymentType: { type: 'string', enum: ['new', 'optimization'] },
+        sku: { type: 'string', enum: ['CS', 'ES'] },
+        plan: { type: 'string', enum: ['team', 'growth', 'professional', 'enterprise'] },
+        tier: { type: 'string', enum: ['P', 'M', 'G'], description: 'Porte da oportunidade: P até 30 agentes; M 30 a 150; G acima de 150, vários produtos, migração ou ITSM. Padrão: M.' },
+        trackKeys: { type: 'array', items: { type: 'string' }, description: 'Trilhas além do núcleo (keys de scoping_list_tracks).' },
+      },
+      required: ['clientName'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: createSessionInput,
+    run: scopingCreateSession,
+  },
+  {
+    name: 'scoping_get_session',
+    title: 'Scoping: perguntas da sessão',
+    description: 'Perguntas ativas da sessão com key, etapa, porte, texto, tipo, opções, unidade, colunas, itens do catálogo, resposta atual, status e origem. Com onlyOpen=true, só as que não estão respondidas: é o ponto de partida para propor respostas a partir de uma gravação.',
+    inputSchema: { type: 'object', properties: { sessionId: SESSION_PROP, language: LANG_PROP, onlyOpen: { type: 'boolean' } }, required: ['sessionId'], additionalProperties: false },
+    annotations: READ_ONLY,
+    input: getSessionInput,
+    run: scopingGetSession,
+  },
+  {
+    name: 'scoping_propose_answers',
+    title: 'Scoping: propor respostas',
+    description: 'Grava PROPOSTAS de resposta tiradas de uma gravação ou das notas, inclusive para COMPLEMENTAR perguntas que o pré-vendas já respondeu (mode complement: proponha só o que falta, sem repetir o que já está anotado). Nada vira resposta: um humano aceita, edita ou rejeita na aba "Para revisar". Cada proposta precisa de citação literal (source.quote); sem ela é recusada. Proponha só o que o cliente disse de fato, no formato do tipo da pergunta (valueFormats de scoping_get_session). Não chute contagens de configuração (gatilhos, macros etc.) que o cliente não falou.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: SESSION_PROP,
+        proposals: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              questionKey: { type: 'string' },
+              value: { description: 'Valor no formato do tipo da pergunta.' },
+              note: { type: 'string', description: 'Comentário que acompanha a resposta (ex.: contexto, ressalva).' },
+              confidence: { type: 'string', enum: ['alta', 'media', 'baixa'] },
+              rationale: { type: 'string', description: 'Por que esta resposta, em uma frase.' },
+              mode: { type: 'string', enum: ['complement', 'replace'], description: 'complement (padrão quando já há resposta): junta com o que o pré-vendas anotou (texto acrescentado, opções e linhas somadas). replace: substitui, use só se a gravação contradiz a anotação, e diga isso no rationale.' },
+              source: {
+                type: 'object',
+                properties: {
+                  provider: { type: 'string', enum: ['tldv', 'claude_meetings', 'notes', 'other'] },
+                  meetingTitle: { type: 'string' },
+                  meetingDate: { type: 'string', description: 'AAAA-MM-DD' },
+                  url: { type: 'string', description: 'Link da gravação (de preferência já no minuto do trecho).' },
+                  timestamp: { type: 'string', description: 'Minuto do trecho, ex.: "00:23:41".' },
+                  quote: { type: 'string', description: 'Citação literal da transcrição. Obrigatória.' },
+                },
+                required: ['provider', 'quote'],
+                additionalProperties: false,
+              },
+            },
+            required: ['questionKey', 'value', 'confidence', 'source'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['sessionId', 'proposals'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: proposeInput,
+    run: scopingProposeAnswers,
+  },
+  {
+    name: 'scoping_set_pending',
+    title: 'Scoping: marcar pendência',
+    description: 'Marca uma pergunta como pendente, com dono e prazo (ex.: "o cliente vai confirmar com a TI até sexta"). Não age sobre pergunta já respondida.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: SESSION_PROP,
+        questionKey: { type: 'string' },
+        owner: { type: 'string', description: 'Pessoa ou área do cliente ou da Aktie.' },
+        dueDate: { type: 'string', description: 'AAAA-MM-DD' },
+        note: { type: 'string' },
+      },
+      required: ['sessionId', 'questionKey', 'owner', 'dueDate'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: setPendingInput,
+    run: scopingSetPending,
+  },
+  {
+    name: 'scoping_append_notes',
+    title: 'Scoping: complementar as notas',
+    description: 'Acrescenta um bloco ao fim das notas da sessão (nunca apaga): o que a gravação trouxe e não cabe em nenhuma pergunta, como participantes e cargos, contexto do negócio e próximos passos combinados. Não repita o que já está nas notas (veja scoping_get_notes).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: SESSION_PROP,
+        text: { type: 'string' },
+        sourceLabel: { type: 'string', description: 'Ex.: "tl;dv · Discovery 24/11".' },
+      },
+      required: ['sessionId', 'text'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: appendNotesInput,
+    run: scopingAppendNotes,
+  },
+  {
+    name: 'scoping_preview_estimate',
+    title: 'Scoping: simular horas',
+    description: 'Simula as horas com as respostas ACEITAS da sessão, no mesmo motor do simulate_estimate. Não grava nada.',
+    inputSchema: { type: 'object', properties: { sessionId: SESSION_PROP }, required: ['sessionId'], additionalProperties: false },
+    annotations: READ_ONLY,
+    input: sessionIdInput,
+    run: scopingPreviewEstimate,
+  },
+  {
+    name: 'scoping_get_notes',
+    title: 'Scoping: notas da reunião',
+    description: 'Notas livres que o pré-vendas escreveu na sessão. Úteis para propor respostas (provider "notes").',
+    inputSchema: { type: 'object', properties: { sessionId: SESSION_PROP }, required: ['sessionId'], additionalProperties: false },
+    annotations: READ_ONLY,
+    input: sessionIdInput,
+    run: scopingGetNotes,
+  },
+  {
+    name: 'scoping_export',
+    title: 'Scoping: exportar',
+    description: 'A sessão em Markdown (respostas, status e pendências), e o link do .xlsx no formato do template.',
+    inputSchema: { type: 'object', properties: { sessionId: SESSION_PROP, language: LANG_PROP }, required: ['sessionId'], additionalProperties: false },
+    annotations: READ_ONLY,
+    input: exportInput,
+    run: scopingExport,
+  },
+];
+
+const ALL_TOOLS: Tool[] = scopingToolsEnabled ? [...TOOLS, ...SCOPING_TOOLS] : TOOLS;
+
+// ---------------------------------------------------------------------------
 // JSON-RPC
 // ---------------------------------------------------------------------------
 
@@ -252,7 +464,7 @@ function appOrigin(req: Request): string {
 }
 
 async function callTool(ctx: ToolCenterContext, params: any) {
-  const tool = TOOLS.find((t) => t.name === params?.name);
+  const tool = ALL_TOOLS.find((t) => t.name === params?.name);
   if (!tool) return null;
   const parsed = tool.input.safeParse(params?.arguments ?? {});
   if (!parsed.success) {
@@ -289,7 +501,7 @@ async function handleMessage(ctx: ToolCenterContext, msg: JsonRpcMessage) {
       return rpcResult(msg.id, {});
     case 'tools/list':
       return rpcResult(msg.id, {
-        tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
+        tools: ALL_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
       });
     case 'tools/call': {
       const result = await callTool(ctx, msg.params);

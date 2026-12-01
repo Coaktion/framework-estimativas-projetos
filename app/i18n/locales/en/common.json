@@ -491,6 +491,28 @@
     "categoryBreakdown": "Breakdown by Category",
     "categoryBreakdownEmpty": "No hours entered yet.",
     "categoryBreakdownHint": "Hours grouped by category and subcategory.",
+    "phaseCount": "Number of phases",
+    "phaseCountSingle": "1 phase (no phasing)",
+    "phaseCountMany": "{{count}} phases",
+    "phaseCountHint": "With 2 or more phases, each item gets a phase picker. Items without a phase stay in Phase 1.",
+    "phaseColumn": "Phase",
+    "phaseLabel": "Phase {{n}}",
+    "phaseSelectAria": "Item phase",
+    "phaseBreakdown": "Breakdown by Category per Phase",
+    "phaseBreakdownHint": "Hours of each category in each phase. Discovery, Validation, PM and DRN are split in proportion to each phase's eligible hours, as in the category breakdown. Go-Live is split equally across the phases.",
+    "phaseBreakdownTotal": "Phase total",
+    "phaseBreakdownShortHint": "Hours of each category across {{count}} phases.",
+    "phaseViewAll": "All phases",
+    "phaseViewHint": "Click a phase to see its breakdown, with Discovery, Validation, PM and DRN.",
+    "phaseNoHours": "No hours in this phase.",
+    "phaseSplit": "Go-Live split equally across the phases",
+    "phaseSplitShort": "All",
+    "phaseBulkLabel": "Phase for all",
+    "phaseMixed": "Mixed",
+    "phaseBulkModuleAria": "Change the phase of every item in this module",
+    "phaseBulkSubAria": "Change the phase of every item in this subcategory",
+    "phaseExportTitle": "Hours by phase",
+    "phaseExportNote": "with Discovery, Validation, PM and DRN shares",
     "clientAreas": "Client Areas",
     "clientFolder": "Client Folder - AE Estimate",
     "clone": "Clone",
@@ -703,7 +725,9 @@
     "deletedProjectBanner": "This project was deleted and is only visible to admins. To bring it back, use Admin › Deleted estimates.",
     "deletedVersionBanner": "This version was deleted and is only visible to admins. To bring it back, use Admin › Deleted estimates.",
     "shortcutFilledHint_one": "This shortcut is filling in {{count}} item.",
-    "shortcutFilledHint_other": "This shortcut is filling in {{count}} items."
+    "shortcutFilledHint_other": "This shortcut is filling in {{count}} items.",
+    "aiAgentsManagedTitle": "Managed service required",
+    "aiAgentsManagedText": "This estimate includes AI Agents. Add the managed service to the proposal: it is required whenever AI Agents is included."
   },
   "errors": {
     "aeClientNameRequired": "Enter the client name before saving.",
@@ -820,7 +844,9 @@
     "reports": "Reports",
     "reportsTitle": "Bugs and suggestions sent by the team",
     "changelog": "Changelog",
-    "changelogTitle": "Tool Center news, improvements and fixes"
+    "changelogTitle": "Tool Center news, improvements and fixes",
+    "scoping": "Scoping",
+    "scopingTitle": "Requirements discovery with a question bank, open items and hour simulation"
   },
   "plans": {
     "categoryGateHint": "Below the minimum plan the whole category disappears from the framework, even if some item inside it has no restriction of its own. Empty = no restriction.",
@@ -2414,5 +2440,287 @@
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Shortcuts",
     "area_deletedEstimates": "Deleted estimates"
+  },
+  "scoping": {
+    "answer": {
+      "addRow": "Add row",
+      "exact": "Exact value",
+      "max": "Max",
+      "min": "Min",
+      "note": "Comment",
+      "range": "Use range",
+      "rangeHint": "The estimate uses the top of the range.",
+      "removeRow": "Remove row"
+    },
+    "catalogLinked": "· adds to catalog",
+    "conflict": {
+      "keepMine": "Keep mine",
+      "mine": "Your version",
+      "theirs": "{{name}}'s version",
+      "title": "Someone else changed this answer",
+      "useTheirs": "Use theirs"
+    },
+    "context": {
+      "catalog": "Catalog item",
+      "empty": "Open a question to see its context.",
+      "followUps": "Suggested follow-ups",
+      "history": "View history",
+      "impact": "Zendesk configuration impact",
+      "label": "Question context",
+      "manualHours": "estimate hours separately",
+      "noHistory": "No recorded changes.",
+      "noMapping": "This question doesn't add hours.",
+      "source": "Source",
+      "why": "Why ask",
+      "appearedBecause": "shown because of: {{q}}"
+    },
+    "errors": {
+      "completed": "The session is completed. Reopen it to edit.",
+      "conflict": "Someone else changed this answer.",
+      "forbidden": "You don't have access to Scoping.",
+      "incomplete": "There are still required questions without a status.",
+      "invalid": "Invalid data. Check the fields.",
+      "not_found": "Session not found.",
+      "server_error": "Couldn't save right now. Try again."
+    },
+    "footer": {
+      "essentialsOpen": "required open",
+      "pending": "open items"
+    },
+    "list": {
+      "client": "Client",
+      "confirmDelete": "Delete the {{name}} session? It will disappear from the list.",
+      "coreOnly": "Core only",
+      "delete": "Delete session",
+      "empty": "No sessions yet. Start a new one.",
+      "essentials": "Required",
+      "new": "New session",
+      "noMatch": "No sessions found.",
+      "pending": "Open items",
+      "search": "Search client",
+      "status": "Status",
+      "subtitle": "Requirements discovery during and after the meeting, with open items and hour simulation.",
+      "titleA": "Scoping",
+      "titleB": "sessions",
+      "tracks": "Tracks",
+      "updated": "Updated"
+    },
+    "meeting": {
+      "empty": "No questions to show.",
+      "essentials": "Essentials handled",
+      "fits": "{{n}} required left, about {{min}} min: they fit in 30 minutes.",
+      "keys": "Enter answers · P pending · N not applicable · S skips · J/K navigate · Ctrl+K search · Esc leaves the field",
+      "next": "Answer and continue",
+      "noFit": "{{n}} required left, about {{min}} min: they don't fit in 30 minutes.",
+      "only30": "I have 30 minutes",
+      "timer": "Meeting time",
+      "upNext": "Up next",
+      "themes": "Conversation stages",
+      "required": "Required",
+      "requiredOpen": "{{n}} required open",
+      "deep": "Go deeper",
+      "themeDone": "Stage covered.",
+      "nextTheme": "Go to {{name}}",
+      "endOfTheme": "End of stage"
+    },
+    "meter": {
+      "fromTrack": "included by the track",
+      "footnote": "Simulation on the current estimate engine. Nothing is saved.",
+      "items": "Items",
+      "loading": "Recalculating",
+      "manualHint": "No catalog item: hours must be estimated separately.",
+      "manualTitle": "Manual hours",
+      "mapped": "Mapped items",
+      "missing": "{{n}} without quantity",
+      "missingTitle": "Mapped questions without an answer",
+      "none": "No items yet.",
+      "range": "(range)",
+      "rangeShort": "range, uses max",
+      "title": "Hours",
+      "validation": "Validation",
+      "warn": {
+        "dependency": "{{item}} depends on item {{dep}}, which has no quantity, and doesn't count.",
+        "item_off_plan": "{{item}} isn't available on the selected plan and doesn't count.",
+        "module_off_plan": "The {{module}} module isn't available on the selected plan.",
+        "not_found": "{{item}} no longer exists in the catalog."
+      },
+      "warnings": "Engine warnings"
+    },
+    "na": {
+      "reason": "Reason",
+      "reasonPh": "Why doesn't it apply?",
+      "required": "Enter a reason for it to count toward completeness."
+    },
+    "nav": {
+      "filter": {
+        "all": "All",
+        "essential": "Required",
+        "open": "Unanswered",
+        "pending": "Pending"
+      },
+      "label": "Sections",
+      "noResults": "No questions match this filter.",
+      "results": "{{n}} question(s)",
+      "ring": "{{done}} answered, {{pending}} pending of {{total}}",
+      "search": "Search question"
+    },
+    "noCatalogItem": "no catalog item",
+    "notes": {
+      "close": "Close notes",
+      "hint": "Saved automatically. Shortcut: / (or Ctrl+/). Esc closes.",
+      "placeholder": "Take free notes during the meeting…",
+      "title": "Notes"
+    },
+    "pending": {
+      "due": "Due date",
+      "owner": "Owner (person or area)",
+      "ownerPh": "e.g. Client IT",
+      "required": "An open item needs an owner and a due date to count toward completeness.",
+      "short": "Pending · {{owner}} · {{due}}"
+    },
+    "priority": {
+      "essencial": "Required",
+      "opcional": "Deep-dive",
+      "recomendada": "Recommended"
+    },
+    "save": {
+      "conflict": "Notes merged with the other version",
+      "error": "Error saving",
+      "offline": "No connection to the server: your changes are kept here and will be sent when it comes back.",
+      "saved": "Saved",
+      "saving": "Saving…"
+    },
+    "session": {
+      "back": "Sessions",
+      "bankVersion": "bank v{{v}}",
+      "complete": "Complete",
+      "completeHint": "Required questions need a status",
+      "completedMsg": "Session completed.",
+      "export": "Export",
+      "fullMode": "Full mode",
+      "incomplete": "{{n}} required questions still have no status. They are filtered below.",
+      "meetingMode": "Meeting mode",
+      "readOnly": "Session completed: read-only. Reopen it to edit.",
+      "reopen": "Reopen",
+      "settings": "Context and tracks",
+      "tracksHint": "Removing a track only hides its questions: the answers are kept."
+    },
+    "sessionStatus": {
+      "concluida": "Completed",
+      "em_andamento": "In progress"
+    },
+    "source": {
+      "claude_meetings": "Claude Meetings",
+      "import": "Import",
+      "manual": "Manual",
+      "notes": "Meeting notes",
+      "tldv": "tl;dv"
+    },
+    "status": {
+      "clear": "Clear status",
+      "nao_perguntada": "Not asked",
+      "nao_se_aplica": "Not applicable",
+      "pendente": "Pending",
+      "respondida": "Answered"
+    },
+    "trackType": {
+      "core": "Core",
+      "product": "Products",
+      "segment": "Segments",
+      "usecase": "Use cases"
+    },
+    "wizard": {
+      "alwaysOn": "Always included",
+      "back": "Sessions",
+      "client": "Client",
+      "context": "Context",
+      "deployment": "Deployment type",
+      "deploymentNew": "New",
+      "deploymentOpt": "Optimization",
+      "estimatedTime": "Estimated time",
+      "language": "Session language",
+      "languageTip": "Language of the questions. The screen stays in your language.",
+      "minEssential": "Minutes per required",
+      "minRecommended": "Minutes per recommended",
+      "next": "Next",
+      "plan": "Expected Zendesk plan",
+      "prev": "Back",
+      "sessionTitle": "Title (optional)",
+      "sessionTitlePh": "e.g. Scoping meeting 1",
+      "start": "Start",
+      "step1": "Context",
+      "step2": "Tracks",
+      "step3": "Summary",
+      "steps": "Steps",
+      "suggested": "suggested",
+      "timeHint": "Meeting time: essentials and recommended only, using the minutes set.",
+      "titleA": "New",
+      "titleB": "Scoping session",
+      "totalQuestions": "Questions",
+      "trackCost": "{{n}} questions · {{e}} required · {{time}}",
+      "tracksLabel": "Tracks"
+    },
+    "quickJump": {
+      "title": "Quick search",
+      "placeholder": "Type part of a question or theme…",
+      "hint": "No text: unanswered questions. Arrows select, Enter opens.",
+      "button": "Search"
+    },
+    "bulkNa": {
+      "hint": "{{n}} without a status will be set to \"not applicable\".",
+      "apply": "Apply",
+      "cancel": "Cancel",
+      "theme": "Stage doesn't apply",
+      "section": "Section doesn't apply"
+    },
+    "suggest": {
+      "text": "Based on the customer's answers, the {{name}} track looks relevant.",
+      "add": "Add track",
+      "dismiss": "Not now"
+    },
+    "tier": {
+      "label": "Opportunity size",
+      "hint": "Sets how many questions go into the meeting. You can go deeper at any time.",
+      "P": "Small",
+      "M": "Medium",
+      "G": "Large",
+      "Pdesc": "Up to 30 agents, 1 or 2 channels, Support only. ~30 min meeting.",
+      "Mdesc": "30 to 150 agents, 3+ channels or one product beyond Support. ~45 min.",
+      "Gdesc": "Over 150 agents, several products, migration or ITSM. Two meetings.",
+      "current": "Size: {{name}}",
+      "only": "{{name}} size only"
+    },
+    "review": {
+      "title": "To review",
+      "subtitle": "Answers proposed by Claude from the recording or the notes. Nothing goes in until you accept it.",
+      "button": "To review",
+      "acceptSelected": "Accept selected ({{n}})",
+      "acceptHigh": "Accept the {{n}} high-confidence ones",
+      "confirmHigh": "Accept {{n}} high-confidence proposals?",
+      "yes": "Yes, accept",
+      "meetings": "Meetings used as source",
+      "acceptedN": "{{n}} accepted",
+      "open": "open",
+      "empty": "No proposals waiting for review.",
+      "howTo": "After the meeting, ask Claude: \"fill in <client>'s scoping from today's recording\". It reads the transcript and the proposals show up here.",
+      "select": "Select proposal",
+      "conf": {
+        "alta": "High confidence",
+        "media": "Medium confidence",
+        "baixa": "Low confidence"
+      },
+      "overrides": "Already answered: accepting replaces the current answer",
+      "current": "Current answer",
+      "proposed": "Proposed",
+      "openRecording": "open the recording",
+      "rejectReason": "Reason (optional)",
+      "reject": "Reject",
+      "saveAccept": "Save and accept",
+      "accept": "Accept",
+      "edit": "Edit and accept",
+      "someFailed": "{{n}} proposal(s) couldn't be accepted (already decided or session completed).",
+      "complements": "Already answered: accepting adds to the current answer",
+      "afterAccept": "After accepting"
+    }
   }
 }

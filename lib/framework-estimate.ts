@@ -59,6 +59,8 @@ export interface CustomPackage {
   scopeOut?: string;
   overrideCheck: boolean;
   overrideVal?: string | number;
+  /** Fase de entrega (1…N), quando o projeto tem faseamento. Ver lib/delivery-phases.ts. */
+  phase?: string | number;
 }
 
 export function safeJsonParse<T>(value: string | null | undefined, fallback: T): T {
@@ -112,6 +114,7 @@ export function parseCustomPackages(data: Record<string, any>): CustomPackage[] 
       scopeOut: data[customPackageKey(category, index, 'scopeOut')],
       overrideCheck: data[customPackageKey(category, index, 'overrideCheck')] === 'on',
       overrideVal: data[customPackageKey(category, index, 'overrideVal')],
+      phase: data[customPackageKey(category, index, 'phase')],
     });
   });
   return out;
