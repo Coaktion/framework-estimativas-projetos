@@ -605,6 +605,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   const [collapsedSubcats, setCollapsedSubcats] = useState<Record<string, boolean>>({});
   // Detalhamento por categoria: começa recolhido para não empurrar o resumo para baixo.
   const [categoryBreakdownOpen, setCategoryBreakdownOpen] = useState(false);
+  // Detalhamento por categoria por fase: acordeão, também recolhido por padrão.
+  const [phaseBreakdownOpen, setPhaseBreakdownOpen] = useState(false);
   /**
    * Somar Discovery, Validação, GP e DRN proporcionais aos totais do detalhamento.
    * Ligado por padrão: é a visão que fecha com o total geral do projeto.
@@ -1461,6 +1463,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     () => (isPhased ? phaseBreakdownOf(totals, lineDeliveryPhase, phaseCount, catLabelOf) : null),
     [isPhased, totals, lineDeliveryPhase, phaseCount, catLabelOf],
   );
+  /** Aba do detalhamento por fase: 0 = todas as fases; N = só a Fase N. */
+  const [phaseView, setPhaseView] = useState(0);
+  const selectedPhaseBucket = phaseBreakdown?.phases.find((p) => p.phase === phaseView) || null;
   const itemPhaseOf = (id: number | string) => normalizeItemPhase(formData[itemPhaseKey(id)], phaseCount);
   /** Fase 1 não é gravada: item sem fase já vale Fase 1. */
   const setItemPhase = (id: number | string, phase: number) => setFormValue(itemPhaseKey(id), phase > 1 ? String(phase) : '');
@@ -4154,34 +4159,83 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           cada fase. A soma das colunas fecha com o total de cada categoria. */}
       {isPhased && phaseBreakdown && (
         <div className="bg-white dark:bg-[color:var(--bg-card-solid)] dark:border dark:border-[color:var(--border-main)] border border-slate-200 rounded-3xl shadow-lg mt-6 overflow-hidden">
-          <div className="flex flex-wrap items-start justify-between gap-4 px-6 md:px-8 py-6">
-            <div className="min-w-0 max-w-2xl">
+          <button
+            type="button"
+            onClick={() => setPhaseBreakdownOpen((v) => !v)}
+            aria-expanded={phaseBreakdownOpen}
+            className="w-full flex items-center justify-between gap-4 px-6 md:px-8 py-6 text-left hover:bg-slate-50/60 dark:hover:bg-[color:var(--bg-input)] transition-colors"
+          >
+            <div className="min-w-0">
               <h2 className="text-brand-dark dark:text-[color:var(--text-main)] leading-none text-title font-bold">
                 {t('editor.phaseBreakdown')}
               </h2>
-              <p className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] mt-1.5 leading-relaxed">
-                {t('editor.phaseBreakdownHint')}
+              <p className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] mt-1.5">
+                {t('editor.phaseBreakdownShortHint', { count: phaseCount })}
               </p>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)]">
-              <input
-                type="checkbox"
-                checked={breakdownWithVariables}
-                onChange={(e) => setBreakdownWithVariables(e.target.checked)}
-                className="w-4 h-4 accent-[color:var(--primary)]"
-              />
-              {t('editor.includeProportionalVariables')}
-            </label>
-          </div>
+            <div className="flex items-center gap-4 shrink-0">
+              <div className="text-right">
+                <div className="text-brand-primary dark:text-[color:var(--primary)] font-heading text-[22px] tabular-nums leading-none">
+                  {breakdownGrand.toFixed(1)}<span className="text-label ml-0.5">h</span>
+                </div>
+                <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-0.5">
+                  {formatHoursMinutes(breakdownGrand)}
+                </div>
+              </div>
+              <ChevronRight className={`w-5 h-5 text-slate-400 transition-transform ${phaseBreakdownOpen ? 'rotate-90' : ''}`} />
+            </div>
+          </button>
 
-          <div className="px-6 md:px-8 pb-8">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-              {phaseBreakdown.phases.map((p) => {
-                const value = breakdownWithVariables ? p.totalWithVariables : p.total;
+          {phaseBreakdownOpen && (
+          <div className="px-6 md:px-8 pb-8 animate-in fade-in slide-in-from-top-2 duration-300">
+            <div className="mb-5 rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/60 dark:bg-[color:var(--bg-card)] px-4 py-3.5">
+              <label className="flex items-start justify-between gap-4 cursor-pointer">
+                <span className="min-w-0">
+                  <span className="block text-label font-medium text-brand-dark dark:text-[color:var(--text-main)]">
+                    {t('editor.includeProportionalVariables')}
+                  </span>
+                  <span className="block text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-1 leading-relaxed">
+                    {t('editor.phaseBreakdownHint')}
+                  </span>
+                </span>
+                <span className="shrink-0 inline-flex items-center pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={breakdownWithVariables}
+                    onChange={(e) => setBreakdownWithVariables(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <span className="relative w-11 h-6 bg-slate-200 dark:bg-[color:var(--bg-input-solid)] rounded-full peer peer-focus:ring-2 peer-focus:ring-brand-primary peer-checked:brand-bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:start-[2px] after:bg-white after:border after:border-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white" />
+                </span>
+              </label>
+            </div>
+            {/* Abas: "Todas as fases" (matriz categoria × fase) ou uma fase só,
+                com Discovery, Validação, GP e DRN no mesmo formato do
+                detalhamento por categoria. */}
+            <p className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] mb-2">
+              {t('editor.phaseViewHint')}
+            </p>
+            <div role="tablist" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 mb-5">
+              {[{ phase: 0, value: breakdownGrand }, ...phaseBreakdown.phases.map((p) => ({
+                phase: p.phase,
+                value: breakdownWithVariables ? p.totalWithVariables : p.total,
+              }))].map(({ phase, value }) => {
+                const active = (selectedPhaseBucket ? selectedPhaseBucket.phase : 0) === phase;
                 return (
-                  <div key={p.phase} className="rounded-xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/60 dark:bg-[color:var(--bg-card)] px-3 py-2.5">
+                  <button
+                    key={phase}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPhaseView(phase)}
+                    className={`text-left rounded-xl border px-3 py-2.5 transition-colors ${
+                      active
+                        ? 'border-brand-primary bg-brand-primary/10 dark:bg-[color:var(--bg-input-solid)]'
+                        : 'border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/60 dark:bg-[color:var(--bg-card)] hover:border-slate-400'
+                    }`}
+                  >
                     <div className="text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)]">
-                      {t('editor.phaseLabel', { n: p.phase })}
+                      {phase === 0 ? t('editor.phaseViewAll') : t('editor.phaseLabel', { n: phase })}
                     </div>
                     <div className="text-body font-bold tabular-nums text-brand-dark dark:text-[color:var(--text-main)] mt-1">
                       {value.toFixed(1)}h
@@ -4189,12 +4243,104 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                     <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
                       {formatHoursMinutes(value)}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
 
-            {categoryBreakdown.rows.length === 0 ? (
+            {selectedPhaseBucket ? (
+              <>
+                <div className={`hidden md:grid ${breakdownGridClass} gap-x-4 px-4 pb-2 mb-1 border-b border-slate-200 dark:border-[color:var(--border-main)]`}>
+                  <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
+                    {t('editor.breakdownColCategory')}
+                  </span>
+                  <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
+                    {t('editor.breakdownColShare')}
+                  </span>
+                  {breakdownWithVariables && (
+                    <>
+                      <span className="text-right text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
+                        {t('editor.breakdownColBase')}
+                      </span>
+                      {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
+                        <span key={col.key} className={`text-right text-caption font-medium ${col.textClass}`}>
+                          {t(col.shortKey)}
+                        </span>
+                      ))}
+                    </>
+                  )}
+                  <span className="text-right text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
+                    {t('editor.breakdownColTotal')}
+                  </span>
+                </div>
+
+                {selectedPhaseBucket.rows.length === 0 ? (
+                  <div className="py-8 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
+                    {t('editor.phaseNoHours')}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {selectedPhaseBucket.rows.map((row) => {
+                      const phaseValue = breakdownWithVariables ? selectedPhaseBucket.totalWithVariables : selectedPhaseBucket.total;
+                      const rowValue = breakdownWithVariables ? row.totalWithVariables : row.total;
+                      const share = phaseValue > 0 ? (rowValue / phaseValue) * 100 : 0;
+                      return (
+                        <div
+                          key={row.cat}
+                          className={`md:grid ${breakdownGridClass} gap-x-4 items-center flex flex-wrap justify-between px-4 py-3 rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50/70 dark:bg-[color:var(--bg-card)]`}
+                        >
+                          <span className="text-label font-medium tracking-tight text-brand-dark dark:text-[color:var(--text-main)] truncate">
+                            {catLabelOf(row.cat)}
+                          </span>
+                          <div className="hidden md:flex items-center gap-2 min-w-0">
+                            <div className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-[color:var(--bg-input-solid)] overflow-hidden">
+                              <div className="h-full rounded-full brand-bg-primary" style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
+                            </div>
+                            <span className="shrink-0 w-9 text-right text-caption font-medium tabular-nums text-slate-400 dark:text-[color:var(--text-muted)]">
+                              {share.toFixed(0)}%
+                            </span>
+                          </div>
+                          {breakdownWithVariables && (
+                            <>
+                              <BreakdownCell value={row.total} labelKey="editor.breakdownColBase" muted />
+                              {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
+                                <BreakdownCell key={col.key} value={row.contrib[col.key]} labelKey={col.shortKey} prefix="+" className={col.textClass} />
+                              ))}
+                            </>
+                          )}
+                          <div className="text-right shrink-0">
+                            <div className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)] tabular-nums leading-none">
+                              {rowValue.toFixed(1)}<span className="text-caption ml-0.5">h</span>
+                            </div>
+                            <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] mt-0.5">
+                              {formatHoursMinutes(rowValue)}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className={`hidden md:grid ${breakdownGridClass} gap-x-4 items-center px-4 pt-3 mt-2 border-t-2 border-brand-primary/30`}>
+                  <span className="text-caption font-medium text-brand-dark dark:text-[color:var(--text-main)]">
+                    {t('editor.phaseBreakdownTotal')}
+                  </span>
+                  <span />
+                  {breakdownWithVariables && (
+                    <>
+                      <BreakdownCell value={selectedPhaseBucket.total} labelKey="editor.breakdownColBase" muted />
+                      {BREAKDOWN_VARIABLE_COLUMNS.map((col) => (
+                        <BreakdownCell key={col.key} value={selectedPhaseBucket.contrib[col.key]} labelKey={col.shortKey} prefix="+" className={col.textClass} />
+                      ))}
+                    </>
+                  )}
+                  <span className="text-right text-body font-bold text-brand-primary dark:text-[color:var(--primary)] tabular-nums">
+                    {(breakdownWithVariables ? selectedPhaseBucket.totalWithVariables : selectedPhaseBucket.total).toFixed(1)}h
+                  </span>
+                </div>
+              </>
+            ) : categoryBreakdown.rows.length === 0 ? (
               <div className="py-8 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
                 {t('editor.categoryBreakdownEmpty')}
               </div>
@@ -4260,6 +4406,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
               </div>
             )}
           </div>
+          )}
         </div>
       )}
       </div>

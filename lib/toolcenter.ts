@@ -503,8 +503,10 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
         phase: p.phase,
         itemHours: round1(p.total),
         totalHours: round1(p.totalWithVariables),
+        variables: { discovery: round1(p.contrib.discovery), validation: round1(p.contrib.validation), gp: round1(p.contrib.gp), drn: round1(p.contrib.drn) },
         modules: p.rows.map((r) => ({
           module: r.cat, label: label(r.cat), itemHours: round1(r.total), totalHours: round1(r.totalWithVariables),
+          variables: { discovery: round1(r.contrib.discovery), validation: round1(r.contrib.validation), gp: round1(r.contrib.gp), drn: round1(r.contrib.drn) },
         })),
       }))
     : null;
