@@ -2,14 +2,14 @@
  * Plano de execução: a ordem de passos que a TELA conduz, um por chamada ao
  * servidor. Mesma ordem e mesmas regras do runner.py + modules/__init__.py:
  *   preflight -> marca -> (Help Center) -> groups, ticket_fields, ticket_form,
- *   triggers, views, macros, guide, guide_theme, sla, schedules, users, memberships
+ *   triggers, views, views_caso_uso, macros, guide, guide_theme, sla, schedules, users, memberships
  *
  * Cada passo leva só o pedaço da planilha de que precisa (a planilha inteira
  * não viaja a cada chamada). Código compartilhado navegador/servidor.
  */
 import {
   type Blueprint, type CustomField, type DefaultTrigger, type GuideArticle, type Holiday,
-  type Macro, type View, display, grupoPadrao, optionTag,
+  type Macro, type UseCaseView, type View, display, grupoPadrao, optionTag,
 } from './blueprint';
 
 /** O que o servidor precisa saber da demo em qualquer passo. */
@@ -58,6 +58,7 @@ export type Passo =
   | { tipo: 'trigger'; gatilho: DefaultTrigger }
   | { tipo: 'views_setup' }
   | { tipo: 'view'; view: View }
+  | { tipo: 'view_caso_uso'; view: UseCaseView }
   | { tipo: 'macro'; macro: Macro }
   | { tipo: 'guide_setup' }
   | { tipo: 'section'; titulo: string }
@@ -75,7 +76,7 @@ export type Passo =
   | { tipo: 'memb_batch'; lote: number };
 
 /** Módulos, na ordem do Python. Cada um vira "== nome ==" no log. */
-export type Modulo = { nome: string; passos: Passo[]; aoFinal?: 'views' | 'memberships' };
+export type Modulo = { nome: string; passos: Passo[]; aoFinal?: 'views' | 'views_caso_uso' | 'memberships' };
 
 export function baseDe(bp: Blueprint): Base {
   return {
@@ -130,6 +131,12 @@ export function modulos(bp: Blueprint, temaArquivo: string | null): Modulo[] {
           : [{ tipo: 'trig_setup' } as Passo, ...bp.gatilhos_padrao.map((gatilho) => ({ tipo: 'trigger', gatilho }) as Passo)],
     },
     { nome: 'views', passos: [{ tipo: 'views_setup' }, ...bp.views.map((view) => ({ tipo: 'view', view }) as Passo)], aoFinal: 'views' },
+    // fora do toggle das views padrão: depende só da própria seleção
+    {
+      nome: 'views_caso_uso',
+      passos: bp.views_caso_uso.map((view) => ({ tipo: 'view_caso_uso', view }) as Passo),
+      aoFinal: 'views_caso_uso',
+    },
     { nome: 'macros', passos: bp.macros.map((macro) => ({ tipo: 'macro', macro })) },
     {
       nome: 'guide',

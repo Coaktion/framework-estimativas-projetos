@@ -8,7 +8,7 @@
 import {
   ACCESSES, CHANNELS, FIELD_TYPES,
   type Access, type Blueprint, type Brand, type Channel, type CustomField, type FieldType,
-  type GuideArticle, type Holiday, type Locale, type Schedule, type SLA, splitOpcoes,
+  type GuideArticle, type Holiday, type Locale, type Schedule, type SLA, type UseCaseView, splitOpcoes,
 } from './blueprint';
 
 export type Cell = string | number | boolean | Date | null | undefined;
@@ -153,6 +153,20 @@ export function planilhaParaBlueprint(abas: Aba[]): Blueprint {
       criterio: pyStr(get(row, 'Definicao / criterio', '')),
     }));
 
+  // ---- 3b_Views_Caso_Uso (opcional: planilhas antigas não têm) ----
+  const views_caso_uso: UseCaseView[] = linhas(aba('3b_Views_Caso_Uso') ?? { sheet: '', data: [] })
+    .filter((row) => sim(get(row, 'Criar?', 'S')) && !vazio(get(row, 'Nome da View')))
+    .map((row) => ({
+      criar: true,
+      nome: pyStr(get(row, 'Nome da View', '')).trim(),
+      campo_ref: pyStr(get(row, 'Campo (Chave_ref)', '') || '').trim(),
+      valor: pyStr(get(row, 'Quando valor for', '') || '').trim(),
+      status: pyStr(get(row, 'Status', '') || '').trim() || 'menor que resolvido',
+      colunas: split(get(row, 'Colunas (Chave_ref ou padrao)')),
+      agrupar_por: vazio(get(row, 'Agrupar por')) ? null : pyStr(get(row, 'Agrupar por')).trim(),
+      ordenar_por: vazio(get(row, 'Ordenar por')) ? 'atualizado' : pyStr(get(row, 'Ordenar por')).trim(),
+    }));
+
   // ---- 4_Gatilhos_Padrao ----
   const gatilhos_padrao = linhas(aba('4_Gatilhos_Padrao') ?? { sheet: '', data: [] })
     .filter((row) => sim(get(row, 'Criar?', 'S')))
@@ -291,6 +305,7 @@ export function planilhaParaBlueprint(abas: Aba[]): Blueprint {
     campos_ticket: campos('2_Campos_Ticket'),
     condicionais,
     views,
+    views_caso_uso,
     gatilhos_padrao,
     campos_usuario: campos('5_Campos_Usuario'),
     campos_org: campos('6_Campos_Org'),
