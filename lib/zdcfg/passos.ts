@@ -5,7 +5,7 @@
  * para que repetir o passo (rate limit) não duplique nada. Payloads e mensagens
  * de log são os mesmos do Python.
  */
-import { display, optionTag } from './blueprint';
+import { display, optionTag, slug } from './blueprint';
 import type { Base, Ctx, Passo } from './plano';
 import { ZendeskClient, ZendeskError } from './zendesk';
 
@@ -129,6 +129,26 @@ export function condDoCriterio(criterio: string): Cond | null {
   if (!alls.length) return null;
   alls.push(STYPE);
   return { all: alls, any: [] };
+}
+
+// ---------------------------------------------------------------- views de caso de uso
+/** Colunas padrão da planilha (slug) -> nome do sistema na API de views. */
+const COL_PADRAO: Record<string, string> = {
+  id: 'nice_id', assunto: 'subject', solicitante: 'requester', status: 'status', grupo: 'group',
+  responsavel: 'assignee', criado: 'created', atualizado: 'updated', prioridade: 'priority', tipo: 'type',
+};
+const STATUS_ORDEM: Record<string, string> = {
+  novo: 'new', aberto: 'open', pendente: 'pending', espera: 'hold', 'em espera': 'hold', resolvido: 'solved', fechado: 'closed',
+  new: 'new', open: 'open', pending: 'pending', hold: 'hold', 'on-hold': 'hold', solved: 'solved', closed: 'closed',
+  nuevo: 'new', abierto: 'open', pendiente: 'pending', resuelto: 'solved', cerrado: 'closed',
+};
+/** "menor que resolvido" -> less_than solved; "aberto" -> is open; vazio/desconhecido -> less_than solved. */
+export function statusCond(texto: string): { field: string; operator: string; value: string } {
+  const t = (texto || '').trim().toLowerCase();
+  const m = /^(menor que|less than|menos que|<)\s*(.+)$/.exec(t);
+  if (m && STATUS_ORDEM[m[2].trim()]) return { field: 'status', operator: 'less_than', value: STATUS_ORDEM[m[2].trim()] };
+  if (STATUS_ORDEM[t]) return { field: 'status', operator: 'is', value: STATUS_ORDEM[t] };
+  return OPEN_LT;
 }
 
 // ---------------------------------------------------------------- constantes
@@ -346,14 +366,16 @@ export async function executarPasso(
       let nomeT = t.nome;
       for (const tok of ['1o grupo', '1º grupo', '1o Grupo', 'primeiro grupo', '1st group', '1er grupo']) nomeT = nomeT.split(tok).join(grupo0);
       if (t.copilot) nomeT += ' + Copilot';
-      const all: object[] = [
-        { field: 'update_type', operator: 'is', value: 'Create' },
-        { field: 'group_id', operator: 'is', value: '' },
-      ];
+      // SEM condição de grupo vazio: o filtro é a marca da demo, para o gatilho
+      // de uma demo não rotear tickets de outra marca do mesmo ambiente.
+      if (!ctx.brandId) {
+        log(`gatilho PULADO: ${disp(nomeT)} (marca da demo não criada; sem ela o gatilho rotearia tickets de todas as marcas)`);
+        return out();
+      }
+      const all: object[] = [{ field: 'update_type', operator: 'is', value: 'Create' }];
       if (via !== undefined) all.push({ field: ctx.chanSubject || 'via_id', operator: 'is', value: via });
+      all.push({ field: 'brand_id', operator: 'is', value: String(ctx.brandId) });
       const any: object[] = [];
-      if (ctx.brandId) any.push({ field: 'brand_id', operator: 'is', value: String(ctx.brandId) });
-      if (ctx.formId) any.push({ field: 'ticket_form_id', operator: 'is', value: String(ctx.formId) });
       const actions: object[] = [
         { field: 'group_id', value: String(gid) },
         { field: 'priority', value: 'normal' },
@@ -364,7 +386,7 @@ export async function executarPasso(
         trigger: { title: disp(nomeT), category_id: cid, active: true, actions, conditions: { all, any } },
       });
       rec('trigger', id(r, 'trigger'));
-      log(`gatilho: ${disp(nomeT)} [canal ${t.canal}=${via}]`);
+      log(`gatilho: ${disp(nomeT)} [criado + canal ${t.canal} (${ctx.chanSubject || 'via_id'}=${via}) + marca ${ctx.brandId}]`);
       return out();
     }
 
@@ -402,6 +424,74 @@ export async function executarPasso(
         relancar(e);
         const ze = e as ZendeskError;
         log(`view FALHOU: ${titulo} -> HTTP ${ze.status}: ${ze.body.slice(0, 150)}`);
+        return out({ view: 'falha' });
+      }
+    }
+
+    case 'view_caso_uso': {
+      const v = passo.view;
+      const titulo = disp(v.nome);
+      const pular = (motivo: string) => {
+        log(`view de caso de uso PULADA: ${titulo} (${motivo})`);
+        return out({ view: 'pulada' });
+      };
+      // filtro: campo custom = opção (pelo value/tag criado, igual às condicionais)
+      if (!v.campo_ref) return pular('coluna "Campo (Chave_ref)" vazia');
+      if (!(v.campo_ref in ctx.fields)) return pular(`campo '${v.campo_ref}' não existe/não foi criado nesta execução`);
+      const opcoes = ctx.fieldOptions[v.campo_ref];
+      if (!opcoes) return pular(`campo '${v.campo_ref}' não é lista (dropdown)`);
+      const tag = opcoes[v.valor];
+      if (!tag) return pular(`valor '${v.valor}' não existe nas opções de '${v.campo_ref}'`);
+      // colunas / agrupamento / ordenação: padrão -> nome do sistema; chave_ref -> id do campo
+      const desconhecidas: string[] = [];
+      const coluna = (item: string): string | number | null => {
+        const k = item.trim();
+        const padrao = COL_PADRAO[slug(k)];
+        if (padrao) return padrao;
+        if (k in ctx.fields) return ctx.fields[k];
+        desconhecidas.push(k);
+        return null;
+      };
+      const colunas = v.colunas.map(coluna).filter((x): x is string | number => x !== null);
+      const agrupar = v.agrupar_por ? coluna(v.agrupar_por) : null;
+      const ordenar = coluna(v.ordenar_por || 'atualizado');
+      if (desconhecidas.length) return pular(`chave_ref inexistente em colunas/agrupamento/ordenação: ${desconhecidas.join(', ')}`);
+      if (!ctx.brandId) return pular('marca da demo não criada; sem ela a view mostraria tickets de todas as marcas');
+
+      const all: object[] = [
+        statusCond(v.status),
+        { field: 'brand_id', operator: 'is', value: String(ctx.brandId) },
+        { field: `custom_fields_${ctx.fields[v.campo_ref]}`, operator: 'is', value: tag },
+      ];
+      const execution = (cf: (n: number) => string | number) => {
+        const conv = (x: string | number) => (typeof x === 'number' ? cf(x) : x);
+        const e: any = { columns: (colunas.length ? colunas : COLS).map(conv), sort_by: conv(ordenar ?? 'updated_at'), sort_order: 'desc' };
+        if (agrupar !== null) { e.group_by = conv(agrupar); e.group_order = 'asc'; }
+        return e;
+      };
+      // a API aceita o id numérico do campo; se recusar, tenta o formato custom_fields_<id>
+      const enviar = (cf: (n: number) => string | number) => c.post('/views.json', {
+        view: { title: titulo, active: true, conditions: { all, any: [] }, execution: execution(cf) },
+      });
+      const detalhe = `[status ${(all[0] as any).operator} ${(all[0] as any).value} + marca ${ctx.brandId} + `
+        + `${v.campo_ref}=${tag}; colunas: ${v.colunas.join(', ') || 'padrão'}`
+        + `${v.agrupar_por ? `; agrupar: ${v.agrupar_por}` : ''}; ordenar: ${v.ordenar_por} desc]`;
+      try {
+        let r: any;
+        try {
+          r = await enviar((n) => n);
+        } catch (e) {
+          relancar(e);
+          if ((e as ZendeskError).status !== 422) throw e;
+          r = await enviar((n) => `custom_fields_${n}`);
+        }
+        rec('view', id(r, 'view'));
+        log(`view de caso de uso: ${titulo} ${detalhe}`);
+        return out({ view: 'ok' });
+      } catch (e) {
+        relancar(e);
+        const ze = e as ZendeskError;
+        log(`view de caso de uso FALHOU: ${titulo} -> HTTP ${ze.status}: ${ze.body.slice(0, 150)}`);
         return out({ view: 'falha' });
       }
     }

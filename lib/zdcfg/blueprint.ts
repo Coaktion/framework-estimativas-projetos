@@ -38,6 +38,17 @@ export type FieldCondition = {
   publico: string; // agente | usuario | ambos
 };
 export type View = { criar: boolean; categoria: string; nome: string; criterio: string };
+/** View de caso de uso (aba 3b_Views_Caso_Uso): filtra pelo motivo de contato da demo. */
+export type UseCaseView = {
+  criar: boolean;
+  nome: string;
+  campo_ref: string;
+  valor: string;
+  status: string;
+  colunas: string[];
+  agrupar_por: string | null;
+  ordenar_por: string;
+};
 export type DefaultTrigger = {
   criar: boolean; nome: string; canal: Channel; grupo_destino: string; categoria: string; copilot: boolean;
 };
@@ -74,6 +85,7 @@ export type Blueprint = {
   campos_ticket: CustomField[];
   condicionais: FieldCondition[];
   views: View[];
+  views_caso_uso: UseCaseView[];
   gatilhos_padrao: DefaultTrigger[];
   campos_usuario: CustomField[];
   campos_org: CustomField[];

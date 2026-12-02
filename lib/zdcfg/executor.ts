@@ -176,6 +176,9 @@ export async function executar(o: Opcoes): Promise<{ status: Status; criados: Cr
           }
           if (r.fimModulo) break;
         }
+        if (mod.aoFinal === 'views_caso_uso' && mod.passos.length) {
+          o.log(`views de caso de uso: ${views.ok} criadas, ${views.falha} rejeitadas, ${views.pulada} puladas`);
+        }
         if (mod.aoFinal === 'views') o.log(`views: ${views.ok} criadas, ${views.falha} rejeitadas, ${views.pulada} puladas`);
         if (mod.aoFinal === 'memberships' && membRodou) {
           o.log(`membership: ${membCriados} vinculos criados (default=false; grupo principal intacto)`);

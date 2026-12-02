@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
-import { aplicarSelecao, secoesStatus, type Secao } from '@/lib/zdcfg/selecao';
+import { aplicarSelecao, secoesStatus, type EscolhaItens, type Secao } from '@/lib/zdcfg/selecao';
 import { TEMA_POR_IDIOMA, baseDe } from '@/lib/zdcfg/plano';
 import { executar, rollback } from '@/lib/zdcfg/executor';
 import type { Blueprint } from '@/lib/zdcfg/blueprint';
@@ -34,7 +34,7 @@ type Resumo = {
   cliente: string;
   identificador: string;
   idioma: string;
-  grupos: number; campos: number; condicionais: number; views: number;
+  grupos: number; campos: number; condicionais: number; views: number; viewsCasoUso: number;
   gatilhos: number; macros: number; secoes: number; artigos: number;
   marca?: string | null;
   lembretes: { titulo: string; detalhe: string }[];
@@ -170,6 +170,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [bp, setBp] = useState<Blueprint | null>(null);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [secoes, setSecoes] = useState<Record<string, boolean>>({});
+  const [itensSel, setItensSel] = useState<EscolhaItens>({});
   const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
 
   const analyze = async () => {
@@ -183,11 +184,12 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
       setResumo({
         cliente: b.cliente, identificador: b.identificador, idioma: b.idioma,
         grupos: b.grupos.length, campos: b.campos_ticket.length, condicionais: b.condicionais.length,
-        views: b.views.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
+        views: b.views.length, viewsCasoUso: b.views_caso_uso.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
         secoes: b.guide_secoes.length, artigos: b.guide_artigos.length, marca: b.marca?.nome ?? null,
         lembretes: b.lembretes, copilots: b.copilots, ai_agents: b.ai_agents, secoes_disp: disp,
       });
       setSecoes(Object.fromEntries(disp.map((s) => [s.key, s.default])));
+      setItensSel(Object.fromEntries(disp.filter((s) => s.itens).map((s) => [s.key, s.itens!.map(() => true)])));
     } catch (e: any) {
       setBp(null); setResumo(null);
       setAnalyzeErr(`${t('zdcfg.invalidSheet', 'Planilha inválida')}: ${e?.message || e}`);
@@ -227,7 +229,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const run = async () => {
     if (!bp || !envSel) return;
     if (apply && !confirm(t('zdcfg.confirmApply', 'Executar DE VERDADE em {{sub}}.zendesk.com?', { sub: envSel.subdomain }))) return;
-    const sel = aplicarSelecao(bp, secoes as any);
+    const sel = aplicarSelecao(bp, secoes as any, itensSel);
     const base = baseDe(sel);
     const alvo = envSel.id;
     const aplicar = apply;
@@ -376,6 +378,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                       `${resumo.campos} ${t('zdcfg.fields', 'campos')}`,
                       `${resumo.condicionais} ${t('zdcfg.conditionals', 'condicionais')}`,
                       `${resumo.views} views`,
+                      ...(resumo.viewsCasoUso ? [`${resumo.viewsCasoUso} ${t('zdcfg.useCaseViews', 'views de caso de uso')}`] : []),
                       `${resumo.gatilhos} ${t('zdcfg.triggers', 'gatilhos')}`,
                       `${resumo.macros} macros`,
                       `${resumo.secoes} ${t('zdcfg.sections', 'seções')}`,
@@ -387,15 +390,40 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                       <span className={label}>{t('zdcfg.whatToProvision', 'O que provisionar')}</span>
                       <div className="grid sm:grid-cols-2 gap-2">
                         {resumo.secoes_disp.map((s) => (
-                          <label key={s.key} className="flex items-center gap-3 text-body text-brand-dark dark:text-[color:var(--text-main)] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(secoes[s.key])}
-                              onChange={(e) => setSecoes((p) => ({ ...p, [s.key]: e.target.checked }))}
-                              className="w-4 h-4 accent-[color:var(--primary)]"
-                            />
-                            {s.label} <span className={muted}>({s.qtd})</span>
-                          </label>
+                          <div key={s.key} className={s.itens ? 'sm:col-span-2' : ''}>
+                            <label className="flex items-center gap-3 text-body text-brand-dark dark:text-[color:var(--text-main)] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(secoes[s.key])}
+                                onChange={(e) => setSecoes((p) => ({ ...p, [s.key]: e.target.checked }))}
+                                className="w-4 h-4 accent-[color:var(--primary)]"
+                              />
+                              {s.label} <span className={muted}>({s.qtd})</span>
+                            </label>
+                            {s.itens && secoes[s.key] && (
+                              <div className="mt-2 ml-7 space-y-1.5">
+                                {s.itens.map((it, i) => {
+                                  const k = s.key as keyof EscolhaItens;
+                                  return (
+                                    <label key={i} className="flex items-center gap-3 text-label text-brand-dark dark:text-[color:var(--text-main)] cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={itensSel[k]?.[i] !== false}
+                                        onChange={(e) => setItensSel((p) => {
+                                          const lista = [...(p[k] ?? s.itens!.map(() => true))];
+                                          lista[i] = e.target.checked;
+                                          return { ...p, [k]: lista };
+                                        })}
+                                        className="w-4 h-4 accent-[color:var(--primary)]"
+                                      />
+                                      <span className="truncate">{it.label}</span>
+                                      {it.detalhe && <span className={`${muted} truncate`}>{it.detalhe}</span>}
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </div>
                     </div>
