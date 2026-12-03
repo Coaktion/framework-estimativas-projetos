@@ -28,6 +28,8 @@ export const cofreConfigurado = () => Boolean((process.env.ZDCFG_FERNET_KEY || '
 export type EnvMeta = {
   id: string; nome: string; subdomain: string; auth: 'token' | 'oauth';
   email: string | null; client_id: string | null; dono: string; compartilhado: boolean; pode_editar: boolean;
+  /** Excluir demo: só o dono do ambiente ou um ADMIN. */
+  pode_excluir_demo: boolean;
 };
 
 export type EnvDados = {
@@ -43,6 +45,7 @@ function meta(r: any, quem: Quem): EnvMeta {
     email: r.adminEmail ?? null, client_id: r.clientId ?? null,
     dono: String(r.owner?.email || '').toLowerCase(), compartilhado: Boolean(r.shared),
     pode_editar: r.ownerId === quem.id,
+    pode_excluir_demo: podeExcluirDemo(r, quem),
   };
 }
 
@@ -122,11 +125,28 @@ export async function excluir(quem: Quem, id: string): Promise<void> {
   await db().delete({ where: { id } });
 }
 
-/** Credenciais abertas, só para o servidor falar com o Zendesk. */
-export async function credenciais(quem: Quem, id: string): Promise<Credenciais> {
-  const r = await buscarVisivel(id, quem);
+const podeExcluirDemo = (r: any, quem: Quem) => r.ownerId === quem.id || quem.isAdmin;
+
+function abrir(r: any): Credenciais {
   const segredo = fernetDecrypt(r.secretEnc, chaveCofre());
   return r.authType === 'oauth'
     ? { auth: 'oauth', subdomain: r.subdomain, clientId: r.clientId || '', clientSecret: segredo }
     : { auth: 'token', subdomain: r.subdomain, email: r.adminEmail || '', token: segredo };
+}
+
+/** Credenciais abertas, só para o servidor falar com o Zendesk. */
+export async function credenciais(quem: Quem, id: string): Promise<Credenciais> {
+  return abrir(await buscarVisivel(id, quem));
+}
+
+/**
+ * Credenciais para EXCLUIR uma demo: além de ver o ambiente, precisa ser o dono
+ * dele ou ADMIN (num ambiente compartilhado, os demais só provisionam).
+ */
+export async function credenciaisParaExcluir(quem: Quem, id: string): Promise<Credenciais> {
+  const r = await buscarVisivel(id, quem);
+  if (!podeExcluirDemo(r, quem)) {
+    throw new ErroCofre('só o dono deste ambiente ou um ADMIN pode excluir demos nele', 403);
+  }
+  return abrir(r);
 }
