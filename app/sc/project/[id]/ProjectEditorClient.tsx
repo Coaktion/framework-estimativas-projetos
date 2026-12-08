@@ -52,6 +52,13 @@ import {
   appliedCount, reconcileShortcuts, shortcutFlagKey, shortcutName, turnOffShortcut, type EditorShortcut,
 } from '@/lib/editor-shortcuts';
 import { updateUserPreferenceAction, savePresetAction, deletePresetAction } from '@/lib/preferences';
+import {
+  DEFAULT_TRAINING_TIER, TRAINING_AUDIENCES, TRAINING_TIERS, TRAINING_TIER_KEY, carryTierSelection, handoverHours,
+  handoverLabel, handoverLineId, handoverOverrideCheckKey, handoverOverrideValKey, isHiddenByTier, normalizeTrainingTier,
+  normalizeTrainingTiers, resolveCatalogTrainingTiers, tierHoursOf, trainingCategoriesOf, trainingTierOf,
+  type TrainingAudience, type TrainingTier, type TrainingTiersConfig,
+} from '@/lib/training-tiers';
+import { handoverCalcLines } from '@/lib/framework-estimate';
 
 /**
  * Preferência de exibição de cada usuário: SÓ a ordem. O agrupamento (categoria
@@ -318,7 +325,7 @@ function normalizeLayoutConfig(
   return { categoryOrder, subcategoryOrder, itemOrder };
 }
 
-export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts }: any) {
+export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts, trainingTiers }: any) {
   const { t } = useTranslation();
   const { language, dateLocale } = useLanguage();
 
@@ -416,6 +423,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   }, [currentVersion?.data]);
   const [formData, setFormData] = useState<any>(() => {
     const { __priceSnapshot, ...rest } = initialParsedData || {};
+    // Projeto sem versão: a primeira já nasce com nível de treinamento. Versão
+    // salva antes dos níveis continua sem (itens com a hora da biblioteca).
+    if (!currentVersion) return { ...rest, [TRAINING_TIER_KEY]: DEFAULT_TRAINING_TIER };
     return rest;
   });
 
@@ -1063,6 +1073,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     drnPct?: number;
     /** h = horas unitárias, s = skill, x = tags de não incidência, n = nome, c = categoria raiz. */
     items: Record<string, { h: number; s?: string; x?: string[]; n?: string; c?: string }>;
+    /** Níveis de treinamento quando a versão foi salva (só versões com nível). */
+    tr?: TrainingTiersConfig;
   };
   type PriceChange = { id: string; name: string; kind: 'hours' | 'skill' | 'exclusions' | 'removed' | 'orphaned'; from?: string; to?: string };
 
@@ -1086,15 +1098,52 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     excluded: parseIdList(pkg?.excludedFromVariables),
   }), []);
 
+  // ---------------------------------------------------------------------------
+  // Níveis de treinamento (Handover, Enablement, Ownership) — lib/training-tiers.ts.
+  // Com nível na versão, os itens da categoria de treinamento usam a hora do
+  // nível; sem nível (versão anterior), a da biblioteca, como sempre foi.
+  // ---------------------------------------------------------------------------
+  const currentTrainingTiers = useMemo<TrainingTiersConfig>(
+    () => trainingTiers || resolveCatalogTrainingTiers({ categories, categoryRecords, packagesByCategory }),
+    [trainingTiers, categories, categoryRecords, packagesByCategory],
+  );
+  const trainingCategorySet = useMemo(
+    () => new Set(trainingCategoriesOf({ categories, categoryRecords, packagesByCategory })),
+    [categories, categoryRecords, packagesByCategory],
+  );
+  const trainingTier = trainingTierOf(formData);
+  const isTrainingPackage = useCallback(
+    (pkg: any) => trainingCategorySet.has(packageRootCategoryById[String(pkg?.id)]),
+    [trainingCategorySet, packageRootCategoryById],
+  );
+
   /** Diferenças entre o retrato salvo e a biblioteca atual (só itens com quantidade). */
   const computePriceChanges = (snapshot: PriceSnapshot | null, data: any) => {
     const changes: PriceChange[] = [];
     if (!snapshot) return { changes, drn: null as null | { from: number; to: number } };
+    const tier = trainingTierOf(data);
+    const savedTiers = (snapshot.tr ? normalizeTrainingTiers(snapshot.tr) : null) || currentTrainingTiers;
+    if (tier === 'handover' && snapshot.tr) {
+      TRAINING_AUDIENCES.forEach((audience) => {
+        const from = Number(savedTiers.handover[audience]) || 0;
+        const to = Number(currentTrainingTiers.handover[audience]) || 0;
+        if (Math.abs(from - to) > 1e-9) changes.push({ id: handoverLineId(audience), name: handoverLabel(audience, language), kind: 'hours', from: String(from), to: String(to) });
+      });
+    }
     Object.entries(snapshot.items || {}).forEach(([id, snap]) => {
       const qty = parseFloat(data?.[`item_${id}_qty`] || 0) || 0;
       if (qty <= 0) return;
       const pkg = packageById[id];
       const name = pkg ? packageName(pkg, language) : String(snap.n || `#${id}`);
+      // Item de treinamento numa versão com nível: compara a hora do nível.
+      if (pkg && tier && isTrainingPackage(pkg)) {
+        if (tier === 'handover') return;
+        const from = tierHoursOf(savedTiers, id, tier);
+        const to = tierHoursOf(currentTrainingTiers, id, tier);
+        if (from !== null && to !== null && Math.abs(from - to) > 1e-9) changes.push({ id, name, kind: 'hours', from: String(from), to: String(to) });
+        if (from !== null && to === null) changes.push({ id, name, kind: 'removed' });
+        return;
+      }
       if (!pkg) {
         // Saiu do framework: ou foi removido da biblioteca, ou a categoria
         // dele foi desativada no Admin.
@@ -1140,7 +1189,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   );
   const hasPriceChanges = priceChanges.changes.length > 0 || Boolean(priceChanges.drn);
 
-  const priceOf = useCallback((pkg: any) => {
+  /** Valores do item sem o nível de treinamento (vão para o retrato da versão). */
+  const basePriceOf = useCallback((pkg: any) => {
     const cur = currentPriceOf(pkg);
     if (priceMode !== 'original' || !priceSnapshot) return cur;
     const snap = priceSnapshot.items?.[String(pkg?.id)];
@@ -1151,6 +1201,21 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       excluded: snap.x !== undefined ? (snap.x || []).map(String) : cur.excluded,
     };
   }, [priceMode, priceSnapshot, currentPriceOf]);
+
+  /** Níveis que valem agora: os do retrato (valores originais) ou os atuais. */
+  const effectiveTrainingTiers = useMemo<TrainingTiersConfig>(
+    () => (priceMode === 'original' && priceSnapshot?.tr ? normalizeTrainingTiers(priceSnapshot.tr) : null) || currentTrainingTiers,
+    [priceMode, priceSnapshot, currentTrainingTiers],
+  );
+
+  /** Valores que o cálculo usa: item de treinamento com nível leva a hora do nível. */
+  const priceOf = useCallback((pkg: any) => {
+    const base = basePriceOf(pkg);
+    if (trainingTier && isTrainingPackage(pkg)) {
+      return { ...base, hours: tierHoursOf(effectiveTrainingTiers, pkg?.id, trainingTier) ?? 0 };
+    }
+    return base;
+  }, [basePriceOf, trainingTier, isTrainingPackage, effectiveTrainingTiers]);
 
   const effectiveDrnPct = priceMode === 'original' && priceSnapshot?.drnPct !== undefined
     ? Number(priceSnapshot.drnPct)
@@ -1173,6 +1238,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       if (!p || depth > 20) return false;
       if (!isAvailable(p)) return false;
       if (hiddenSet.has(Number(p.id))) return false;
+      // Nível de treinamento: item sem hora no nível (ou o Handover) não aparece.
+      if (trainingTier && isTrainingPackage(p) && isHiddenByTier(effectiveTrainingTiers, p.id, trainingTier)) return false;
       if (p.dependsOnItemId) {
         const dep = packageById[String(p.dependsOnItemId)];
         if (!dep) return false;
@@ -1184,7 +1251,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       return true;
     };
     return visit(pkg, 0);
-  }, [isAvailable, hiddenSet, packageById, formData, isCategoryActive, packageRootCategoryById]);
+  }, [isAvailable, hiddenSet, packageById, formData, isCategoryActive, packageRootCategoryById, trainingTier, isTrainingPackage, effectiveTrainingTiers]);
 
   const phaseOf = useCallback(
     (cat: string) => normalizePhase(categoryRecords?.[cat]?.implementationPhase),
@@ -1273,6 +1340,14 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       });
     }
 
+    // Nível Handover: as duas linhas fixas (admin e agente) no lugar dos itens.
+    out.push(...handoverCalcLines(
+      { categories, categoryRecords, packagesByCategory } as any,
+      formData,
+      effectiveTrainingTiers,
+      { trainingTier, isCategoryActive, phaseOf },
+    ));
+
     // Valores ORIGINAIS: itens que só existem no retrato da versão (removidos
     // da biblioteca, ou sem categoria ativa) contam com os valores salvos, para
     // a versão fechar com o total com que foi salva. Ficam listados no aviso de
@@ -1282,6 +1357,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         if (packageById[id]) return;
         const qty = parseFloat(formData[`item_${id}_qty`] || 0) || 0;
         if (qty <= 0) return;
+        if (trainingTier && snap.c && trainingCategorySet.has(snap.c)) return;
         let hours = qty * (Number(snap.h) || 0);
         if (formData[`item_override_check_${id}`] === 'on') {
           const overrideVal = parseFloat(formData[`item_override_val_${id}`]);
@@ -1305,7 +1381,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       });
     }
     return out;
-  }, [categories, isCategoryActive, packagesByCategory, formData, isPackageVisible, priceOf, phaseOf, customPackages, marketplaceActive, marketplaceApps, priceMode, priceSnapshot, packageById]);
+  }, [categories, isCategoryActive, packagesByCategory, formData, isPackageVisible, priceOf, phaseOf, customPackages, marketplaceActive, marketplaceApps, priceMode, priceSnapshot, packageById, categoryRecords, effectiveTrainingTiers, trainingTier, trainingCategorySet]);
 
   /** Linhas que só existem no retrato da versão (contam apenas com valores originais). */
   const snapshotOnlyLines = useMemo(() => calcLines.filter((l) => l.key.startsWith('snapshot:')), [calcLines]);
@@ -1522,6 +1598,12 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         else delete next[itemPhaseKey(p.id)];
       });
       customs.forEach((cp) => { next[formKeyForField(cp.category, cp.index, 'phase')] = stored; });
+      if (subcategory === null && trainingCategorySet.has(cat)) {
+        TRAINING_AUDIENCES.forEach((audience) => {
+          if (stored) next[itemPhaseKey(handoverLineId(audience))] = stored;
+          else delete next[itemPhaseKey(handoverLineId(audience))];
+        });
+      }
       return next;
     });
     if (customs.length) {
@@ -1531,6 +1613,101 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       setMarketplaceApps((prev) => prev.map((app) => ({ ...app, phase: stored })));
     }
   };
+  /**
+   * Nível de treinamento da versão (seletor no cabeçalho da categoria de
+   * treinamento). Trocar leva o que estava escolhido para o item do mesmo
+   * módulo e público no novo nível (ver carryTierSelection).
+   */
+  const setTrainingTier = (tier: TrainingTier) => {
+    setFormData((prev: any) => {
+      const from = trainingTierOf(prev);
+      if (from === tier) return prev;
+      return { ...prev, ...carryTierSelection(effectiveTrainingTiers, prev, from, tier), [TRAINING_TIER_KEY]: tier };
+    });
+  };
+  const renderTrainingTierSelect = (compact = false) => (
+    <span
+      className="inline-flex items-center gap-1.5"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {!compact && (
+        <span className="hidden md:inline text-caption font-medium text-brand-dark whitespace-nowrap">{t('editor.trainingTierLabel')}</span>
+      )}
+      <select
+        value={trainingTier || ''}
+        onChange={(e) => { const next = normalizeTrainingTier(e.target.value); if (next) setTrainingTier(next); }}
+        aria-label={t('editor.trainingTierAria')}
+        title={t('editor.trainingTierAria')}
+        className="bg-white dark:bg-[color:var(--bg-input-solid)] text-brand-dark dark:text-[color:var(--text-main)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-2 py-1 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
+      >
+        {!trainingTier && <option value="" disabled>{t('editor.trainingTierLegacy')}</option>}
+        {TRAINING_TIERS.map((tier) => (
+          <option key={tier} value={tier}>{t(`trainingTiers.tier_${tier}`)}</option>
+        ))}
+      </select>
+    </span>
+  );
+
+  /** Linhas fixas do Handover na tabela da categoria de treinamento. */
+  const renderHandoverRows = () => TRAINING_AUDIENCES.map((audience: TrainingAudience) => {
+    const lineId = handoverLineId(audience);
+    const line = totals.lines.find((l) => l.key === `training:${lineId}`);
+    const info = handoverHours(effectiveTrainingTiers, formData, audience);
+    const checkKey = handoverOverrideCheckKey(audience);
+    const valKey = handoverOverrideValKey(audience);
+    const manualOn = formData[checkKey] === 'on';
+    const rowTotal = Number(line?.hours) || 0;
+    return (
+      <tr key={`handover_${audience}`} className="hover:bg-slate-50/20 dark:hover:bg-[color:var(--bg-input)] transition-colors">
+        <td className="py-4 pr-4">
+          <div className="font-medium text-brand-dark dark:text-[color:var(--text-main)] text-label mb-0.5 tracking-tight">{handoverLabel(audience, language)}</div>
+          <span className={`text-caption bg-slate-100 dark:bg-[color:var(--bg-input)] dark:text-[color:var(--text-muted)] text-slate-500 px-2 ${ultraCompact ? 'py-0.5' : 'py-1'} rounded-lg font-medium`}>{line?.skill || SKILL_IMPL}</span>
+        </td>
+        <td className="py-4 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-main)]">
+          <div>{info.standard}</div>
+          {!ultraCompact && (
+            <div className="text-caption font-bold text-slate-300 dark:text-[color:var(--text-muted)] tracking-normal normal-case mt-0.5">{formatHoursMinutes(info.standard)}</div>
+          )}
+        </td>
+        <td className="py-4 px-4 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">1</td>
+        {isPhased && (
+          <td className="py-4 px-2 text-center">
+            {renderPhaseSelect(itemPhaseOf(lineId), (n) => setItemPhase(lineId, n))}
+          </td>
+        )}
+        {!ultraCompact && <td className="py-4" />}
+        <td className="py-4 text-right">
+          <div className="flex items-center justify-end space-x-2">
+            <label className="flex items-center cursor-pointer group/toggle" title={t('editor.manualAdjustment')}>
+              <input type="checkbox" name={checkKey} checked={manualOn} onChange={handleInputChange} className="sr-only" />
+              <div className={`w-6 h-3 rounded-full relative shadow-inner transition-all ${manualOn ? 'bg-brand-secondary dark:bg-[color:var(--secondary)]' : 'bg-slate-100 dark:bg-[color:var(--bg-input)] dark:border dark:border-[color:var(--border-main)]'}`}>
+                <div className={`absolute top-[1px] left-[1px] bg-white dark:bg-[color:var(--bg-card)] rounded-full h-2.5 w-2.5 transition-all ${manualOn ? 'translate-x-3' : ''}`} />
+              </div>
+              {!ultraCompact && <span className="ml-1.5 text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] group-hover/toggle:text-brand-secondary dark:group-hover/toggle:text-[color:var(--secondary)] transition-colors">{t('common.manual')}</span>}
+            </label>
+            {manualOn && (
+              <NumericInput
+                mode="decimal"
+                name={valKey}
+                value={formData[valKey] || ''}
+                onValueChange={(v) => setFormValue(valKey, v)}
+                placeholder={String(info.standard)}
+                className="w-16 bg-slate-100 dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-200 rounded-lg px-2 py-1 text-label font-medium text-right focus:ring-2 focus:ring-brand-secondary outline-none"
+              />
+            )}
+          </div>
+        </td>
+        <td className="py-4 text-right font-medium text-brand-dark dark:text-[color:var(--text-main)] text-label">
+          <div>{rowTotal.toFixed(1)}</div>
+          {!ultraCompact && (
+            <div className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)] tracking-normal normal-case mt-0.5">{formatHoursMinutes(rowTotal)}</div>
+          )}
+        </td>
+      </tr>
+    );
+  });
+
   /** Seletor "Fase de todos" dos cabeçalhos de módulo e de subcategoria. */
   const renderGroupPhaseSelect = (cat: string, subcategory: string | null, compact = false) => {
     const current = groupPhaseOf(cat, subcategory);
@@ -1624,7 +1801,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     const defOf = (key: string) => (variables || []).find((v: any) => v.key === key) || null;
     return buildFrameworkScopeInput({
       locale: language,
-      catalog: { categories, categoryRecords, packagesByCategory },
+      catalog: { categories, categoryRecords, packagesByCategory, trainingTiers: effectiveTrainingTiers },
       data: formData,
       totals,
       percents,
@@ -1664,7 +1841,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     });
   }, [
     language, categories, categoryRecords, packagesByCategory, formData, totals, percents, overrides,
-    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType, phaseCount,
+    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType, phaseCount, effectiveTrainingTiers,
     project, projectName, currentVersion, versionName, versionDescription, techLink, zohoLink, allVersions,
   ]);
 
@@ -1786,6 +1963,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           category: catLabelOf(line.category),
           subcategory: line.subcategory === ROOT_SUBCATEGORY ? '' : subLabelOf(line.subcategory),
           item: pkg ? packageName(pkg, language)
+            : line.kind === 'training' ? handoverLabel(line.key.endsWith('agent') ? 'agent' : 'admin', language)
             : line.label || (line.kind === 'marketplace' ? t('editor.marketplaceAppUnnamed') : t('common.custom')),
           skill: skillLabel(t, line.skill || SKILL_NONE),
           quantity: line.quantity,
@@ -2005,7 +2183,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     const items: PriceSnapshot['items'] = {};
     allPackages.forEach((pkg: any) => {
       if ((parseFloat(data?.[`item_${pkg.id}_qty`] || 0) || 0) <= 0) return;
-      const price = priceOf(pkg);
+      const price = basePriceOf(pkg);
       items[String(pkg.id)] = { h: price.hours, s: price.skill, x: price.excluded, n: String(pkg.name || ''), c: packageRootCategoryById[String(pkg.id)] };
     });
     // Item que saiu da biblioteca mas ainda tem quantidade: mantém o retrato antigo.
@@ -2013,7 +2191,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       if (items[id] || packageById[id]) return;
       if ((parseFloat(data?.[`item_${id}_qty`] || 0) || 0) > 0) items[id] = snap;
     });
-    return { v: 1, savedAt: new Date().toISOString(), drnPct: effectiveDrnPct, items };
+    // Com nível de treinamento, guarda os níveis em vigor (reabre com as mesmas horas).
+    const tier = trainingTierOf(data);
+    return { v: 1, savedAt: new Date().toISOString(), drnPct: effectiveDrnPct, items, ...(tier ? { tr: effectiveTrainingTiers } : {}) };
   };
 
   // Excluir a versão aberta (só na tela): dono do projeto, quem criou a versão ou admin.
@@ -3332,6 +3512,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   <h3 className={`font-heading ${ultraCompact ? 'text-[22px]' : 'text-section'} leading-none text-brand-dark truncate`}>{catLabelOf(cat)}</h3>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
+                  {trainingCategorySet.has(cat) && renderTrainingTierSelect(ultraCompact)}
                   {isPhased && (phaseOf(cat) === 'GOLIVE'
                     ? <span className="hidden md:inline text-caption font-medium text-brand-dark">{t('editor.phaseSplit')}</span>
                     : renderGroupPhaseSelect(cat, null, ultraCompact))}
@@ -3357,6 +3538,17 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-50 dark:divide-[color:var(--border-main)]">
+                        {trainingCategorySet.has(cat) && (
+                          <tr>
+                            <td colSpan={(ultraCompact ? 5 : 6) + (isPhased ? 1 : 0)} className={`${ultraCompact ? 'py-1.5' : 'py-3'} text-caption ${trainingTier ? 'text-slate-500 dark:text-[color:var(--text-muted)]' : 'text-amber-700 dark:text-amber-300'}`}>
+                              {!trainingTier
+                                ? t('editor.trainingTierLegacyHint')
+                                : trainingTier === 'handover'
+                                  ? t('editor.trainingTierHandoverHint')
+                                  : t('editor.trainingTierItemsHint', { tier: t(`trainingTiers.tier_${trainingTier}`) })}
+                            </td>
+                          </tr>
+                        )}
                         {(layoutConfig.subcategoryOrder[cat] || []).map((subcategory) => {
                           // Só itens que aparecem (plano, ocultos, dependência) — os mesmos que contam hora.
                           const orderedPackages = getOrderedPackagesForSubcategory(cat, subcategory)
@@ -3434,7 +3626,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                   // Subtotal = o que o cálculo conta para esta linha.
                                   const rowTotal = Number(totals.itemTotals?.[p.id]) || 0;
                                   const rowPrice = priceOf(p);
-                                  const currentUnitHours = Number(p.hours) || 0;
+                                  const currentUnitHours = trainingTier && isTrainingPackage(p)
+                                    ? (tierHoursOf(currentTrainingTiers, p.id, trainingTier) ?? 0)
+                                    : Number(p.hours) || 0;
                                   const showsOriginalPrice = priceMode === 'original' && Math.abs(rowPrice.hours - currentUnitHours) > 1e-9;
                                   const itemId = String(p.id);
                                   const currentItemOrder = layoutConfig.itemOrder[subcategoryKey(cat, subcategory)] || [];
@@ -3591,7 +3785,10 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                           );
                         })}
                         
+                        {trainingCategorySet.has(cat) && trainingTier === 'handover' && renderHandoverRows()}
+
                         {hideEmptyLines
+                          && !(trainingCategorySet.has(cat) && trainingTier === 'handover')
                           && !(layoutConfig.subcategoryOrder[cat] || []).some((sub) => getOrderedPackagesForSubcategory(cat, sub).some((p: any) => isPackageVisible(p) && isLineFilled(p.id)))
                           && !customPackages.some((cp) => cp.category === cat) && (
                           <tr>

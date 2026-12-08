@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
+import { normalizeCalculatorTrainingLevel } from "@/lib/training-tiers";
 import {
   MIGRATION_SCOPE_CATEGORY,
   migrationScopeLines,
@@ -98,6 +99,7 @@ export async function saveAEEstimateAction(formData: any): Promise<AESaveResult>
     aeConfigId,
     aeNumbers,
     migration,
+    trainingLevel,
   } = formData;
 
   if (!String(clientName || '').trim()) {
@@ -199,6 +201,8 @@ export async function saveAEEstimateAction(formData: any): Promise<AESaveResult>
       // Retrato das horas efetivas do cálculo (biblioteca + ajustes manuais).
       aeNumbers: aeNumbers && typeof aeNumbers === 'object' ? aeNumbers : null,
       migration: savedMigration,
+      // Nível de treinamento (Sem treinamento, Handover, Enablement, Ownership).
+      trainingLevel: normalizeCalculatorTrainingLevel(trainingLevel),
     }),
     resultHours,
     needsSC: savedNeedsSC,
@@ -263,7 +267,7 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
       return { ok: false as const, error: getServerT()('aeView.notFoundOrNoPermission') };
     }
 
-    const { getAeConfigById, getAeLibrary } = await import('@/lib/ae-config-server');
+    const { getAeConfigById, getAeLibrary, getAeTrainingTiers } = await import('@/lib/ae-config-server');
     const { normalizeAEConfig, resolveAEConfig } = await import('@/lib/ae-config');
     const { buildEngineInputs } = await import('@/lib/ae-inputs');
     const { calculateAEEstimate } = await import('@/lib/ae-engine');
@@ -276,12 +280,13 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
     const used = await getAeConfigById(data?.aeConfigId);
     const library = await getAeLibrary();
     const snapshot = data?.aeNumbers && typeof data.aeNumbers === 'object' ? data.aeNumbers : null;
+    const trainingTiers = await getAeTrainingTiers();
     const config = snapshot?.numbers
       ? { ...used.config, numbers: normalizeAEConfig({ numbers: snapshot.numbers }).numbers, nativeIntegrationHours: snapshot.nativeIntegrationHours || undefined }
-      : resolveAEConfig(used.config, library);
+      : resolveAEConfig(used.config, library, trainingTiers);
     const inputs = buildEngineInputs(data);
     const result = calculateAEEstimate(inputs, config);
-    const mapped = aeToFrameworkItems({ estimate: result, inputs, config, library, deploymentType: data?.deploymentType });
+    const mapped = aeToFrameworkItems({ estimate: result, inputs, config, library, deploymentType: data?.deploymentType, trainingTiers });
 
     // Migração: o módulo "Migração de dados" entra no escopo com as linhas do
     // discovery do AE; item que não existir na biblioteca volta como não mapeado.
@@ -298,7 +303,7 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
     );
 
     const origin = (process.env.NEXTAUTH_URL || process.env.URL || '').replace(/\/+$/, '');
-    const ctx = { user: { id: String(user.id), email: String(user.email || ''), name: user.name || null, role: String(user.role || ''), isAdmin, apiKeyId: 0 }, origin };
+    const ctx = { user: { id: String(user.id), email: String(user.email || ''), name: user.name || null, role: String(user.role || ''), isAdmin, apiKeyId: 0, permissions: user.permissions }, origin };
     const projectId = target.mode === 'new'
       ? (await createProject(ctx, { name: String(target.name || estimate.clientName).trim().slice(0, 120) || estimate.clientName })).id
       : Number(target.projectId);
@@ -310,6 +315,7 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
       plan: mapped.plan,
       sku: mapped.sku,
       deploymentType: mapped.deploymentType,
+      ...(mapped.trainingTier ? { trainingTier: mapped.trainingTier } : {}),
       items: [...mapped.items.map((i) => ({ id: i.id, quantity: i.quantity })), ...migrationLines.items],
       customItems: [],
       marketplaceApps: [],

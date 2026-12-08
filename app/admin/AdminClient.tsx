@@ -16,7 +16,7 @@ import { aeNumberLabel } from '@/lib/ae-number-labels';
 import {
   Plus, Download, History, Box, Settings, Users, Trash2,
   Loader2, UserCog, Mail, Calendar, ShieldCheck, ShieldAlert, RefreshCw,
-  ChevronRight, Search, Layout, Activity, Info, Check, X, Edit2, Calculator, Link2, Zap
+  ChevronRight, Search, Layout, Activity, Info, Check, X, Edit2, Calculator, Link2, Zap, GraduationCap
 } from 'lucide-react';
 import {
   createFrameworkSnapshotAction,
@@ -45,8 +45,10 @@ import UserAvatar from '@/components/UserAvatar';
 import ZohoAdmin from '@/components/ZohoAdmin';
 import DeletedEstimatesAdmin from '@/components/DeletedEstimatesAdmin';
 import ShortcutsAdmin from '@/components/ShortcutsAdmin';
+import TrainingTiersAdmin from '@/components/TrainingTiersAdmin';
+import SegmentPermissionsAdmin from '@/components/SegmentPermissionsAdmin';
 
-export default function AdminClient({ packages, categories, skills, variables, versions, users, activeAeConfig, aeConfigHistory, zohoConfig, zohoConfigured, editorShortcuts, shortcutCatalog }: any) {
+export default function AdminClient({ packages, categories, skills, variables, versions, users, activeAeConfig, aeConfigHistory, zohoConfig, zohoConfigured, editorShortcuts, shortcutCatalog, trainingTiers, trainingLibrary, trainingTiersSaved, segmentPermissions, segmentPermissionsSaved }: any) {
   const { t } = useTranslation();
   const { language, dateLocale } = useLanguage();
   const { data: session } = useSession();
@@ -68,6 +70,8 @@ export default function AdminClient({ packages, categories, skills, variables, v
   );
   const aeLabel = (path: string) => aeNumberLabel(path, t, language);
   const [activeLibraryTab, setActiveLibraryTab] = useState('items');
+  // Usuários: lista da equipe ou permissões por segmento.
+  const [activeUsersTab, setActiveUsersTab] = useState<'team' | 'permissions'>('team');
   const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -478,6 +482,7 @@ export default function AdminClient({ packages, categories, skills, variables, v
             aeConfigHistory={aeConfigHistory}
             library={(packages || []).map((p: any) => ({ id: p.id, name: p.name, hours: Number(p.hours) || 0, categoryName: p.categoryName }))}
             focusVersion={linkedTab === 'aeCalculator' ? linkedAeVersion : null}
+            trainingTiers={trainingTiers}
           />
         </div>
 
@@ -537,6 +542,7 @@ export default function AdminClient({ packages, categories, skills, variables, v
                 { id: 'categories', label: t('admin.subTabCategories'), icon: Layout },
                 { id: 'skills', label: t('admin.subTabSkills'), icon: Activity },
                 { id: 'shortcuts', label: t('admin.subTabShortcuts'), icon: Zap },
+                { id: 'training', label: t('admin.subTabTraining'), icon: GraduationCap },
               ].map((sub) => (
                 <button
                   key={sub.id}
@@ -1297,6 +1303,14 @@ export default function AdminClient({ packages, categories, skills, variables, v
               </div>
             )}
 
+            {activeLibraryTab === 'training' && trainingTiers && (
+              <TrainingTiersAdmin
+                initialConfig={trainingTiers}
+                library={trainingLibrary || []}
+                saved={Boolean(trainingTiersSaved)}
+              />
+            )}
+
             {activeLibraryTab === 'shortcuts' && (
               <ShortcutsAdmin
                 initialShortcuts={editorShortcuts || []}
@@ -1555,6 +1569,37 @@ export default function AdminClient({ packages, categories, skills, variables, v
         )}
 
         {activeTab === 'users' && (
+          <div className="flex items-center space-x-4 border-b border-slate-200 mb-8">
+            {[
+              { id: 'team' as const, label: t('admin.subTabTeam'), icon: Users },
+              { id: 'permissions' as const, label: t('admin.subTabPermissions'), icon: ShieldCheck },
+            ].map((sub) => (
+              <button
+                key={sub.id}
+                onClick={() => setActiveUsersTab(sub.id)}
+                className={`px-6 py-4 text-label font-medium transition-all relative ${
+                  activeUsersTab === sub.id ? 'text-brand-primary' : 'text-slate-400 hover:text-brand-dark'
+                }`}
+              >
+                <div className="flex items-center space-x-2">
+                  <sub.icon className="w-3.5 h-3.5" />
+                  <span>{sub.label}</span>
+                </div>
+                {activeUsersTab === sub.id && (
+                  <div className="absolute bottom-0 left-0 right-0 h-1 brand-bg-primary rounded-t-full" />
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {activeTab === 'users' && activeUsersTab === 'permissions' && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <SegmentPermissionsAdmin initialMatrix={segmentPermissions} saved={Boolean(segmentPermissionsSaved)} />
+          </div>
+        )}
+
+        {activeTab === 'users' && activeUsersTab === 'team' && (
           <div className="bg-white rounded-3xl border border-slate-50 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-700">
             <div className="px-12 py-8 bg-slate-50/30 border-b border-slate-50 flex items-center justify-between">
               <div className="flex items-center space-x-4">

@@ -1,23 +1,26 @@
-import { normalizeSegment, roleValuesOf } from '@/lib/segments';
+import { hasPermission, isAdminUser, normalizeSegment, roleValuesOf } from '@/lib/segments';
 
 /**
  * Quem vê quais estimativas da Calculadora AE.
  *
- *  - ADMIN: todas.
- *  - SC (Sales Engineer): as próprias + as criadas por usuários do segmento
- *    AE — é quem pega a estimativa do AE para desenhar o escopo.
+ *  - ADMIN (e quem tiver "todas as estimativas" na matriz): todas. Excluídas,
+ *    só o ADMIN.
+ *  - Quem tiver "estimativas dos AEs" (padrão: SC): as próprias + as criadas
+ *    por usuários do segmento AE — é quem pega a do AE para desenhar o escopo.
  *  - Demais: só as próprias.
+ *
+ * A matriz é a de Admin › Usuários › Permissões por segmento (lib/segments.ts).
  *
  * Ver ≠ alterar: excluir continua só para o autor ou um admin.
  * Usado no histórico, na página da estimativa, no "Nova versão" (cloneFrom)
  * e em "Gerar estimativa a partir desta".
  */
-export type AEViewer = { id: string | number; isAdmin?: boolean | null; role?: string | null };
+export type AEViewer = { id: string | number; isAdmin?: boolean | null; role?: string | null; permissions?: readonly string[] | null };
 
-/** Alcance do usuário: 'all' (admin), 'ae' (SC: próprias + dos AEs) ou 'own'. */
+/** Alcance do usuário: 'all' (todas), 'ae' (próprias + dos AEs) ou 'own'. */
 export function aeReach(user: AEViewer): 'all' | 'ae' | 'own' {
-  if (user.isAdmin || normalizeSegment(user.role) === 'ADMIN') return 'all';
-  if (normalizeSegment(user.role) === 'SC') return 'ae';
+  if (hasPermission(user, 'aeViewAll')) return 'all';
+  if (hasPermission(user, 'aeViewAeEstimates')) return 'ae';
   return 'own';
 }
 
@@ -47,9 +50,10 @@ export function canViewAEEstimate(
   estimate: { createdBy: number; deletedAt?: Date | string | null },
   creatorRole?: string | null,
 ): boolean {
-  const reach = aeReach(user);
-  if (reach === 'all') return true; // admin vê até as excluídas (com aviso)
+  if (isAdminUser(user)) return true; // admin vê até as excluídas (com aviso)
   if (estimate.deletedAt) return false;
+  const reach = aeReach(user);
+  if (reach === 'all') return true;
   if (Number(estimate.createdBy) === Number(user.id)) return true;
   return reach === 'ae' && normalizeSegment(creatorRole) === 'AE';
 }

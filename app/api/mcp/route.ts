@@ -82,6 +82,16 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
   plan: { type: 'string', enum: ['team', 'growth', 'professional', 'enterprise'], description: 'Plano Zendesk Suite do cliente. Padrão: professional.' },
   sku: { type: 'string', enum: ['CS', 'ES'], description: 'CS = Customer Service, ES = Employee Service. Padrão: CS.' },
   deploymentType: { type: 'string', enum: ['new', 'optimization'], description: 'Implantação nova ou otimização de instância existente. Padrão: new.' },
+  trainingTier: {
+    type: 'string', enum: ['handover', 'enablement', 'ownership'],
+    description: 'Nível de treinamento. Handover: nenhum item de treinamento conta, entram duas linhas fixas (admin e agente). Enablement e Ownership: só contam os itens de treinamento com hora no nível (trainingTierHours de get_catalog), com a hora do nível. Padrão: enablement.',
+  },
+  handoverHours: {
+    type: 'object',
+    description: 'Só no Handover: horas das linhas de admin e de agente, quando diferentes do padrão (get_catalog › trainingTiers.handover).',
+    properties: { admin: { type: 'number', minimum: 0 }, agent: { type: 'number', minimum: 0 } },
+    additionalProperties: false,
+  },
   phaseCount: {
     type: 'integer', minimum: 1, maximum: 8,
     description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo. Go-Live é dividido igualmente entre as fases.',

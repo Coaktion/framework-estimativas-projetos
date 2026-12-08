@@ -139,7 +139,10 @@
     "logins_other": "{{count}} inicios de sesión",
     "tabDeleted": "Estimaciones eliminadas",
     "subTabShortcuts": "Atajos",
-    "shortcutsMovedHint": "Los atajos (Capacitación, Workshop, Go-live...) ahora están en Biblioteca › Atajos."
+    "shortcutsMovedHint": "Los atajos (Capacitación, Workshop, Go-live...) ahora están en Biblioteca › Atajos.",
+    "subTabTraining": "Capacitación",
+    "subTabTeam": "Equipo",
+    "subTabPermissions": "Permisos por segmento"
   },
   "ae": {
     "actionFlow": "Action Flow",
@@ -225,7 +228,10 @@
     "versionBadge": "Versión {{version}}",
     "volumeAndChannels": "Volumen y canales",
     "zendeskEcosystem": "Zendesk y ecosistema",
-    "zendeskPlan": "Plan de Zendesk"
+    "zendeskPlan": "Plan de Zendesk",
+    "trainingLevel": "Capacitación",
+    "trainingNoneWarning": "ATENCIÓN: no recomendamos continuar sin capacitación. Asegúrese de saber lo que está haciendo y de que el cliente no espera ninguna capacitación.",
+    "trainingLevelRequired": "Elija el nivel de capacitación."
   },
   "aeApps": {
     "aircall": "Aircall",
@@ -296,7 +302,9 @@
     "suite": "Suite (Support / Knowledge / Analytics)",
     "support": "Support",
     "voice": "Voice",
-    "wfm": "Workforce Management"
+    "wfm": "Workforce Management",
+    "handover_admin": "Handover (administradores)",
+    "handover_agent": "Handover (agentes)"
   },
   "aeReport": {
     "block": "Bloque"
@@ -348,7 +356,8 @@
     "selectPlan": "Selecciona un plan de Zendesk.",
     "selectSku": "Selecciona el tipo de instancia (Customer Service o Employee Service).",
     "teamSingleBrand": "El plan Team permite una sola marca.",
-    "teamSingleWebForm": "El plan Team permite un solo formulario web."
+    "teamSingleWebForm": "El plan Team permite un solo formulario web.",
+    "selectTraining": "Elija el nivel de capacitación."
   },
   "aeView": {
     "configAdminOnly": "Visible solo para administradores.",
@@ -732,7 +741,13 @@
     "migrationFromAE": "Discovery de la Calculadora AE (V{{version}}, #{{id}})",
     "migrationHoursMissing": "Migración sin horas: complete el total en la línea \"{{item}}\" (ajuste manual).",
     "aiAgentsManagedTitle": "Servicio gestionado obligatorio",
-    "aiAgentsManagedText": "Esta estimación incluye AI Agents. Incluya el servicio gestionado en la propuesta: es necesario siempre que haya AI Agents."
+    "aiAgentsManagedText": "Esta estimación incluye AI Agents. Incluya el servicio gestionado en la propuesta: es necesario siempre que haya AI Agents.",
+    "trainingTierLabel": "Nivel",
+    "trainingTierAria": "Nivel de capacitación de esta estimación",
+    "trainingTierLegacy": "Sin nivel (versión anterior)",
+    "trainingTierLegacyHint": "Esta versión es anterior a los niveles de capacitación: los ítems usan las horas de la biblioteca. Elija un nivel para usar el modelo nuevo.",
+    "trainingTierHandoverHint": "Handover: los ítems de capacitación no cuentan. Se suman dos sesiones fijas, una para administradores y otra para agentes; ajuste las horas si es necesario.",
+    "trainingTierItemsHint": "Nivel {{tier}}: marque los ítems de capacitación; las horas son las de este nivel."
   },
   "errors": {
     "aeClientNameRequired": "Ingresa el nombre del cliente antes de guardar.",
@@ -1568,7 +1583,10 @@
     "unboundHint": "Sin vínculo: se aplica el número de la Calculadora.",
     "unsaved": "Cambios sin guardar",
     "versionDetails": "Ver detalles",
-    "planFactorsBySkuHint": "Customer Service y Employee Service tienen valores propios: Zendesk no habilita las mismas funciones por plan en ambos (p. ej., los roles personalizados existen en ES desde Professional, pero en CS solo en Enterprise)."
+    "planFactorsBySkuHint": "Customer Service y Employee Service tienen valores propios: Zendesk no habilita las mismas funciones por plan en ambos (p. ej., los roles personalizados existen en ES desde Professional, pero en CS solo en Enterprise).",
+    "trainingBoundHint": "Vinculado a los niveles de capacitación de la estimación: cada módulo suma los ítems de administrador y agente del nivel. Para cambiarlo, edite Biblioteca › Capacitación.",
+    "trainingLegacyTitle": "Capacitación anterior (estimaciones previas a los niveles)",
+    "trainingLegacyHint": "Solo se usa para recalcular estimaciones guardadas antes de los niveles de capacitación."
   },
   "aeNumbers": {
     "action_flow": "Action Flow (por integración)",
@@ -2493,7 +2511,9 @@
     "area_aeCalculator": "Calculadora AE",
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Atajos",
-    "area_deletedEstimates": "Estimaciones eliminadas"
+    "area_deletedEstimates": "Estimaciones eliminadas",
+    "area_trainingTiers": "Niveles de capacitación",
+    "area_permissions": "Permisos por segmento"
   },
   "migration": {
     "sectionTitle": "Migración de datos",
@@ -2875,5 +2895,84 @@
       "complements": "Ya tiene respuesta: aceptar complementa la actual",
       "afterAccept": "Cómo queda al aceptar"
     }
+  },
+  "trainingTiers": {
+    "tier_handover": "Handover",
+    "tier_enablement": "Enablement",
+    "tier_ownership": "Ownership",
+    "tier_none": "Sin capacitación",
+    "adminTitle": "Niveles de capacitación",
+    "adminIntro": "Horas de capacitación de cada nivel en las estimaciones. La Calculadora AE usa estos mismos valores, sumando administrador y agente de cada módulo.",
+    "factoryNotice": "Valores de fábrica: aún no se guardaron. Guarde para fijarlos.",
+    "handoverAdminHint": "Horas fijas cuando la estimación usa Handover (el SC puede ajustarlas en cada estimación).",
+    "audience_admin": "Administrador",
+    "audience_agent": "Agente",
+    "itemsTitle": "Ítems por nivel",
+    "itemsHint": "Horas de cada ítem en Enablement y Ownership. Déjelo en blanco para no ofrecer el ítem en ese nivel.",
+    "module": "Módulo",
+    "audience": "Público",
+    "moduleOther": "Otro",
+    "remove": "Quitar",
+    "removeConfirm": "¿Quitar \"{{name}}\" de los niveles de capacitación? El ítem sigue en la biblioteca, pero deja de aparecer en las estimaciones con nivel.",
+    "newBadge": "nuevo",
+    "noItems": "Ningún ítem de capacitación.",
+    "addExisting": "Agregar ítem de la biblioteca…",
+    "add": "Agregar",
+    "createNew": "Crear ítem nuevo",
+    "namePt": "Nombre (portugués)",
+    "nameEn": "Nombre (inglés)",
+    "nameEs": "Nombre (español)",
+    "createNewHint": "El ítem se crea en la categoría de capacitación de la biblioteca al guardar, con la skill del módulo.",
+    "calculatorTitle": "En la Calculadora AE",
+    "calculatorHint": "Horas por módulo que la Calculadora suma en cada nivel (administrador + agente). AI Agents no forma parte de la Calculadora.",
+    "handoverFlat": "fijo, cualquier módulo",
+    "saved": "Niveles de capacitación guardados.",
+    "saveError": "No se pudieron guardar los niveles de capacitación.",
+    "duplicateName": "Ya existe un ítem llamado \"{{name}}\" en la biblioteca."
+  },
+  "permissions": {
+    "title": "Permisos por segmento",
+    "intro": "Quién ve y usa cada área del Tool Center, por segmento. ADMIN siempre tiene todos los permisos. Los cambios se aplican en la próxima página que cada persona abra.",
+    "defaultsNotice": "Se usan los valores predeterminados: la matriz aún no se guardó.",
+    "reset": "Restaurar predeterminados",
+    "resetConfirm": "¿Restaurar los permisos predeterminados de todos los segmentos?",
+    "saved": "Permisos guardados. Se aplican en la próxima página que cada persona abra.",
+    "saveError": "No se pudieron guardar los permisos.",
+    "unsaved": "Cambios sin guardar.",
+    "colPermission": "Permiso",
+    "adminLocked": "ADMIN siempre tiene todos los permisos.",
+    "customized": "modificado",
+    "footnote": "Administrar usuarios y el propio Admin siguen siendo exclusivos de ADMIN.",
+    "group_areas": "Áreas",
+    "group_calculator": "Calculadora AE",
+    "group_tools": "Herramientas",
+    "perm_scopes": "Proyectos y estimaciones de alcance",
+    "permHint_scopes": "Ver, crear y editar proyectos y estimaciones del Framework.",
+    "perm_ae": "Calculadora AE",
+    "permHint_ae": "Calcular estimaciones en la Calculadora AE y ver las propias en el historial.",
+    "perm_scoping": "Scoping",
+    "permHint_scoping": "Discovery de requisitos con el banco de preguntas.",
+    "perm_booking": "Agendamiento",
+    "permHint_booking": "Reglas de agenda de cada SE y agendamiento con otro SE.",
+    "perm_folders": "Creador de Carpetas",
+    "permHint_folders": "Estructura estándar de carpetas del cliente en Google Drive.",
+    "perm_estudos": "Estudios",
+    "permHint_estudos": "Seguimiento semanal, matriz de conocimiento e informe del equipo.",
+    "perm_zdAutoConfig": "ZD Auto Config",
+    "permHint_zdAutoConfig": "Crea ambientes de demostración en cuentas reales de Zendesk.",
+    "perm_preSalesOps": "Radar (Pre-Sales Ops)",
+    "permHint_preSalesOps": "Novedades de Zendesk y el backlog de demo, estimación y alcance.",
+    "perm_aeFullTable": "Cantidades y horas en la Calculadora",
+    "permHint_aeFullTable": "Sin este permiso, el resultado de la Calculadora muestra solo la lista de ítems.",
+    "perm_aeViewAeEstimates": "Estimaciones de los AE",
+    "permHint_aeViewAeEstimates": "Ver las estimaciones de la Calculadora creadas por Account Executives, además de las propias.",
+    "perm_aeViewAll": "Todas las estimaciones de la Calculadora",
+    "permHint_aeViewAll": "Ver las estimaciones de todas las personas (las eliminadas siguen solo para ADMIN).",
+    "perm_executiveReport": "Informe Ejecutivo",
+    "permHint_executiveReport": "El informe largo con la mecánica de cálculo, debajo de la tabla de la Calculadora.",
+    "perm_seTools": "Herramientas del SE",
+    "permHint_seTools": "Generar una estimación del Framework desde la Calculadora, reportes de errores y sugerencias, y el changelog.",
+    "perm_notifications": "Campana de notificaciones",
+    "permHint_notifications": "Ver siempre la campana (sin este permiso, solo aparece cuando hay una notificación)."
   }
 }

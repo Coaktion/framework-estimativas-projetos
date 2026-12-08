@@ -17,6 +17,10 @@ import { canAccessScopes } from '@/lib/segments';
 import { canReadProject } from '@/lib/project-access';
 import { loadFrameworkCatalog, type FrameworkCatalog } from '@/lib/framework-catalog';
 import {
+  DEFAULT_TRAINING_TIER, TRAINING_TIERS, TRAINING_TIER_KEY, handoverOverrideCheckKey, handoverOverrideValKey,
+  isHiddenByTier, resolveCatalogTrainingTiers, tierItemOf, trainingCategoriesOf, trainingTierOf,
+} from '@/lib/training-tiers';
+import {
   buildPriceSnapshot, customPackageKey, defaultPercents, estimateVersion, frameworkRules,
   parseCustomPackages, parseMarketplaceApps, safeJsonParse,
   MARKETPLACE_CATEGORY, REMOVED_CATEGORY,
@@ -104,6 +108,8 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
     };
   });
 
+  const trainingTiers = resolveCatalogTrainingTiers(catalog);
+  const trainingCats = new Set(trainingCategoriesOf(catalog));
   const items = catalog.categories
     .filter((cat) => !input.module || cat === input.module)
     .flatMap((cat) => (catalog.packagesByCategory[cat] || []).map((p: any) => ({ cat, p })))
@@ -120,17 +126,29 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       minPlanCS: p.minPlanCS || null,
       minPlanES: p.minPlanES || null,
       dependsOnItemId: p.dependsOnItemId || null,
+      // Itens de treinamento: a hora vem do nível (null = não oferecido no nível).
+      ...(trainingCats.has(cat) ? (() => {
+        const tierItem = tierItemOf(trainingTiers, p.id);
+        return { trainingTierHours: { enablement: tierItem?.enablement ?? null, ownership: tierItem?.ownership ?? null } };
+      })() : {}),
     }));
 
   return {
     plans: ZENDESK_PLANS,
     defaultPercents: defaultPercents(catalog.variables),
+    trainingTiers: {
+      tiers: TRAINING_TIERS,
+      default: DEFAULT_TRAINING_TIER,
+      handover: trainingTiers.handover,
+      modules: trainingCategoriesOf(catalog),
+    },
     rules: [
       'Um item só conta se o módulo dele estiver marcado (create_estimate_version marca sozinho os módulos dos itens enviados).',
       'Item com minPlanCS/minPlanES acima do plano do cliente não conta; módulo com mínimo acima do plano também não.',
       'Item com dependsOnItemId só conta se o item de que depende tiver quantidade.',
       'Horas = quantidade × unitHours, a não ser que se informe um total manual (hours).',
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
+      `Treinamento tem nível (trainingTier: ${TRAINING_TIERS.join(' | ')}; padrão ${DEFAULT_TRAINING_TIER}). Handover: nenhum item de treinamento conta; entram duas linhas fixas, admin (${trainingTiers.handover.admin} h) e agente (${trainingTiers.handover.agent} h), ajustáveis em handoverHours. Enablement e Ownership: só contam os itens de treinamento com hora no nível (trainingTierHours), e a hora unitária é a do nível, não unitHours.`,
       'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
     ],
     modules,
@@ -244,6 +262,10 @@ const estimateFields = {
   plan: z.enum(ZENDESK_PLANS).optional(),
   sku: z.enum(['CS', 'ES']).optional(),
   deploymentType: z.enum(['new', 'optimization']).optional(),
+  /** Nível de treinamento (lib/training-tiers.ts). Ausente = enablement. */
+  trainingTier: z.enum(['handover', 'enablement', 'ownership']).optional(),
+  /** Horas das duas linhas do Handover, quando diferentes do padrão. */
+  handoverHours: z.object({ admin: z.number().min(0).optional(), agent: z.number().min(0).optional() }).optional(),
   /** Número de fases de entrega (1 a 8). Ausente = a maior fase informada, ou 1. */
   phaseCount: z.number().int().min(1).max(MAX_DELIVERY_PHASES).optional(),
   items: z.array(z.object({
@@ -317,10 +339,19 @@ export function buildVersionData(catalog: FrameworkCatalog, input: EstimateConte
     __skuType: input.sku ?? 'CS',
     __planTier: input.plan ?? 'professional',
     __deploymentType: input.deploymentType ?? 'new',
+    [TRAINING_TIER_KEY]: input.trainingTier ?? DEFAULT_TRAINING_TIER,
   };
+  (['admin', 'agent'] as const).forEach((audience) => {
+    const hours = input.handoverHours?.[audience];
+    if (hours === undefined) return;
+    data[handoverOverrideCheckKey(audience)] = 'on';
+    data[handoverOverrideValKey(audience)] = String(hours);
+  });
   const rules = frameworkRules(catalog, data);
   const seen = new Set<number>();
   const modules = new Set<string>(input.modules);
+  // Handover pedido explicitamente: marca a categoria de treinamento (as linhas fixas só contam com ela).
+  if (input.trainingTier === 'handover') trainingCategoriesOf(catalog).slice(0, 1).forEach((c) => modules.add(c));
 
   for (const item of input.items) {
     if (seen.has(item.id)) {
@@ -388,6 +419,11 @@ export function buildVersionData(catalog: FrameworkCatalog, input: EstimateConte
     if (!pkg || !data[`item_${id}_qty`]) return;
     if (!rulesWithData.isAvailable(pkg)) {
       warnings.push(`Item ${id} (${pkg.name}) não está disponível no plano ${data.__planTier} (${data.__skuType}) e não conta.`);
+    } else if (rulesWithData.trainingTier && rulesWithData.isTrainingCategory(rulesWithData.packageRootCategoryById[String(id)])
+      && isHiddenByTier(rulesWithData.trainingConfig, id, rulesWithData.trainingTier)) {
+      warnings.push(rulesWithData.trainingTier === 'handover'
+        ? `Item ${id} (${pkg.name}) não conta: no nível Handover os itens de treinamento dão lugar às duas linhas fixas.`
+        : `Item ${id} (${pkg.name}) não é oferecido no nível ${rulesWithData.trainingTier} e não conta.`);
     } else if (!rulesWithData.isPackageVisible(pkg)) {
       warnings.push(`Item ${id} (${pkg.name}) depende do item ${pkg.dependsOnItemId}, que não tem quantidade, e não conta.`);
     }
@@ -639,6 +675,7 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
       plan: data.__planTier ?? null,
       sku: data.__skuType ?? null,
       deploymentType: data.__deploymentType ?? null,
+      trainingTier: trainingTierOf(data),
       phaseCount: normalizePhaseCount(data[PHASE_COUNT_KEY]),
       technicalScopeLink: version.technicalScopeLink,
       zohoLink: version.zohoLink,

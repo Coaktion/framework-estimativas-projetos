@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 import { buildAEResultTable } from '@/lib/ae-result-table';
 import { formatHoursMinutes } from '@/lib/format-hours';
-import { normalizeSegment, SEGMENT_LABEL_KEYS } from '@/lib/segments';
+import { normalizeSegment, SEGMENT_LABEL_KEYS, usesSimplifiedAETable } from '@/lib/segments';
 import type { AEEstimateResult, AEInputData } from '@/lib/ae-engine';
 
 /**
@@ -15,8 +15,11 @@ import type { AEEstimateResult, AEInputData } from '@/lib/ae-engine';
  * O nível de detalhe depende do segmento de QUEM ESTÁ OLHANDO, nunca de quem
  * gerou a estimativa:
  *
- *   Account Executive -> só a lista de itens considerados
- *   Todos os demais   -> itens + quantidade + horas
+ *   Sem a permissão "quantidades e horas na Calculadora" (padrão: Account
+ *   Executive)       -> só a lista de itens considerados
+ *   Com a permissão  -> itens + quantidade + horas
+ *
+ * A permissão vem da matriz de Admin › Usuários › Permissões por segmento.
  *
  * A tabela é remontada a cada render a partir dos inputs salvos, então a mesma
  * estimativa mostra mais detalhe quando um Sales Engineer a abre.
@@ -35,9 +38,8 @@ export default function AEResultTable({
   const { data: session } = useSession();
 
   const viewerSegment = normalizeSegment((session?.user as any)?.role);
-  // Apenas o segmento AE tem a visão reduzida. Admin, SC, PM e Implantação
-  // enxergam quantidades e horas.
-  const itemsOnly = viewerSegment === 'AE';
+  // Visão reduzida para quem não tem a permissão (padrão: só o segmento AE).
+  const itemsOnly = usesSimplifiedAETable(session?.user as any);
 
   const { sections, lineItemTotal, grandTotal } = useMemo(
     () => buildAEResultTable(estimation, inputs, t, migration),

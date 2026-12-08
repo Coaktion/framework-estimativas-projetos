@@ -12,6 +12,62 @@ import type { CodeChangelogDraft } from './changelog';
 
 export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
   {
+    key: '2026-12-training-tiers-segment-permissions',
+    release: '2026-12',
+    title: {
+      pt: 'Níveis de treinamento e permissões por segmento',
+      en: 'Training tiers and segment permissions',
+      es: 'Niveles de capacitación y permisos por segmento',
+    },
+    summary: {
+      pt: 'O treinamento ganhou três níveis (Handover, Enablement e Ownership) na estimativa e na Calculadora AE, com os valores editáveis no Admin; e o Admin agora mostra e permite mudar o que cada segmento pode ver e fazer.',
+      en: 'Training now has three tiers (Handover, Enablement and Ownership) in estimates and in the AE Calculator, with values you can edit in Admin; and Admin now shows, and lets you change, what each segment can see and do.',
+      es: 'La capacitación ahora tiene tres niveles (Handover, Enablement y Ownership) en la estimación y en la Calculadora AE, con valores editables en el Admin; y el Admin ahora muestra, y permite cambiar, lo que cada segmento puede ver y hacer.',
+    },
+    items: [
+      {
+        kind: 'new', feature: 'estimates',
+        text: {
+          pt: 'Nível de treinamento na seção Treinamentos da estimativa, num menu como o das fases: Handover soma duas sessões fixas (2 h para admins e 1 h para agentes, ajustáveis); Enablement e Ownership continuam com a escolha de itens, cada um com as horas do nível.',
+          en: 'Training tier in the estimate\'s Training section, in a menu like the phases one: Handover adds two fixed sessions (2 h for admins and 1 h for agents, adjustable); Enablement and Ownership keep the item picking, each with the tier\'s hours.',
+          es: 'Nivel de capacitación en la sección Capacitación de la estimación, en un menú como el de las fases: Handover suma dos sesiones fijas (2 h para administradores y 1 h para agentes, ajustables); Enablement y Ownership mantienen la selección de ítems, cada uno con las horas del nivel.',
+        },
+      },
+      {
+        kind: 'improved', feature: 'estimates',
+        text: {
+          pt: 'Os treinamentos de CallWe, Condicionais avançadas e Gerenciador de tickets saíram das estimativas com nível. Versões antigas continuam como estavam até alguém escolher um nível.',
+          en: 'CallWe, Advanced conditions and Ticket manager trainings were removed from estimates with a tier. Older versions stay as they were until someone picks a tier.',
+          es: 'Las capacitaciones de CallWe, Condicionales avanzadas y Gestor de tickets salieron de las estimaciones con nivel. Las versiones anteriores siguen como estaban hasta que alguien elija un nivel.',
+        },
+      },
+      {
+        kind: 'new', feature: 'admin',
+        text: {
+          pt: 'Admin › Biblioteca › Treinamentos: horas de cada item no Enablement e no Ownership, horas padrão do Handover, e incluir, criar ou tirar itens de treinamento.',
+          en: 'Admin › Library › Training: each item\'s hours in Enablement and Ownership, default Handover hours, and adding, creating or removing training items.',
+          es: 'Admin › Biblioteca › Capacitación: horas de cada ítem en Enablement y Ownership, horas predeterminadas del Handover, y agregar, crear o quitar ítems de capacitación.',
+        },
+      },
+      {
+        kind: 'new', feature: 'aeCalculator',
+        text: {
+          pt: 'A Calculadora pede o nível de treinamento (Sem treinamento, Handover, Enablement ou Ownership), com uma descrição curta de cada um e um aviso em destaque para "Sem treinamento". As horas vêm dos mesmos níveis da estimativa, e a estimativa gerada a partir da Calculadora já sai com o nível escolhido.',
+          en: 'The Calculator asks for the training level (No training, Handover, Enablement or Ownership), with a short description of each and a prominent warning for "No training". Hours come from the same tiers as estimates, and an estimate generated from the Calculator keeps the chosen tier.',
+          es: 'La Calculadora pide el nivel de capacitación (Sin capacitación, Handover, Enablement u Ownership), con una descripción corta de cada uno y una advertencia destacada para "Sin capacitación". Las horas vienen de los mismos niveles de la estimación, y la estimación generada desde la Calculadora ya sale con el nivel elegido.',
+        },
+      },
+      {
+        kind: 'new', feature: 'admin',
+        text: {
+          pt: 'Admin › Usuários › Permissões por segmento: a matriz de quem vê cada área (Projetos, Calculadora, Agendamento, Estudos...), quem vê as estimativas dos AEs, o Relatório Executivo e as ferramentas do SE. ADMIN tem sempre todas as permissões.',
+          en: 'Admin › Users › Segment permissions: the matrix of who sees each area (Projects, Calculator, Booking, Studies...), who sees AEs\' estimates, the Executive report and the SE tools. ADMIN always has every permission.',
+          es: 'Admin › Usuarios › Permisos por segmento: la matriz de quién ve cada área (Proyectos, Calculadora, Agendamiento, Estudios...), quién ve las estimaciones de los AE, el Informe Ejecutivo y las herramientas del SE. ADMIN siempre tiene todos los permisos.',
+        },
+      },
+    ],
+  },
+  {
     key: '2026-11-tool-center-v3',
     release: 'V3 · 2026-11',
     title: {

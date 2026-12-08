@@ -19,6 +19,10 @@
 
 import type { AEEstimateResult, AEInputData } from './ae-engine';
 import { DEFAULT_AE_NUMBERS, suggestBindings, type AEBinding, type AEConfig, type AELibraryItem } from './ae-config';
+import {
+  DEFAULT_TRAINING_TIER, calculatorTrainingSources, normalizeCalculatorTrainingLevel,
+  type TrainingTier, type TrainingTiersConfig,
+} from './training-tiers';
 
 export interface AEFrameworkItem { id: number; quantity: number; source: string }
 export interface AEUnmappedLine { source: string; quantity: number }
@@ -29,6 +33,12 @@ export interface AEToFrameworkResult {
   plan: 'team' | 'growth' | 'professional' | 'enterprise';
   sku: 'CS' | 'ES';
   deploymentType: 'new' | 'optimization';
+  /**
+   * Nível de treinamento da estimativa gerada, a partir do nível escolhido na
+   * Calculadora ("Sem treinamento" vira Enablement sem itens, ou seja, sem
+   * treinamento). Ausente nas estimativas da Calculadora anteriores aos níveis.
+   */
+  trainingTier?: TrainingTier;
 }
 
 /** Arredondamento para o inteiro mais próximo, com ,5 para cima. */
@@ -94,8 +104,11 @@ export function aeToFrameworkItems(args: {
   config: AEConfig;
   library: AELibraryItem[];
   deploymentType?: 'new' | 'optimization' | null;
+  /** Níveis de treinamento da estimativa (Admin › Biblioteca › Treinamentos). */
+  trainingTiers?: TrainingTiersConfig | null;
 }): AEToFrameworkResult {
   const { estimate, inputs, config, library } = args;
+  const trainingLevel = normalizeCalculatorTrainingLevel(inputs.trainingLevel);
   const bindings: Record<string, AEBinding> = config.bindings || suggestBindings(library);
   const byId = new Map(library.map((item) => [item.id, item]));
   const byName = new Map<string, AELibraryItem>();
@@ -149,7 +162,19 @@ export function aeToFrameworkItems(args: {
     });
 
     (details.generalConfig || []).forEach((l) => add(bound(`configuracoes_gerais.${l.key}`), 1, `configuracoes_gerais.${l.key}`));
-    (details.training || []).forEach((l) => {
+    // Treinamento por nível: Handover não usa itens (a estimativa recebe o nível
+    // e soma as duas linhas fixas); Enablement e Ownership marcam os itens de
+    // treinamento do módulo oferecidos no nível (admin e agente), os mesmos que
+    // formam a hora da Calculadora.
+    if (trainingLevel === 'enablement' || trainingLevel === 'ownership') {
+      (details.training || []).forEach((l) => {
+        const sources = args.trainingTiers ? calculatorTrainingSources(args.trainingTiers, l.key, trainingLevel) : [];
+        const found = sources.map((src) => byId.get(src.packageId)).filter(Boolean) as AELibraryItem[];
+        if (found.length) found.forEach((item) => add(item, 1, `treinamentos_niveis.${trainingLevel}.${l.key}`));
+        else add(null, 1, `treinamentos_niveis.${trainingLevel}.${l.key}`);
+      });
+    }
+    if (!trainingLevel) (details.training || []).forEach((l) => {
       const item = bound(`treinamentos.${l.key}`);
       if (item) { add(item, 1, `treinamentos.${l.key}`); return; }
       const names = TRAINING_ITEM_NAMES[l.key] || [];
@@ -191,5 +216,6 @@ export function aeToFrameworkItems(args: {
     plan: ['team', 'growth', 'professional', 'enterprise'].includes(plan) ? plan : 'professional',
     sku: String(inputs.skuType).toUpperCase() === 'ES' ? 'ES' : 'CS',
     deploymentType: args.deploymentType === 'optimization' ? 'optimization' : 'new',
+    ...(trainingLevel ? { trainingTier: trainingLevel === 'none' ? DEFAULT_TRAINING_TIER : trainingLevel } : {}),
   };
 }

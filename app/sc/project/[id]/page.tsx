@@ -46,7 +46,7 @@ export default async function ProjectEditorPage({
   // Árvore de categorias, itens e variáveis: a mesma que a API do Tool Center usa.
   const {
     categories, categoryLabels, categoryRecords, subcategoriesByCategory,
-    packagesByCategory, orphanPackages, variables,
+    packagesByCategory, orphanPackages, variables, trainingTiers,
   } = await loadFrameworkCatalog();
 
   // Versões excluídas (só na tela) saem do seletor; o admin ainda abre uma
@@ -77,6 +77,7 @@ export default async function ProjectEditorPage({
       preferences={preferences}
       initialView={parseEditorView(cookies().get(EDITOR_VIEW_COOKIE)?.value)}
       shortcuts={shortcuts}
+      trainingTiers={trainingTiers}
     />
   );
 }

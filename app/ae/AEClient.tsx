@@ -12,6 +12,9 @@ import { AE_VIEW_COOKIE } from '@/lib/editor-view';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import {
+  CALCULATOR_TRAINING_LEVELS, normalizeCalculatorTrainingLevel, trainingLevelText, type CalculatorTrainingLevel,
+} from '@/lib/training-tiers';
+import {
   Zap, Plus, X, ShieldCheck,
   Layers,
   Settings, Loader2,
@@ -100,6 +103,9 @@ function formFromInitial(initialData: any, initialClientName: string) {
     hasAppTicketManager: Boolean(d?.hasAppTicketManager),
     // Discovery de migração (módulo Migração, lib/migration.ts).
     migration: normalizeMigration(d?.migration),
+    // Nível de treinamento: obrigatório. Estimativa anterior aos níveis volta
+    // sem nível, para o AE escolher na nova versão.
+    trainingLevel: normalizeCalculatorTrainingLevel(d?.trainingLevel) as CalculatorTrainingLevel | null,
   };
 }
 
@@ -180,6 +186,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
   const [hasAppCondicionais, setHasAppCondicionais] = useState(initialForm.hasAppCondicionais);
   const [hasAppTicketManager, setHasAppTicketManager] = useState(initialForm.hasAppTicketManager);
   const [migration, setMigration] = useState<MigrationDiscovery>(initialForm.migration);
+  const [trainingLevel, setTrainingLevel] = useState<CalculatorTrainingLevel | null>(initialForm.trainingLevel);
 
   /** Aplica um estado completo de formulário (restauração ou limpeza). */
   const applyForm = (form: ReturnType<typeof formFromInitial>) => {
@@ -187,6 +194,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     setClientObjectives(form.clientObjectives);
     setSuccessIndicators(form.successIndicators);
     setSelectedModules(form.selectedModules);
+    setTrainingLevel(form.trainingLevel);
     setKnowledgeArticles(form.knowledgeArticles);
     setOperationTypes(form.operationTypes);
     setSkuType(form.skuType);
@@ -482,9 +490,17 @@ export default function AEClient({ packages, variables, initialClientName = '', 
       hasSlackSideConv,
       hasAppCondicionais,
       hasAppTicketManager,
+      trainingLevel,
     };
     const inputs = buildEngineInputs(formState);
-    const validation = validateAEInputs(inputs);
+    const engineValidation = validateAEInputs(inputs);
+    // O nível de treinamento é obrigatório na tela (o engine aceita ausente só
+    // para recalcular estimativas antigas).
+    const validation = trainingLevel ? engineValidation : {
+      valid: false,
+      errors: [...engineValidation.errors, 'Select a training level.'],
+      issues: [...engineValidation.issues, { code: 'selectTraining', message: 'Select a training level.' }],
+    };
     let result: ReturnType<typeof calculateAEEstimate> | null = null;
     if (validation.valid) {
       try {
@@ -624,6 +640,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     hasAppTicketManager,
     aeConfig,
     migrationEnabled,
+    trainingLevel,
   ]);
 
   /* ------------------------------------------------------------------------ */
@@ -646,7 +663,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
     operationTypes, skuType, deploymentType, selectedApps, appQuantities, otherApp, zendeskPlan,
     selectedNativeConnections, selectedActionFlows, agents, brands, selectedChannels, channelQuantities,
     areas, hasSSO, hasTeamsSideConv, hasSlackSideConv, hasAppCondicionais, hasAppTicketManager,
-    migration,
+    migration, trainingLevel,
   });
   // Ponto de partida da guarda. É ESTADO (não ref) para que, ao acompanhar o
   // formulário logo depois de carregar, a tela re-renderize e a guarda desarme.
@@ -772,6 +789,7 @@ export default function AEClient({ packages, variables, initialClientName = '', 
         hasAppCondicionais,
         hasAppTicketManager,
         migration,
+        trainingLevel,
         resultHours: estimation.total,
         needsSC: estimation.needsSC,
         appQuantities,
@@ -1052,6 +1070,50 @@ export default function AEClient({ packages, variables, initialClientName = '', 
                     <button onClick={() => setDeploymentType('new')} className={`flex-1 py-2 rounded-lg text-caption font-medium transition-all ${deploymentType === 'new' ? 'bg-brand-primary text-brand-ink shadow-sm' : 'text-slate-400'}`}>{t('ae.deploymentNew')}</button>
                     <button onClick={() => setDeploymentType('optimization')} className={`flex-1 py-2 rounded-lg text-caption font-medium transition-all ${deploymentType === 'optimization' ? 'bg-brand-primary text-brand-ink shadow-sm' : 'text-slate-400'}`}>{t('ae.deploymentOptimization')}</button>
                   </div>
+                </div>
+
+                {/* Nível de treinamento: obrigatório (exatamente um). A descrição diz
+                    o que o cliente pode esperar, sem horas (lib/training-tiers.ts). */}
+                <div className="space-y-4">
+                  <label id="ae-training-level" className="text-label font-medium text-slate-400 ml-1">
+                    {t('ae.trainingLevel')} <span className="text-red-500" aria-hidden>*</span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-labelledby="ae-training-level">
+                    {CALCULATOR_TRAINING_LEVELS.map((level) => {
+                      const on = trainingLevel === level;
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setTrainingLevel(level)}
+                          className={`py-2 px-3 rounded-xl border text-caption font-medium transition-all ${
+                            on
+                              ? level === 'none'
+                                ? 'bg-red-600 border-red-600 text-white shadow-sm'
+                                : 'bg-brand-primary border-brand-primary text-brand-ink shadow-sm'
+                              : 'bg-white border-slate-200 text-slate-400 hover:border-brand-primary/30'
+                          }`}
+                        >
+                          {trainingLevelText(level, language).label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {trainingLevel === 'none' && (
+                    <p role="alert" className="text-caption font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+                      {t('ae.trainingNoneWarning')}
+                    </p>
+                  )}
+                  {trainingLevel && trainingLevel !== 'none' && (
+                    <p className="text-caption text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      {trainingLevelText(trainingLevel, language).description}
+                    </p>
+                  )}
+                  {!trainingLevel && (
+                    <p className="text-caption text-amber-700 px-1">{t('ae.trainingLevelRequired')}</p>
+                  )}
                 </div>
 
                 <div className="space-y-6 pt-6 border-t border-slate-100">

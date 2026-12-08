@@ -17,6 +17,7 @@
 
 import { CHANNEL_KEYS } from './ae-engine-keys';
 import { FormulaError, formulaVariables, parseFormula } from './formula';
+import { calculatorTrainingNumbers, type TrainingTiersConfig } from './training-tiers';
 
 /* ------------------------------------------------------------------ NÚMEROS -- */
 
@@ -84,6 +85,10 @@ export const DEFAULT_AE_NUMBERS = {
     wfm: 0.33,
     adpp: 1.5,
   },
+  /**
+   * Treinamento por módulo das estimativas ANTERIORES aos níveis (sem
+   * trainingLevel). Estimativa nova usa `treinamentos_niveis`.
+   */
   treinamentos: {
     suite: 3.0,
     community: 1.5,
@@ -92,6 +97,17 @@ export const DEFAULT_AE_NUMBERS = {
     qa: 2.0,
     wfm: 3.0,
     adpp: 1.0,
+  },
+  /**
+   * Treinamento por nível (Handover, Enablement, Ownership). Vinculado aos
+   * níveis de treinamento da estimativa (Admin › Biblioteca › Treinamentos):
+   * cada módulo = soma dos itens dele (admin + agente) no nível. Os valores
+   * abaixo são os de fábrica; `resolveAEConfig` grava os vinculados.
+   */
+  treinamentos_niveis: {
+    handover: { admin: 2, agent: 1 },
+    enablement: { support: 3, knowledge: 0.5, community: 0.25, analytics: 2, voice: 0.75, copilot: 0.75, qa: 2, wfm: 2, adpp: 0.25 },
+    ownership: { support: 6, knowledge: 1.5, community: 1, analytics: 8, voice: 2.5, copilot: 2.5, qa: 3, wfm: 3, adpp: 1 },
   },
   /** Horas de cada item fixo. As quantidades são fórmulas (FIXED_QTY_FORMULAS). */
   itens_fixos: {
@@ -662,9 +678,8 @@ export const BINDABLE_NUMBERS: BindableNumber[] = [
     path: `configuracoes_gerais.${key}`, group: 'configuracoes_gerais', key,
     candidates: [`Configurações gerais (${MODULE_NAME[key] || key})`],
   })),
-  // Treinamentos da Calculadora agrupam admin + agente; sem nome equivalente
-  // exato na biblioteca, o vínculo é feito à mão.
-  ...Object.keys(DEFAULT_AE_NUMBERS.treinamentos).map((key) => ({ path: `treinamentos.${key}`, group: 'treinamentos', key, candidates: [] as string[] })),
+  // Treinamentos: vinculados aos níveis de treinamento da estimativa (ver
+  // `treinamentos_niveis` e resolveAEConfig), não a um item da biblioteca.
   ...Object.keys(DEFAULT_AE_NUMBERS.workshops).map((key) => ({
     path: `workshops.${key}`, group: 'workshops', key, candidates: [`Workshop ${MODULE_NAME[key] || key}`],
   })),
@@ -749,8 +764,24 @@ export function resolveBindings(config: AEConfig, library: AELibraryItem[]): Rec
  * de cada item. Configurações sem `bindings` (anteriores aos vínculos) voltam
  * como estão, para nada mudar até um admin salvar uma versão com vínculos.
  */
-export function resolveAEConfig(config: AEConfig, library: AELibraryItem[]): AEConfig {
-  if (!config.bindings) return config;
+export function resolveAEConfig(config: AEConfig, library: AELibraryItem[], training?: TrainingTiersConfig | null): AEConfig {
+  const withTraining = applyTrainingTiers(config, library, training);
+  if (!withTraining.bindings) return withTraining;
+  return resolveLibraryBindings(withTraining, library);
+}
+
+/**
+ * Horas de treinamento por nível vindas dos níveis da estimativa: cada módulo
+ * soma os itens dele (admin + agente) que existem na biblioteca.
+ */
+export function applyTrainingTiers(config: AEConfig, library: AELibraryItem[], training?: TrainingTiersConfig | null): AEConfig {
+  if (!training) return config;
+  const numbers = JSON.parse(JSON.stringify(config.numbers));
+  numbers.treinamentos_niveis = calculatorTrainingNumbers(training, library.map((i) => i.id));
+  return { ...config, numbers };
+}
+
+function resolveLibraryBindings(config: AEConfig, library: AELibraryItem[]): AEConfig {
   const numbers = JSON.parse(JSON.stringify(config.numbers));
   Object.values(resolveBindings(config, library)).forEach((b) => setNumberAt(numbers, b.path, b.effective));
   const category = foldName(config.settings.nativeIntegrationsCategory);

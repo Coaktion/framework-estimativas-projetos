@@ -14,7 +14,7 @@ export const metadata = {
 export default async function PreSalesOpsLayout({ children }: { children: React.ReactNode }) {
   const usuario = await usuarioAtual();
   if (!usuario) redirect('/login');
-  if (!canAccessPreSalesOps({ isAdmin: usuario.admin, role: usuario.papel })) redirect('/');
+  if (!canAccessPreSalesOps({ isAdmin: usuario.admin, role: usuario.papel, permissions: usuario.permissoes })) redirect('/');
 
   const t = getServerT();
 

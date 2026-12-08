@@ -28,6 +28,10 @@ import { aeNumberGroupLabel, aeNumberLabel } from '@/lib/ae-number-labels';
 import { buildAeConfigExport, parseAeConfigImport } from '@/lib/ae-config-io';
 import { calculateAEEstimate, validateAEInputs, type AEInputData } from '@/lib/ae-engine';
 import { FORMULA_FUNCTION_NAMES } from '@/lib/formula';
+import {
+  CALCULATOR_TRAINING_KEYS, CALCULATOR_TRAINING_LEVELS, calculatorTrainingNumbers, calculatorTrainingSources,
+  normalizeCalculatorTrainingLevel, type TrainingTiersConfig,
+} from '@/lib/training-tiers';
 import { useUnsavedChangesGuard } from '@/lib/use-unsaved-changes';
 import { saveAeConfigAction } from '@/app/admin/ae_config_actions';
 
@@ -89,6 +93,7 @@ const DEFAULT_SAMPLE = {
   whatsapp: 1,
   voice: 0,
   knowledgeArticles: 50,
+  trainingLevel: 'enablement',
 };
 
 function sampleToInputs(sample: typeof DEFAULT_SAMPLE): AEInputData {
@@ -115,11 +120,12 @@ function sampleToInputs(sample: typeof DEFAULT_SAMPLE): AEInputData {
     hasSSO: false,
     hasTeamsSideConv: false,
     hasSlackSideConv: false,
+    trainingLevel: normalizeCalculatorTrainingLevel(sample.trainingLevel) || undefined,
   };
 }
 
 /** Grupos de Números com vínculo à biblioteca (os fatores não têm). */
-const BINDABLE_GROUPS = ['horas_unitarias', 'configuracoes_gerais', 'treinamentos', 'workshops', 'apps', 'itens_fixos'];
+const BINDABLE_GROUPS = ['horas_unitarias', 'configuracoes_gerais', 'workshops', 'apps', 'itens_fixos'];
 
 /** Estilo dos botões de alternância da aba Testar (mesmo das seções). */
 const toggleClass = (on: boolean) =>
@@ -127,10 +133,12 @@ const toggleClass = (on: boolean) =>
     on ? 'brand-bg-primary text-brand-ink border-transparent' : 'bg-white text-slate-500 border-slate-200 hover:text-brand-dark'
   }`;
 
-export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library, focusVersion }: {
+export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library, focusVersion, trainingTiers }: {
   activeAeConfig: any;
   aeConfigHistory: any[];
   library?: AELibraryItem[];
+  /** Níveis de treinamento da estimativa: a hora de treinamento da Calculadora sai deles. */
+  trainingTiers?: TrainingTiersConfig | null;
   /** Versão a abrir no histórico (link da página da estimativa); 'factory' = padrão de fábrica. */
   focusVersion?: string | null;
 }) {
@@ -235,10 +243,10 @@ export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library
   const preview = useMemo(() => {
     if (!sampleValid) return null;
     const run = (cfg: AEConfig) => {
-      try { return calculateAEEstimate(sampleInputs, resolveAEConfig(cfg, libraryItems)); } catch { return null; }
+      try { return calculateAEEstimate(sampleInputs, resolveAEConfig(cfg, libraryItems, trainingTiers)); } catch { return null; }
     };
     return { saved: run(savedConfig), draft: issues.length ? null : run(draft) };
-  }, [sampleInputs, sampleValid, savedConfig, draft, issues.length, libraryItems]);
+  }, [sampleInputs, sampleValid, savedConfig, draft, issues.length, libraryItems, trainingTiers]);
 
   const handleSave = (resetToFactory = false) => {
     if (!resetToFactory && issues.length) {
@@ -416,6 +424,82 @@ export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library
             {paths.filter((p) => !isBindablePath(p)).map(renderPlainRow)}
           </tbody>
         </table>
+      </div>
+    );
+  };
+
+  /**
+   * Treinamento: as horas por nível vêm dos níveis de treinamento da estimativa
+   * (Admin › Biblioteca › Treinamentos), somando admin + agente de cada módulo.
+   * Aqui só se consulta; o valor muda lá. Os números antigos por módulo ficam
+   * para as estimativas salvas antes dos níveis.
+   */
+  const renderTrainingGroup = () => {
+    const numbers = trainingTiers
+      ? calculatorTrainingNumbers(trainingTiers, libraryItems.map((i) => i.id))
+      : (draft.numbers as any).treinamentos_niveis;
+    const sources = (key: string, tier: 'enablement' | 'ownership') => (trainingTiers
+      ? calculatorTrainingSources(trainingTiers, key, tier)
+        .map((src) => libraryById.get(src.packageId)?.name)
+        .filter(Boolean)
+        .join(' + ')
+      : '');
+    const cell = (hours: number | undefined, source: string) => (
+      <td className="py-2 pr-3 text-right align-top">
+        <span className="text-label font-medium tabular-nums text-brand-dark dark:text-[color:var(--text-main)]">{fmtH(hours)}</span>
+        {source && <span className="block text-caption text-slate-400">{source}</span>}
+      </td>
+    );
+    const dash = <td className="py-2 pr-3 text-right text-caption text-slate-300 align-top">—</td>;
+    const legacyKeys = Object.keys((draft.numbers as any).treinamentos || {});
+    return (
+      <div className="space-y-4">
+        <p className="text-caption text-slate-500">{t('aeConfig.trainingBoundHint')}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px]">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-[color:var(--border-main)] text-caption text-slate-400">
+                <th className="text-left py-2 pr-3 font-medium">{t('aeConfig.colAeItem')}</th>
+                <th className="text-right py-2 pr-3 font-medium">{t('trainingTiers.tier_handover')}</th>
+                <th className="text-right py-2 pr-3 font-medium">{t('trainingTiers.tier_enablement')}</th>
+                <th className="text-right py-2 pr-3 font-medium">{t('trainingTiers.tier_ownership')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(['admin', 'agent'] as const).map((audience) => (
+                <tr key={audience} className="border-b border-slate-100 dark:border-[color:var(--border-main)]">
+                  <td className="py-2 pr-3 text-label font-medium text-brand-dark dark:text-[color:var(--text-main)] align-top">{t(`aeModules.handover_${audience}`)}</td>
+                  {cell(numbers?.handover?.[audience], '')}
+                  {dash}
+                  {dash}
+                </tr>
+              ))}
+              {CALCULATOR_TRAINING_KEYS.map((key) => (
+                <tr key={key} className="border-b border-slate-100 dark:border-[color:var(--border-main)]">
+                  <td className="py-2 pr-3 text-label font-medium text-brand-dark dark:text-[color:var(--text-main)] align-top">{t(`aeModules.${key}`, { defaultValue: key })}</td>
+                  {dash}
+                  {cell(numbers?.enablement?.[key], sources(key, 'enablement'))}
+                  {cell(numbers?.ownership?.[key], sources(key, 'ownership'))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {legacyKeys.length > 0 && (
+          <details className="group/legacy">
+            <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-caption font-medium text-slate-500">
+              <ChevronDown className="w-3.5 h-3.5 group-open/legacy:rotate-180 transition-transform" />
+              {t('aeConfig.trainingLegacyTitle')}
+            </summary>
+            <p className="text-caption text-slate-400 mt-2">{t('aeConfig.trainingLegacyHint')}</p>
+            <div className="overflow-x-auto mt-2">
+              <table className="w-full min-w-[640px]">
+                {bindingTableHead}
+                <tbody>{legacyKeys.map((key) => renderPlainRow(`treinamentos.${key}`))}</tbody>
+              </table>
+            </div>
+          </details>
+        )}
       </div>
     );
   };
@@ -794,7 +878,9 @@ export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library
                 <ChevronDown className="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" />
               </summary>
               <div className="mt-5">
-                {BINDABLE_GROUPS.includes(group.key) ? renderBindableGroup(group.key) : renderFactorGroup(group.key)}
+                {group.key === 'treinamentos'
+                  ? renderTrainingGroup()
+                  : BINDABLE_GROUPS.includes(group.key) ? renderBindableGroup(group.key) : renderFactorGroup(group.key)}
               </div>
             </details>
           ))}
@@ -863,6 +949,12 @@ export default function AEConfigAdmin({ activeAeConfig, aeConfigHistory, library
               <select value={sample.skuType} onChange={(e) => setSample((s) => ({ ...s, skuType: e.target.value }))} className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-label">
                 <option value="CS">{t('plans.customerService')}</option>
                 <option value="ES">{t('plans.employeeService')}</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block text-caption font-medium text-slate-500">{t('ae.trainingLevel')}</span>
+              <select value={sample.trainingLevel} onChange={(e) => setSample((s) => ({ ...s, trainingLevel: e.target.value }))} className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-label">
+                {CALCULATOR_TRAINING_LEVELS.map((level) => <option key={level} value={level}>{t(`trainingTiers.tier_${level}`)}</option>)}
               </select>
             </label>
           </div>

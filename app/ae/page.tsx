@@ -1,7 +1,7 @@
 import { canViewAEEstimate } from "@/lib/ae-access";
 import prisma from "@/lib/prisma";
 import AEClient from "./AEClient";
-import { getActiveAeConfig } from "@/lib/ae-config-server";
+import { getActiveAeConfig, getAeTrainingTiers } from "@/lib/ae-config-server";
 import { resolveAEConfig } from "@/lib/ae-config";
 import { cookies } from "next/headers";
 import { AE_VIEW_COOKIE } from "@/lib/editor-view";
@@ -66,6 +66,7 @@ export default async function AEPage({ searchParams }: { searchParams: { client?
   const resolvedConfig = resolveAEConfig(
     activeConfig.config,
     packages.map((p) => ({ id: p.id, name: p.name, hours: Number(p.hours) || 0, categoryName: p.categoryName })),
+    await getAeTrainingTiers(),
   );
 
   return (

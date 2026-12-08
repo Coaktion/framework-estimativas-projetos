@@ -139,7 +139,10 @@
     "logins_other": "{{count}} sign-ins",
     "tabDeleted": "Deleted estimates",
     "subTabShortcuts": "Shortcuts",
-    "shortcutsMovedHint": "Shortcuts (Training, Workshop, Go-live...) now live in Library › Shortcuts."
+    "shortcutsMovedHint": "Shortcuts (Training, Workshop, Go-live...) now live in Library › Shortcuts.",
+    "subTabTraining": "Training",
+    "subTabTeam": "Team",
+    "subTabPermissions": "Segment permissions"
   },
   "ae": {
     "actionFlow": "Action Flow",
@@ -225,7 +228,10 @@
     "versionBadge": "Version {{version}}",
     "volumeAndChannels": "Volume and Channels",
     "zendeskEcosystem": "Zendesk & Ecosystem",
-    "zendeskPlan": "Zendesk Plan"
+    "zendeskPlan": "Zendesk Plan",
+    "trainingLevel": "Training",
+    "trainingNoneWarning": "WARNING: we don't advise selecting no training. Make sure you know what you're doing and that the customer doesn't expect any training.",
+    "trainingLevelRequired": "Choose a training level."
   },
   "aeApps": {
     "aircall": "Aircall",
@@ -296,7 +302,9 @@
     "suite": "Suite (Support / Knowledge / Analytics)",
     "support": "Support",
     "voice": "Voice",
-    "wfm": "Workforce Management"
+    "wfm": "Workforce Management",
+    "handover_admin": "Handover (admins)",
+    "handover_agent": "Handover (agents)"
   },
   "aeReport": {
     "block": "Block"
@@ -348,7 +356,8 @@
     "selectPlan": "Select a Zendesk plan.",
     "selectSku": "Select an instance type (Customer Service or Employee Service).",
     "teamSingleBrand": "Team Plan only allows a single Brand.",
-    "teamSingleWebForm": "Team Plan only allows a single web form."
+    "teamSingleWebForm": "Team Plan only allows a single web form.",
+    "selectTraining": "Select a training level."
   },
   "aeView": {
     "configAdminOnly": "Visible to administrators only.",
@@ -732,7 +741,13 @@
     "migrationFromAE": "Discovery from the AE Calculator (V{{version}}, #{{id}})",
     "migrationHoursMissing": "Migration without hours: fill in the total on the \"{{item}}\" line (manual adjustment).",
     "aiAgentsManagedTitle": "Managed service required",
-    "aiAgentsManagedText": "This estimate includes AI Agents. Add the managed service to the proposal: it is required whenever AI Agents is included."
+    "aiAgentsManagedText": "This estimate includes AI Agents. Add the managed service to the proposal: it is required whenever AI Agents is included.",
+    "trainingTierLabel": "Tier",
+    "trainingTierAria": "Training tier for this estimate",
+    "trainingTierLegacy": "No tier (older version)",
+    "trainingTierLegacyHint": "This version predates training tiers: items use library hours. Pick a tier to switch to the new model.",
+    "trainingTierHandoverHint": "Handover: training items don't count. Two fixed sessions are added, one for admins and one for agents; adjust the hours if needed.",
+    "trainingTierItemsHint": "{{tier}} tier: pick the training items; hours follow this tier."
   },
   "errors": {
     "aeClientNameRequired": "Enter the client name before saving.",
@@ -1568,7 +1583,10 @@
     "unboundHint": "Not bound: the Calculator number applies.",
     "unsaved": "Unsaved changes",
     "versionDetails": "View details",
-    "planFactorsBySkuHint": "Customer Service and Employee Service have their own values: Zendesk doesn't unlock the same features per plan in both (e.g. custom roles exist in ES from Professional, but in CS only on Enterprise)."
+    "planFactorsBySkuHint": "Customer Service and Employee Service have their own values: Zendesk doesn't unlock the same features per plan in both (e.g. custom roles exist in ES from Professional, but in CS only on Enterprise).",
+    "trainingBoundHint": "Bound to the estimate's training tiers: each module adds up the tier's admin and agent items. To change it, edit Library › Training.",
+    "trainingLegacyTitle": "Legacy training (estimates saved before tiers)",
+    "trainingLegacyHint": "Only used to recalculate estimates saved before training tiers."
   },
   "aeNumbers": {
     "action_flow": "Action Flow (per integration)",
@@ -2493,7 +2511,9 @@
     "area_aeCalculator": "AE Calculator",
     "area_zoho": "Zoho CRM",
     "area_shortcuts": "Shortcuts",
-    "area_deletedEstimates": "Deleted estimates"
+    "area_deletedEstimates": "Deleted estimates",
+    "area_trainingTiers": "Training tiers",
+    "area_permissions": "Segment permissions"
   },
   "migration": {
     "sectionTitle": "Data migration",
@@ -2875,5 +2895,84 @@
       "complements": "Already answered: accepting adds to the current answer",
       "afterAccept": "After accepting"
     }
+  },
+  "trainingTiers": {
+    "tier_handover": "Handover",
+    "tier_enablement": "Enablement",
+    "tier_ownership": "Ownership",
+    "tier_none": "No training",
+    "adminTitle": "Training tiers",
+    "adminIntro": "Training hours for each tier in estimates. The AE Calculator uses these same values, adding up admin and agent for each module.",
+    "factoryNotice": "Factory values: not saved yet. Save to lock them in.",
+    "handoverAdminHint": "Fixed hours when an estimate uses Handover (the SC can adjust them in each estimate).",
+    "audience_admin": "Admin",
+    "audience_agent": "Agent",
+    "itemsTitle": "Items per tier",
+    "itemsHint": "Hours for each item in Enablement and Ownership. Leave blank to not offer the item in that tier.",
+    "module": "Module",
+    "audience": "Audience",
+    "moduleOther": "Other",
+    "remove": "Remove",
+    "removeConfirm": "Remove \"{{name}}\" from the training tiers? The item stays in the library but no longer appears in estimates with a tier.",
+    "newBadge": "new",
+    "noItems": "No training items.",
+    "addExisting": "Add a library item…",
+    "add": "Add",
+    "createNew": "Create new item",
+    "namePt": "Name (Portuguese)",
+    "nameEn": "Name (English)",
+    "nameEs": "Name (Spanish)",
+    "createNewHint": "The item is created in the library's training category when you save, with the module's skill.",
+    "calculatorTitle": "In the AE Calculator",
+    "calculatorHint": "Hours per module the Calculator adds in each tier (admin + agent). AI Agents isn't part of the Calculator.",
+    "handoverFlat": "flat, any module",
+    "saved": "Training tiers saved.",
+    "saveError": "Couldn't save the training tiers.",
+    "duplicateName": "There is already a library item named \"{{name}}\"."
+  },
+  "permissions": {
+    "title": "Segment permissions",
+    "intro": "Who can see and use each area of the Tool Center, by segment. ADMIN always has every permission. Changes apply on the next page each person opens.",
+    "defaultsNotice": "Using the defaults: the matrix hasn't been saved yet.",
+    "reset": "Restore defaults",
+    "resetConfirm": "Restore the default permissions for every segment?",
+    "saved": "Permissions saved. They apply on the next page each person opens.",
+    "saveError": "Couldn't save the permissions.",
+    "unsaved": "Unsaved changes.",
+    "colPermission": "Permission",
+    "adminLocked": "ADMIN always has every permission.",
+    "customized": "changed",
+    "footnote": "Managing users and the Admin itself remain ADMIN-only.",
+    "group_areas": "Areas",
+    "group_calculator": "AE Calculator",
+    "group_tools": "Tools",
+    "perm_scopes": "Projects and scope estimates",
+    "permHint_scopes": "See, create and edit projects and Framework estimates.",
+    "perm_ae": "AE Calculator",
+    "permHint_ae": "Calculate estimates in the AE Calculator and see your own in the history.",
+    "perm_scoping": "Scoping",
+    "permHint_scoping": "Requirements discovery with the question bank.",
+    "perm_booking": "Booking",
+    "permHint_booking": "Each SE's scheduling rules and booking with another SE.",
+    "perm_folders": "Folder Creator",
+    "permHint_folders": "Standard customer folder structure in Google Drive.",
+    "perm_estudos": "Studies",
+    "permHint_estudos": "Weekly tracking, knowledge matrix and team report.",
+    "perm_zdAutoConfig": "ZD Auto Config",
+    "permHint_zdAutoConfig": "Creates demo environments in real Zendesk accounts.",
+    "perm_preSalesOps": "Radar (Pre-Sales Ops)",
+    "permHint_preSalesOps": "Zendesk updates and the demo, estimate and scope backlog.",
+    "perm_aeFullTable": "Quantities and hours in the Calculator",
+    "permHint_aeFullTable": "Without it, Calculator results show only the item list.",
+    "perm_aeViewAeEstimates": "AEs' estimates",
+    "permHint_aeViewAeEstimates": "See Calculator estimates created by Account Executives, besides your own.",
+    "perm_aeViewAll": "All Calculator estimates",
+    "permHint_aeViewAll": "See everyone's estimates (deleted ones stay ADMIN-only).",
+    "perm_executiveReport": "Executive report",
+    "permHint_executiveReport": "The long report with the calculation mechanics, below the Calculator table.",
+    "perm_seTools": "SE tools",
+    "permHint_seTools": "Generate a Framework estimate from the Calculator, bug and suggestion reports, and the changelog.",
+    "perm_notifications": "Notification bell",
+    "permHint_notifications": "Always see the bell (without it, it only shows when there's a notification)."
   }
 }

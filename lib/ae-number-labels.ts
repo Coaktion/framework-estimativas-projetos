@@ -25,6 +25,12 @@ export function aeNumberLabel(path: string, t: TFunc, lang: Lang): string {
       return t('aeTable.generalConfigOf', { module: moduleName(key, t) });
     case 'treinamentos':
       return t('aeTable.trainingOf', { module: moduleName(key, t) });
+    case 'treinamentos_niveis': {
+      // treinamentos_niveis.<nível>.<módulo | admin | agent>
+      const tier = parts[1];
+      const module = tier === 'handover' ? moduleName(`handover_${key}`, t) : moduleName(key, t);
+      return `${t('aeTable.trainingOf', { module })} · ${t(`trainingTiers.tier_${tier}`, { defaultValue: tier })}`;
+    }
     case 'workshops':
       return t('aeTable.workshopOf', { module: moduleName(key, t) });
     case 'apps':

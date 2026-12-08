@@ -96,6 +96,8 @@ export function deliveryPhaseOfLine(line: Pick<CalcLine, 'key' | 'kind' | 'packa
   let raw: unknown;
   if (line.kind === 'custom') raw = src.customPackages?.[line.customIndex ?? -1]?.phase;
   else if (line.kind === 'marketplace') raw = src.marketplaceApps?.[Number(String(line.key).split(':')[1])]?.phase;
+  // Linha fixa do Handover: a fase fica na mesma chave dos itens, com o id da linha.
+  else if (line.kind === 'training') raw = src.data?.[itemPhaseKey(String(line.key).split(':')[1] || '')];
   else if (line.packageId != null) raw = src.data?.[itemPhaseKey(line.packageId)];
   return normalizeItemPhase(raw, count);
 }

@@ -1,5 +1,6 @@
 import { aeChannelLabel } from './ae-channel-options';
 import { normalizeAESku } from './ae-inputs';
+import { normalizeCalculatorTrainingLevel } from './training-tiers';
 
 /**
  * O que foi preenchido na Calculadora AE para gerar uma estimativa, como pares
@@ -73,6 +74,11 @@ export function aeInputDetails(
   ];
   if (modules.includes('Knowledge')) {
     details.push({ key: 'articles', label: t('ae.articleCount'), value: String(Math.max(0, Number(d.knowledgeArticles) || 0)) });
+  }
+  // Nível de treinamento (só nas estimativas feitas depois dos níveis).
+  const trainingLevel = normalizeCalculatorTrainingLevel(d.trainingLevel);
+  if (trainingLevel) {
+    details.push({ key: 'trainingLevel', label: t('ae.trainingLevel'), value: t(`trainingTiers.tier_${trainingLevel}`) });
   }
   details.push(
     {

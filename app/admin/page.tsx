@@ -8,6 +8,8 @@ import { getActiveAeConfig, listAeConfigs } from "@/lib/ae-config-server";
 import { loadZohoConfig, zohoConfigured } from "@/lib/zoho";
 import { loadEditorShortcuts } from "@/lib/editor-shortcuts-server";
 import { loadFrameworkCatalog } from "@/lib/framework-catalog";
+import { TRAINING_TIERS_SETTING_KEY, trainingPackagesOf } from "@/lib/training-tiers";
+import { loadSegmentPermissions } from "@/lib/segment-permissions-server";
 
 export default async function AdminPage() {
   const session = await getServerSession(authOptions);
@@ -92,6 +94,17 @@ export default async function AdminPage() {
       subs.map((sub) => ({ key: sub, root, label: `${catalog.categoryLabels[root] || root} › ${catalog.categoryLabels[sub] || sub}` }))),
   };
 
+  // Níveis de treinamento (Biblioteca › Treinamentos): a configuração em vigor,
+  // os itens da categoria de treinamento e se já há algo salvo.
+  const trainingLibrary = trainingPackagesOf(catalog).map((p: any) => ({
+    id: Number(p.id), name: String(p.name || ''), nameEn: String(p.nameEn || ''), nameEs: String(p.nameEs || ''),
+  }));
+  const trainingTiersSaved = Boolean(
+    await prisma.appSetting.findUnique({ where: { key: TRAINING_TIERS_SETTING_KEY }, select: { key: true } }).catch(() => null),
+  );
+  // Usuários › Permissões por segmento: a matriz em vigor (padrão, se nunca salva).
+  const segmentPermissions = await loadSegmentPermissions({ fresh: true });
+
   return (
     <AdminClient 
       packages={packages} 
@@ -106,6 +119,11 @@ export default async function AdminPage() {
       zohoConfigured={zohoConfigured()}
       editorShortcuts={editorShortcuts}
       shortcutCatalog={shortcutCatalog}
+      trainingTiers={catalog.trainingTiers}
+      trainingLibrary={trainingLibrary}
+      trainingTiersSaved={trainingTiersSaved}
+      segmentPermissions={segmentPermissions.matrix}
+      segmentPermissionsSaved={segmentPermissions.saved}
     />
   );
 }

@@ -144,6 +144,7 @@ const PT = {
     techLink: 'Link do escopo técnico',
     dealLink: 'Link do negócio',
     projectType: 'Tipo de projeto',
+    trainingLevel: 'Nível de treinamento',
     typeNew: 'Nova implantação',
     typeOpt: 'Otimização',
     projectId: 'ID do projeto',
@@ -272,6 +273,7 @@ const EN: Dict = {
     techLink: 'Technical scope link',
     dealLink: 'Deal link',
     projectType: 'Project type',
+    trainingLevel: 'Training level',
     typeNew: 'New implementation',
     typeOpt: 'Optimization',
     projectId: 'Project ID',
@@ -397,6 +399,7 @@ const ES: Dict = {
     techLink: 'Enlace del alcance técnico',
     dealLink: 'Enlace del negocio',
     projectType: 'Tipo de proyecto',
+    trainingLevel: 'Nivel de capacitación',
     typeNew: 'Nueva implementación',
     typeOpt: 'Optimización',
     projectId: 'ID del proyecto',
@@ -579,6 +582,8 @@ export interface ScopeExportInput {
   zohoLink?: string | null;
   preSalesName?: string | null;
   deploymentType?: 'new' | 'optimization' | null;
+  /** Nível de treinamento (Handover, Enablement, Ownership ou nenhum) e o que ele inclui. Ausente = linha omitida. */
+  trainingLevel?: { label: string; description: string } | null;
 
   /** Total consolidado exibido na tela. */
   totalHours: number;
@@ -788,6 +793,9 @@ export function buildScopePrompt(input: ScopeExportInput): string {
     push(`${L.lbl.zendeskModules}: ${list(input.moduleDetail.zendesk)}`);
     push(`${L.lbl.servicePhases}: ${list(input.moduleDetail.servicePhases)}`);
     push(`${L.lbl.notSelected}: ${list(input.moduleDetail.notSelected)}`);
+  }
+  if (input.trainingLevel) {
+    push(`${L.lbl.trainingLevel}: ${input.trainingLevel.label} — ${input.trainingLevel.description}`);
   }
   push();
 

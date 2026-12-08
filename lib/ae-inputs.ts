@@ -11,6 +11,7 @@
 import type {
   AEInputData, ChannelKey, MarketplaceAppKey, ModuleKey, OperationType, SkuType, ZendeskPlan,
 } from './ae-engine';
+import { normalizeCalculatorTrainingLevel } from './training-tiers';
 
 export const AE_PLAN_RANK = { team: 1, growth: 2, professional: 3, enterprise: 4 } as const;
 
@@ -119,7 +120,11 @@ export function buildEngineInputs(formState: any): AEInputData {
     return true;
   }) as ModuleKey[];
 
+  // Nível de treinamento: ausente nas estimativas anteriores aos níveis (cálculo antigo).
+  const trainingLevel = normalizeCalculatorTrainingLevel(formState?.trainingLevel);
+
   return {
+    ...(trainingLevel ? { trainingLevel } : {}),
     agents: Math.max(1, Number(formState?.agents) || 1),
     brands: Math.max(1, Number(formState?.brands) || 1),
     areas: Math.max(1, Number(formState?.areas) || 1),

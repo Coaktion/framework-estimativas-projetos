@@ -126,195 +126,203 @@ export function canManageSegments(user?: { isAdmin?: boolean; role?: string | nu
 /* -------------------------------------------------------------------------- */
 /*                      MATRIZ DE ACESSO POR SEGMENTO                         */
 /*                                                                            */
-/* Edite as duas listas abaixo para mudar quem vê o quê. É o único lugar que   */
-/* decide isso — Navbar, home e os guards de página/action leem daqui.         */
+/* Quem vê o quê é configurável em Admin › Usuários › Permissões por          */
+/* segmento (gravado em app_settings, chave `segment_permissions`). Os         */
+/* padrões abaixo valem enquanto o Admin não salvar uma matriz, e para quem    */
+/* chega sem as permissões resolvidas (scripts, testes).                       */
 /*                                                                            */
-/*   Segmento  | Projetos/Escopo | Calculadora AE | Admin | Relatório Exec.    */
-/*   ----------|-----------------|----------------|-------|-----------------   */
-/*   ADMIN     |       sim       |      sim       |  sim  |      sim           */
-/*   SC        |       sim       |      sim       |  não  |      não           */
-/*   SD        |       sim       |      sim       |  não  |      não           */
-/*   AE        |       não       |      sim       |  não  |      não           */
-/*   PM        |       sim       |      sim       |  não  |      não           */
-/*   IMPL      |       sim       |      não       |  não  |      não           */
-/*   SALES_OPS |       sim       |      sim       |  não  |      não           */
-/*   CS        |       sim       |      sim       |  não  |      não           */
-/*   DEV       |       sim       |      não       |  não  |      não           */
+/* A sessão já traz as permissões do usuário (`user.permissions`, ver          */
+/* lib/auth.ts); a chave de API também (lib/api-keys.ts). As funções canX()    */
+/* abaixo leem dali e, sem elas, caem no padrão do segmento.                   */
 /*                                                                            */
-/* Antes desta mudança o acesso era: Escopo = SC ou admin; AE = AE, SC ou      */
-/* admin. PM e IMPL são novos, então a linha deles é uma proposta — ajuste se  */
-/* não corresponder ao fluxo do time.                                         */
+/* ADMIN tem SEMPRE todas as permissões: a matriz não muda isso.               */
 /*                                                                            */
-/* SALES_OPS e CS entraram espelhando a linha do PM (apoiam o ciclo comercial  */
-/* e precisam ver estimativas e escopos); DEV entrou espelhando IMPL (consome  */
-/* o escopo técnico, mas não dimensiona pré-venda). Ambas são propostas.       */
-/*                                                                            */
-/* PROPOSTA — SD (Solution Designer): entrou espelhando o SC, porque desenha   */
-/* a solução a partir do escopo e da estimativa e precisa dos dois. Se o time  */
-/* preferir que o SD NÃO abra a Calculadora AE, basta tirar 'SD' de            */
-/* AE_SEGMENTS abaixo; nada mais depende disso.                                */
+/* Padrões (os mesmos de antes da matriz configurável):                        */
+/*   - Projetos/Escopo: todos menos AE.                                        */
+/*   - Calculadora AE: todos menos IMPL e DEV.                                 */
+/*   - Tabela da Calculadora com quantidades e horas: todos menos AE (o AE vê  */
+/*     só a lista de itens).                                                   */
+/*   - Estimativas da Calculadora criadas por AEs: SC (pega a do AE para       */
+/*     desenhar o escopo). Todas as estimativas: só ADMIN.                     */
+/*   - Relatório Executivo: só ADMIN.                                          */
+/*   - Ferramentas do SE (gerar estimativa a partir da Calculadora, relatos e  */
+/*     changelog), ZD Auto Config, Pre-Sales Ops, Agendamento, Estudos,        */
+/*     sininho de notificações e Scoping: SC.                                  */
+/*   - Criador de Pastas: SC e AE.                                             */
 /* -------------------------------------------------------------------------- */
 
-const SCOPE_SEGMENTS: readonly Segment[] = [
-  'ADMIN', 'SC', 'SD', 'PM', 'IMPL', 'SALES_OPS', 'CS', 'DEV',
-];
-const AE_SEGMENTS: readonly Segment[] = [
-  'ADMIN', 'SC', 'SD', 'AE', 'PM', 'SALES_OPS', 'CS',
-];
+export const SEGMENT_PERMISSION_KEYS = [
+  'scopes',
+  'ae',
+  'aeFullTable',
+  'aeViewAeEstimates',
+  'aeViewAll',
+  'executiveReport',
+  'seTools',
+  'zdAutoConfig',
+  'preSalesOps',
+  'booking',
+  'folders',
+  'estudos',
+  'notifications',
+  'scoping',
+] as const;
 
-/**
- * Quem vê a tabela de resultado da Calculadora AE em versão REDUZIDA (só a
- * lista de itens, sem quantidade nem horas).
- *
- * Fica isolado aqui porque é uma decisão de produto, não uma consequência do
- * segmento: hoje só o Account Executive tem a visão simplificada. Se Sales Ops
- * ou Customer Success também devem tê-la, basta acrescentar aqui.
- */
-const SIMPLIFIED_AE_TABLE_SEGMENTS: readonly Segment[] = ['AE'];
+export type SegmentPermission = (typeof SEGMENT_PERMISSION_KEYS)[number];
 
-/**
- * Quem enxerga o ZD Auto Config (provisionador de ambientes de demonstração
- * Zendesk). A ferramenta cria marcas, campos, macros e artigos em contas reais,
- * por isso fica restrita a quem desenha e apresenta demo: ADMIN e SC.
- */
-const ZD_AUTO_CONFIG_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
+/** Segmentos que a matriz pode mudar (ADMIN fica de fora: tem tudo, sempre). */
+export const CONFIGURABLE_SEGMENTS = SEGMENTS.filter((s) => s !== 'ADMIN') as Exclude<Segment, 'ADMIN'>[];
 
-/**
- * Quem enxerga o Pre-Sales Ops (monitoramento das novidades do Zendesk e o
- * backlog que elas geram para demo, framework de estimativa e escopo). É a
- * ferramenta de manutenção dos ativos de pré-venda: mesma regra do ZD Auto
- * Config. Dentro do módulo, coletar e definir donos de artefato é só ADMIN.
- */
-const PRE_SALES_OPS_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
+export const DEFAULT_SEGMENT_PERMISSIONS: Record<SegmentPermission, readonly Segment[]> = {
+  scopes: ['SC', 'SD', 'PM', 'IMPL', 'SALES_OPS', 'CS', 'DEV'],
+  ae: ['SC', 'SD', 'AE', 'PM', 'SALES_OPS', 'CS'],
+  aeFullTable: ['SC', 'SD', 'PM', 'IMPL', 'SALES_OPS', 'CS', 'DEV'],
+  aeViewAeEstimates: ['SC'],
+  aeViewAll: [],
+  executiveReport: [],
+  seTools: ['SC'],
+  zdAutoConfig: ['SC'],
+  preSalesOps: ['SC'],
+  booking: ['SC'],
+  folders: ['SC', 'AE'],
+  estudos: ['SC'],
+  notifications: ['SC'],
+  scoping: ['SC'],
+};
 
-/** A tabela de resultado deve esconder quantidades e horas deste leitor? */
-export function usesSimplifiedAETable(
-  user?: { role?: string | null } | null,
-): boolean {
-  return SIMPLIFIED_AE_TABLE_SEGMENTS.includes(normalizeSegment(user?.role));
+export type SegmentPermissionMatrix = Record<SegmentPermission, Segment[]>;
+
+/** Chave em app_settings. O main (mesmo banco) não lê esta chave. */
+export const SEGMENT_PERMISSIONS_SETTING_KEY = 'segment_permissions';
+
+export function defaultSegmentPermissions(): SegmentPermissionMatrix {
+  return Object.fromEntries(
+    SEGMENT_PERMISSION_KEYS.map((key) => [key, [...DEFAULT_SEGMENT_PERMISSIONS[key]]]),
+  ) as SegmentPermissionMatrix;
 }
 
 /**
- * Quem vê o "Relatório Executivo" completo (o markdown longo abaixo da tabela).
- *
- * Restrito a administradores: o relatório expõe a mecânica de cálculo item por
- * item, incluindo as bases percentuais, e isso não deve circular fora do time
- * que mantém o framework. Os demais segmentos ficam com a tabela de resultado.
+ * Matriz gravada → matriz válida: permissão desconhecida é ignorada, a que
+ * falta fica com o padrão, e ADMIN nunca aparece nas listas (tem tudo).
  */
-export function canViewExecutiveReport(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
+export function normalizeSegmentPermissions(raw: unknown): SegmentPermissionMatrix {
+  const out = defaultSegmentPermissions();
+  const source = raw && typeof raw === 'object' ? ((raw as any).matrix ?? raw) : null;
+  if (!source || typeof source !== 'object') return out;
+  SEGMENT_PERMISSION_KEYS.forEach((key) => {
+    const list = (source as any)[key];
+    if (!Array.isArray(list)) return;
+    const wanted = new Set(list.map((v: unknown) => String(v ?? '').trim().toUpperCase()));
+    out[key] = CONFIGURABLE_SEGMENTS.filter((s) => wanted.has(s));
+  });
+  return out;
+}
+
+/** Permissões de um segmento na matriz (ADMIN: todas). */
+export function permissionsForSegment(
+  matrix: SegmentPermissionMatrix,
+  segment: Segment,
+  isAdmin?: boolean | null,
+): SegmentPermission[] {
+  if (isAdmin || segment === 'ADMIN') return [...SEGMENT_PERMISSION_KEYS];
+  return SEGMENT_PERMISSION_KEYS.filter((key) => (matrix[key] || []).includes(segment));
+}
+
+/** Usuário como chega da sessão (ou da chave de API). */
+export type PermissionUser = {
+  isAdmin?: boolean | null;
+  role?: string | null;
+  /** Permissões já resolvidas pela matriz do Admin (sessão / chave de API). */
+  permissions?: readonly string[] | null;
+};
+
+/** É ADMIN (pelo flag ou pelo segmento)? */
+export function isAdminUser(user?: PermissionUser | null): boolean {
   if (!user) return false;
   return Boolean(user.isAdmin) || normalizeSegment(user.role) === 'ADMIN';
 }
 
-/** Quem enxerga a área de Projetos / Escopo. */
-export function canAccessScopes(user?: { isAdmin?: boolean; role?: string | null } | null): boolean {
+/** O usuário tem esta permissão? ADMIN sempre tem. */
+export function hasPermission(user: PermissionUser | null | undefined, key: SegmentPermission): boolean {
   if (!user) return false;
-  return Boolean(user.isAdmin) || SCOPE_SEGMENTS.includes(normalizeSegment(user.role));
+  if (isAdminUser(user)) return true;
+  if (Array.isArray(user.permissions)) return user.permissions.includes(key);
+  return DEFAULT_SEGMENT_PERMISSIONS[key].includes(normalizeSegment(user.role));
+}
+
+/** A tabela de resultado deve esconder quantidades e horas deste leitor? */
+export function usesSimplifiedAETable(user?: PermissionUser | null): boolean {
+  if (!user) return false;
+  return !hasPermission(user, 'aeFullTable');
+}
+
+/**
+ * Quem vê o "Relatório Executivo" completo (o markdown longo abaixo da tabela).
+ * Por padrão só ADMIN: o relatório expõe a mecânica de cálculo item por item,
+ * incluindo as bases percentuais.
+ */
+export function canViewExecutiveReport(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'executiveReport');
+}
+
+/** Quem enxerga a área de Projetos / Escopo. */
+export function canAccessScopes(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'scopes');
 }
 
 /** Quem enxerga a Calculadora AE e o histórico. */
-export function canAccessAE(user?: { isAdmin?: boolean; role?: string | null } | null): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || AE_SEGMENTS.includes(normalizeSegment(user.role));
-}
-
-/** Quem enxerga o ZD Auto Config. */
-export function canAccessZdAutoConfig(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || ZD_AUTO_CONFIG_SEGMENTS.includes(normalizeSegment(user.role));
-}
-
-/** Quem enxerga o Pre-Sales Ops. */
-export function canAccessPreSalesOps(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || PRE_SALES_OPS_SEGMENTS.includes(normalizeSegment(user.role));
+export function canAccessAE(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'ae');
 }
 
 /**
- * Quem enxerga o Agendamento (regras de agenda de cada SE e agendamento com
- * outro SE pelo Google Agenda). Por enquanto só Solution Engineers e ADMIN;
- * os demais segmentos ainda não veem a ferramenta.
+ * Quem enxerga o ZD Auto Config (provisionador de ambientes de demonstração
+ * Zendesk: cria marcas, campos, macros e artigos em contas reais).
  */
-const BOOKING_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
-
-/** Quem enxerga o Agendamento. */
-export function canAccessBooking(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || BOOKING_SEGMENTS.includes(normalizeSegment(user.role));
+export function canAccessZdAutoConfig(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'zdAutoConfig');
 }
 
 /**
- * Quem enxerga o Criador de Pastas (estrutura padrão do cliente no Google
- * Drive, criada pelo Apps Script). Pedido do time comercial: Sales Engineer
- * e Account Executive, além do ADMIN.
+ * Quem enxerga o Pre-Sales Ops (novidades do Zendesk e o backlog que elas
+ * geram). Dentro do módulo, coletar e definir donos de artefato é só ADMIN.
  */
-const FOLDERS_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC', 'AE'];
+export function canAccessPreSalesOps(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'preSalesOps');
+}
 
-/** Quem enxerga o Criador de Pastas. */
-export function canAccessFolders(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || FOLDERS_SEGMENTS.includes(normalizeSegment(user.role));
+/** Quem enxerga o Agendamento (regras de agenda de cada SE e agendamento com outro SE). */
+export function canAccessBooking(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'booking');
+}
+
+/** Quem enxerga o Criador de Pastas (estrutura padrão do cliente no Google Drive). */
+export function canAccessFolders(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'folders');
+}
+
+/** Quem enxerga Estudos (acompanhamento semanal, matriz de conhecimento, relatório). */
+export function canAccessEstudos(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'estudos');
 }
 
 /**
- * Quem enxerga Estudos (acompanhamento semanal, matriz de conhecimento,
- * resumo e relatório do time de pré-vendas): só Solution Consultants, além
- * do ADMIN, como as demais ferramentas do time.
+ * Quem vê o sininho de notificações do cabeçalho sempre. As demais pessoas só
+ * o veem quando têm notificação (ex.: relato resolvido).
  */
-const ESTUDOS_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
+export function canAccessNotificacoes(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'notifications');
+}
 
-/** Quem enxerga Estudos. */
-export function canAccessEstudos(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || ESTUDOS_SEGMENTS.includes(normalizeSegment(user.role));
+/** Quem enxerga o Scoping (discovery de requisitos com banco de perguntas). */
+export function canAccessScoping(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'scoping');
 }
 
 /**
- * Quem vê o sininho de notificações do cabeçalho sempre: SCs (e ADMIN). As
- * demais pessoas só o veem quando têm notificação (ex.: relato resolvido).
+ * Ferramentas do SE: criar uma estimativa do Framework a partir da Calculadora
+ * AE, acompanhar os relatos de bugs e sugestões e cuidar do changelog.
  */
-const NOTIFICACOES_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
-
-/** Quem vê o sininho. */
-export function canAccessNotificacoes(
-  user?: { isAdmin?: boolean; role?: string | null } | null,
-): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || NOTIFICACOES_SEGMENTS.includes(normalizeSegment(user.role));
-}
-
-/**
- * Solution Engineers e ADMIN: quem cria uma estimativa do Framework a partir
- * da Calculadora AE, acompanha os relatos de bugs e sugestões e cuida do
- * changelog (rascunhos e registro de alterações do painel).
- */
-const SE_TOOLS_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
-
-/**
- * Quem enxerga o Scoping (discovery de requisitos com banco de perguntas):
- * time de pré-vendas (SC) e ADMIN, como as demais ferramentas do time.
- */
-const SCOPING_SEGMENTS: readonly Segment[] = ['ADMIN', 'SC'];
-
-/** Quem enxerga o Scoping. */
-export function canAccessScoping(user?: { isAdmin?: boolean; role?: string | null } | null): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || SCOPING_SEGMENTS.includes(normalizeSegment(user.role));
-}
-
-export function canUseSeTools(user?: { isAdmin?: boolean; role?: string | null } | null): boolean {
-  if (!user) return false;
-  return Boolean(user.isAdmin) || SE_TOOLS_SEGMENTS.includes(normalizeSegment(user.role));
+export function canUseSeTools(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'seTools');
 }

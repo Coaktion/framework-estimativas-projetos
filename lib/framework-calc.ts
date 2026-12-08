@@ -65,9 +65,10 @@ const PHASE_BUCKET: Record<ImplementationPhase, string> = {
 export type DiscoveryMode = 'implementation' | 'sd' | 'dev';
 
 export interface CalcLine {
-  /** Identificador estável da linha ("pkg:12", "custom:3", "marketplace:0"). */
+  /** Identificador estável da linha ("pkg:12", "custom:3", "marketplace:0", "training:handover_admin"). */
   key: string;
-  kind: 'package' | 'custom' | 'marketplace';
+  /** `training` = linha fixa do nível Handover (lib/training-tiers.ts), sem item da biblioteca. */
+  kind: 'package' | 'custom' | 'marketplace' | 'training';
   /** id do pacote da biblioteca (só `package`). */
   packageId?: number;
   /** Índice em `customPackages` (só `custom`). */

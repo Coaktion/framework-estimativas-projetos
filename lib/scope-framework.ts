@@ -24,6 +24,7 @@ import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
 import { deliveryPhaseOfLine, isSplitAcrossPhases, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
+import { handoverLabel, isHiddenByTier, trainingCategoriesOf, trainingLevelText, trainingTierOf } from './training-tiers';
 import {
   FRAMEWORK_NUMBERS, formatScopeNumber, normalizeScopeLocale, scopeDict,
   type ScopeExportChannel, type ScopeExportInput, type ScopeExportIntegration, type ScopeExportItem,
@@ -129,7 +130,7 @@ const TEXT: Record<ScopeExportLocale, {
 
 export interface FrameworkScopeArgs {
   locale?: string | null;
-  catalog: Pick<FrameworkCatalog, 'categories' | 'categoryRecords' | 'packagesByCategory'>;
+  catalog: Pick<FrameworkCatalog, 'categories' | 'categoryRecords' | 'packagesByCategory'> & Partial<Pick<FrameworkCatalog, 'trainingTiers'>>;
   /** Dados da versão (o mesmo objeto que o editor grava). */
   data: Record<string, any>;
   /** Resultado do cálculo (com as linhas que contam). */
@@ -278,6 +279,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
   const lineLabel = (line: CalcLine) => {
     if (line.kind === 'marketplace') return String(line.label || '').trim() || T.unnamedApp;
     if (line.kind === 'custom') return String(line.label || '').trim() || T.unnamedCustom;
+    if (line.kind === 'training') return handoverLabel(String(line.key).endsWith('agent') ? 'agent' : 'admin', locale);
     const pkg = line.packageId != null ? packageById[String(line.packageId)] : null;
     return (pkg ? packageName(pkg, language) : String(line.label || '')).trim();
   };
@@ -471,6 +473,8 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     const qty = parseFloat(data?.[`item_${id}_qty`] || 0) || 0;
     if (qty <= 0 || counted.has(id)) return;
     const root = rootOfPackage[String(id)];
+    // Item de treinamento fora do nível escolhido: não é "preenchido e não conta", é do outro nível.
+    if (rules.trainingTier && rules.isTrainingCategory(root) && isHiddenByTier(rules.trainingConfig, id, rules.trainingTier)) return;
     let reason: string;
     if (hidden.has(id)) reason = T.reasons.hidden;
     else if (!rules.isCategoryOnPlan(root)) reason = T.reasons.categoryPlan;
@@ -513,6 +517,13 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     zohoLink: version?.zohoLink || null,
     preSalesName: args.project.ownerName || null,
     deploymentType: args.deploymentType || null,
+    trainingLevel: (() => {
+      // Nível de treinamento da versão (versões anteriores aos níveis não têm a linha).
+      const tier = trainingTierOf(data);
+      if (!tier) return null;
+      const trainingOn = trainingCategoriesOf(catalog).some((c) => data?.[`check_area_${c}`] === 'on');
+      return trainingLevelText(trainingOn ? tier : 'none', locale);
+    })(),
     totalHours: totals.grandTotal,
     skillHours: totals.skillTotals,
     skillLabels: T.skills,
