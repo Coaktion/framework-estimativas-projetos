@@ -15,7 +15,8 @@ import {
 import { buildScopePrompt } from '@/lib/scope-export';
 import { buildFrameworkScopeInput } from '@/lib/scope-framework';
 import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizeItemPhase,
+  MAX_DELIVERY_PHASES, PHASE_ALL, PHASE_COUNT_KEY, defaultSplit, deliveryPhaseAssignmentOfLine, describePhaseAssignment,
+  encodePhaseAssignment, itemPhaseKey, parsePhaseAssignment, splitQuantityOf, type PhaseAssignment,
   normalizePhaseCount, phaseBreakdownOf, sortBreakdownRows,
 } from '@/lib/delivery-phases';
 import { zohoSectionFor } from '@/lib/zoho-section';
@@ -1567,9 +1568,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     ? categoryBreakdown.grandWithVariables
     : categoryBreakdown.grand;
 
-  /** Fase (1…N) de uma linha do cálculo: item, pacote personalizado ou app. */
+  /** Distribuição de uma linha entre as fases: uma fase, todas ou dividida por quantidade. */
   const lineDeliveryPhase = useCallback(
-    (line: CalcLine) => deliveryPhaseOfLine(line, { data: formData, customPackages, marketplaceApps, phaseCount }),
+    (line: CalcLine) => deliveryPhaseAssignmentOfLine(line, { data: formData, customPackages, marketplaceApps, phaseCount }),
     [formData, customPackages, marketplaceApps, phaseCount],
   );
   /**
@@ -1585,21 +1586,80 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   /** Aba do detalhamento por fase: 0 = todas as fases; N = só a Fase N. */
   const [phaseView, setPhaseView] = useState(0);
   const selectedPhaseBucket = phaseBreakdown?.phases.find((p) => p.phase === phaseView) || null;
-  const itemPhaseOf = (id: number | string) => normalizeItemPhase(formData[itemPhaseKey(id)], phaseCount);
+  /** Valor de fase gravado de um item da biblioteca (vazio = Fase 1). */
+  const itemPhaseOf = (id: number | string) => formData[itemPhaseKey(id)];
   /** Fase 1 não é gravada: item sem fase já vale Fase 1. */
-  const setItemPhase = (id: number | string, phase: number) => setFormValue(itemPhaseKey(id), phase > 1 ? String(phase) : '');
-  const renderPhaseSelect = (value: number, onChange: (phase: number) => void) => (
-    <select
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value) || 1)}
-      aria-label={t('editor.phaseSelectAria')}
-      className="bg-white dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-300 rounded-lg px-2 py-1.5 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
-    >
-      {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
-        <option key={n} value={n}>{t('editor.phaseLabel', { n })}</option>
-      ))}
-    </select>
-  );
+  const setItemPhase = (id: number | string, stored: string) => setFormValue(itemPhaseKey(id), stored);
+  /** Chave do seletor: "1"…"N", "all" ou "split". */
+  const phaseChoiceOf = (a: PhaseAssignment) => (a.kind === 'single' ? String(a.phase) : a.kind);
+  const fmtQty = (n: number) => String(Math.round(n * 100) / 100).replace('.', language === 'en' ? '.' : ',');
+  /** Texto curto da distribuição ("Fase 2", "Todas", "F1: 3 · F2: 2"). */
+  const describePhase = (a: PhaseAssignment) => describePhaseAssignment(a, {
+    phase: (n) => t('editor.phaseLabel', { n }),
+    all: t('editor.phaseSplitShort'),
+    part: (n, qty) => `${t('editor.phaseShort', { n })}: ${qty.replace('.', language === 'en' ? '.' : ',')}`,
+  });
+  /**
+   * Fase de uma linha: Fase 1…N, "Todas as fases" (horas divididas em partes
+   * iguais) ou, para itens com quantidade, "Dividir por fase" (a quantidade
+   * de cada fase; as horas seguem a proporção). `quantity` ausente = sem a
+   * opção de dividir.
+   */
+  const renderPhaseSelect = (raw: unknown, onChange: (stored: string) => void, quantity?: number) => {
+    const a = parsePhaseAssignment(raw, phaseCount);
+    const qty = Number(quantity) || 0;
+    const splitSum = splitQuantityOf(a);
+    return (
+      <div className="inline-flex flex-col items-center gap-1.5">
+        <select
+          value={phaseChoiceOf(a)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === PHASE_ALL) onChange(PHASE_ALL);
+            else if (v === 'split') onChange(encodePhaseAssignment(defaultSplit(qty, phaseCount)));
+            else onChange(encodePhaseAssignment({ kind: 'single', phase: Number(v) || 1 }));
+          }}
+          aria-label={t('editor.phaseSelectAria')}
+          className="bg-white dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-300 rounded-lg px-2 py-1.5 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
+        >
+          {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={String(n)}>{t('editor.phaseLabel', { n })}</option>
+          ))}
+          <option value={PHASE_ALL}>{t('editor.phaseAllOption')}</option>
+          {(quantity !== undefined || a.kind === 'split') && <option value="split">{t('editor.phaseSplitOption')}</option>}
+        </select>
+        {a.kind === 'split' && (
+          <div className="flex flex-col items-end gap-1">
+            {a.parts.map((part) => (
+              <label key={part.phase} className="flex items-center gap-1.5 text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)]">
+                <span>{t('editor.phaseShort', { n: part.phase })}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={part.qty}
+                  onChange={(e) => {
+                    const next = Math.max(0, parseFloat(e.target.value) || 0);
+                    onChange(encodePhaseAssignment({
+                      kind: 'split',
+                      parts: a.parts.map((p) => (p.phase === part.phase ? { ...p, qty: next } : p)),
+                    }));
+                  }}
+                  aria-label={t('editor.phaseSplitQtyAria', { n: part.phase })}
+                  className="w-14 bg-white dark:bg-[color:var(--bg-input-solid)] dark:text-[color:var(--text-main)] dark:border-[color:var(--border-main)] border border-slate-300 rounded-md px-1.5 py-0.5 text-caption text-center focus:ring-2 focus:ring-brand-primary outline-none"
+                />
+              </label>
+            ))}
+            {quantity !== undefined && Math.abs(splitSum - qty) > 1e-9 && (
+              <span className="text-caption font-medium text-amber-600 dark:text-amber-300" title={t('editor.phaseSplitMismatchHint')}>
+                {t('editor.phaseSplitMismatch', { sum: fmtQty(splitSum), qty: fmtQty(qty) })}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   /**
    * Fase em lote: itens da biblioteca do módulo (ou só de uma subcategoria) e,
@@ -1609,18 +1669,20 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
    */
   const phaseGroupPackages = (cat: string, subcategory: string | null) =>
     ((packagesByCategory[cat] || []) as any[]).filter((p) => subcategory === null || subcategoryOf(p) === subcategory);
-  /** Fase comum do grupo, ou 0 quando há itens em fases diferentes. */
-  const groupPhaseOf = (cat: string, subcategory: string | null): number => {
-    const phases = new Set<number>(phaseGroupPackages(cat, subcategory).map((p) => itemPhaseOf(p.id)));
+  /** Escolha comum do grupo ("1"…"N" ou "all"), ou "" quando há itens diferentes ou divididos. */
+  const groupPhaseOf = (cat: string, subcategory: string | null): string => {
+    const choiceOf = (raw: unknown) => phaseChoiceOf(parsePhaseAssignment(raw, phaseCount));
+    const choices = new Set<string>(phaseGroupPackages(cat, subcategory).map((p) => choiceOf(itemPhaseOf(p.id))));
     if (subcategory === null) {
-      customPackages.filter((cp) => cp.category === cat).forEach((cp) => phases.add(normalizeItemPhase(cp.phase, phaseCount)));
-      if (cat === MARKETPLACE_CATEGORY) marketplaceApps.forEach((app) => phases.add(normalizeItemPhase(app.phase, phaseCount)));
+      customPackages.filter((cp) => cp.category === cat).forEach((cp) => choices.add(choiceOf(cp.phase)));
+      if (cat === MARKETPLACE_CATEGORY) marketplaceApps.forEach((app) => choices.add(choiceOf(app.phase)));
     }
-    if (phases.size === 0) return 1;
-    return phases.size === 1 ? Array.from(phases)[0] : 0;
+    if (choices.size === 0) return '1';
+    const only = Array.from(choices)[0];
+    return choices.size === 1 && only !== 'split' ? only : '';
   };
-  const applyGroupPhase = (cat: string, subcategory: string | null, phase: number) => {
-    const stored = phase > 1 ? String(phase) : '';
+  /** `stored`: valor a gravar em todos ("" = Fase 1, "2", "all"). */
+  const applyGroupPhase = (cat: string, subcategory: string | null, stored: string) => {
     const pkgs = phaseGroupPackages(cat, subcategory);
     const customs = subcategory === null ? customPackages.filter((cp) => cp.category === cat) : [];
     setFormData((prev: any) => {
@@ -1705,7 +1767,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         <td className="py-4 px-4 text-center text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)]">1</td>
         {isPhased && (
           <td className="py-4 px-2 text-center">
-            {renderPhaseSelect(itemPhaseOf(lineId), (n) => setItemPhase(lineId, n))}
+            {renderPhaseSelect(itemPhaseOf(lineId), (stored) => setItemPhase(lineId, stored))}
           </td>
         )}
         {!ultraCompact && <td className="py-4" />}
@@ -1754,15 +1816,20 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         )}
         <select
           value={current}
-          onChange={(e) => { const n = Number(e.target.value); if (n >= 1) applyGroupPhase(cat, subcategory, n); }}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === PHASE_ALL) applyGroupPhase(cat, subcategory, PHASE_ALL);
+            else if (Number(v) >= 1) applyGroupPhase(cat, subcategory, encodePhaseAssignment({ kind: 'single', phase: Number(v) }));
+          }}
           aria-label={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
           title={subcategory === null ? t('editor.phaseBulkModuleAria') : t('editor.phaseBulkSubAria')}
           className="bg-white dark:bg-[color:var(--bg-input-solid)] text-brand-dark dark:text-[color:var(--text-main)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-2 py-1 text-caption font-medium focus:ring-2 focus:ring-brand-primary outline-none"
         >
-          {current === 0 && <option value={0} disabled>{t('editor.phaseMixed')}</option>}
+          {current === '' && <option value="" disabled>{t('editor.phaseMixed')}</option>}
           {Array.from({ length: phaseCount }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>{t('editor.phaseLabel', { n })}</option>
+            <option key={n} value={String(n)}>{t('editor.phaseLabel', { n })}</option>
           ))}
+          <option value={PHASE_ALL}>{t('editor.phaseAllOption')}</option>
         </select>
       </span>
     );
@@ -2007,7 +2074,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           quantity: line.quantity,
           unitHours: line.unitHours,
           total: line.hours,
-          ...(isPhased ? { phase: isSplitAcrossPhases(line) ? t('editor.phaseSplitShort') : t('editor.phaseLabel', { n: lineDeliveryPhase(line) }) } : {}),
+          ...(isPhased ? { phase: describePhase(lineDeliveryPhase(line)) } : {}),
         };
       });
     return {
@@ -3786,7 +3853,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       <td className="py-4 px-2 text-center">
                                         {phaseOf(cat) === 'GOLIVE'
                                           ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
-                                          : renderPhaseSelect(itemPhaseOf(p.id), (n) => setItemPhase(p.id, n))}
+                                          : renderPhaseSelect(itemPhaseOf(p.id), (stored) => setItemPhase(p.id, stored), parseFloat(formData[`item_${p.id}_qty`] || 0) || 0)}
                                       </td>
                                       )}
                                       {!ultraCompact && (
@@ -3924,7 +3991,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                               <td className="py-4 px-2 text-center align-top pt-6">
                                 {phaseOf(cat) === 'GOLIVE'
                                   ? <span className="text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]" title={t('editor.phaseSplit')}>{t('editor.phaseSplitShort')}</span>
-                                  : renderPhaseSelect(normalizeItemPhase(pkg.phase, phaseCount), (n) => updateCustomPackage(pkg.id, 'phase', n > 1 ? String(n) : ''))}
+                                  : renderPhaseSelect(pkg.phase, (stored) => updateCustomPackage(pkg.id, 'phase', stored), parseFloat(String(pkg.qty ?? 0)) || 0)}
                               </td>
                               )}
                               {!ultraCompact && (
@@ -4046,7 +4113,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                               {isPhased && (
                                 <div className="space-y-1">
                                   <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.phaseColumn')}</label>
-                                  {renderPhaseSelect(normalizeItemPhase(app.phase, phaseCount), (n) => updateMarketplaceApp(app.id, 'phase', n > 1 ? String(n) : ''))}
+                                  {renderPhaseSelect(app.phase, (stored) => updateMarketplaceApp(app.id, 'phase', stored))}
                                 </div>
                               )}
                             </div>

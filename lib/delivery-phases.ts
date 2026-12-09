@@ -9,6 +9,12 @@
  *  - `custom_pkg_…_phase`       fase de um pacote personalizado;
  *  - `phase` em cada app do `marketplace_apps`.
  *
+ * O valor gravado pode ser (ver parsePhaseAssignment):
+ *  - "2"                  uma fase só (vazio = Fase 1);
+ *  - "all"                todas as fases, com as horas divididas em partes iguais;
+ *  - "split:1=3;2=2"      dividido por fase: a quantidade em cada fase. As horas
+ *                         do item vão para cada fase na proporção da quantidade.
+ *
  * Linha sem fase, ou com fase acima do número atual de fases, fica na Fase 1.
  *
  * Não confundir com `CalcLine.phase` (fase de serviço: Workshop, Setup,
@@ -37,6 +43,97 @@ export function normalizeItemPhase(raw: unknown, phaseCount: number): number {
   const n = Math.floor(Number(raw));
   if (!Number.isFinite(n) || n < 1 || n > count) return 1;
   return n;
+}
+
+/** Valor gravado para "todas as fases". */
+export const PHASE_ALL = 'all';
+const SPLIT_PREFIX = 'split:';
+
+/** Como uma linha se distribui entre as fases. */
+export type PhaseAssignment =
+  | { kind: 'single'; phase: number }
+  | { kind: 'all' }
+  | { kind: 'split'; parts: Array<{ phase: number; qty: number }> };
+
+/** Valor a gravar no `data` (vazio = Fase 1, que é o padrão). */
+export function encodePhaseAssignment(a: PhaseAssignment): string {
+  if (a.kind === 'all') return PHASE_ALL;
+  if (a.kind === 'split') {
+    const parts = a.parts.filter((p) => p.phase >= 1 && Number.isFinite(p.qty) && p.qty >= 0);
+    return SPLIT_PREFIX + parts.map((p) => `${p.phase}=${p.qty}`).join(';');
+  }
+  return a.phase > 1 ? String(a.phase) : '';
+}
+
+/**
+ * Lê o valor gravado. Na divisão, fases acima do número atual são ignoradas
+ * e a divisão continua divisão mesmo com uma fase só preenchida (o editor
+ * mostra os campos). Sem nenhuma quantidade, as horas vão para a Fase 1.
+ */
+export function parsePhaseAssignment(raw: unknown, phaseCount: number): PhaseAssignment {
+  const count = normalizePhaseCount(phaseCount);
+  if (count <= 1) return { kind: 'single', phase: 1 };
+  const text = String(raw ?? '').trim().toLowerCase();
+  if (text === PHASE_ALL) return { kind: 'all' };
+  if (text.startsWith(SPLIT_PREFIX)) {
+    const byPhase = new Map<number, number>();
+    text.slice(SPLIT_PREFIX.length).split(';').forEach((chunk) => {
+      const [p, q] = chunk.split('=');
+      const phase = Math.floor(Number(p));
+      const qty = Number(q);
+      if (!Number.isFinite(phase) || phase < 1 || phase > count || !Number.isFinite(qty) || qty < 0) return;
+      byPhase.set(phase, (byPhase.get(phase) || 0) + qty);
+    });
+    const parts = Array.from({ length: count }, (_, i) => ({ phase: i + 1, qty: byPhase.get(i + 1) || 0 }));
+    return { kind: 'split', parts };
+  }
+  return { kind: 'single', phase: normalizeItemPhase(raw, count) };
+}
+
+/** Parcela (0…1) das horas da linha em cada fase; a soma é 1. */
+export function phaseSharesOf(a: PhaseAssignment, phaseCount: number): Array<{ phase: number; share: number }> {
+  const count = normalizePhaseCount(phaseCount);
+  if (a.kind === 'all') return Array.from({ length: count }, (_, i) => ({ phase: i + 1, share: 1 / count }));
+  if (a.kind === 'split') {
+    const parts = a.parts.filter((p) => p.phase >= 1 && p.phase <= count && p.qty > 0);
+    const sum = parts.reduce((acc, p) => acc + p.qty, 0);
+    if (sum > 0) return parts.map((p) => ({ phase: p.phase, share: p.qty / sum }));
+    return [{ phase: 1, share: 1 }];
+  }
+  return [{ phase: normalizeItemPhase(a.phase, count), share: 1 }];
+}
+
+/** Soma das quantidades de uma divisão (para conferir com a quantidade do item). */
+export function splitQuantityOf(a: PhaseAssignment): number {
+  return a.kind === 'split' ? a.parts.reduce((acc, p) => acc + (p.qty || 0), 0) : 0;
+}
+
+/**
+ * Divisão inicial ao escolher "Dividir por fase": a quantidade do item em
+ * partes inteiras, o resto nas primeiras fases (5 em 2 fases = 3 + 2).
+ */
+export function defaultSplit(quantity: number, phaseCount: number): PhaseAssignment {
+  const count = normalizePhaseCount(phaseCount);
+  const qty = Math.max(0, Number(quantity) || 0);
+  const whole = Math.floor(qty);
+  const base = Math.floor(whole / count);
+  const rest = whole - base * count;
+  const parts = Array.from({ length: count }, (_, i) => ({ phase: i + 1, qty: base + (i < rest ? 1 : 0) }));
+  if (qty !== whole) parts[0].qty += qty - whole;
+  return { kind: 'split', parts };
+}
+
+/** Texto curto da distribuição: "Fase 2", "Todas" ou "F1: 3 · F2: 2". */
+export function describePhaseAssignment(
+  a: PhaseAssignment,
+  labels: { phase: (n: number) => string; all: string; part: (n: number, qty: string) => string; separator?: string },
+): string {
+  if (a.kind === 'all') return labels.all;
+  if (a.kind === 'split') {
+    const fmt = (n: number) => String(Math.round(n * 100) / 100);
+    return a.parts.filter((p) => p.qty > 0).map((p) => labels.part(p.phase, fmt(p.qty))).join(labels.separator ?? ' · ') || labels.phase(1);
+  }
+  return labels.phase(a.phase);
 }
 
 export interface PhaseSources {
@@ -89,17 +186,37 @@ export function implementationPhaseByCategory(lines: Array<Pick<CalcLine, 'categ
   return out;
 }
 
-/** Fase (1…N) de uma linha do cálculo. */
-export function deliveryPhaseOfLine(line: Pick<CalcLine, 'key' | 'kind' | 'packageId' | 'customIndex'>, src: PhaseSources): number {
-  const count = normalizePhaseCount(src.phaseCount);
-  if (count <= 1) return 1;
+/** Valor de fase gravado para uma linha do cálculo (item, personalizado, app ou Handover). */
+function rawPhaseOfLine(line: Pick<CalcLine, 'key' | 'kind' | 'packageId' | 'customIndex'>, src: PhaseSources): unknown {
   let raw: unknown;
   if (line.kind === 'custom') raw = src.customPackages?.[line.customIndex ?? -1]?.phase;
   else if (line.kind === 'marketplace') raw = src.marketplaceApps?.[Number(String(line.key).split(':')[1])]?.phase;
   // Linha fixa do Handover: a fase fica na mesma chave dos itens, com o id da linha.
   else if (line.kind === 'training') raw = src.data?.[itemPhaseKey(String(line.key).split(':')[1] || '')];
   else if (line.packageId != null) raw = src.data?.[itemPhaseKey(line.packageId)];
-  return normalizeItemPhase(raw, count);
+  return raw;
+}
+
+/**
+ * Distribuição de uma linha entre as fases. Go-Live é sempre "todas" (ver
+ * isSplitAcrossPhases), qualquer que seja o valor gravado.
+ */
+export function deliveryPhaseAssignmentOfLine(
+  line: Pick<CalcLine, 'key' | 'kind' | 'packageId' | 'customIndex' | 'phase'>,
+  src: PhaseSources,
+): PhaseAssignment {
+  const count = normalizePhaseCount(src.phaseCount);
+  if (count <= 1) return { kind: 'single', phase: 1 };
+  if (isSplitAcrossPhases(line)) return { kind: 'all' };
+  return parsePhaseAssignment(rawPhaseOfLine(line, src), count);
+}
+
+/** Fase principal (1…N) de uma linha: a única, ou a primeira com quantidade. */
+export function deliveryPhaseOfLine(line: Pick<CalcLine, 'key' | 'kind' | 'packageId' | 'customIndex'>, src: PhaseSources): number {
+  const count = normalizePhaseCount(src.phaseCount);
+  if (count <= 1) return 1;
+  const a = parsePhaseAssignment(rawPhaseOfLine(line, src), count);
+  return phaseSharesOf(a, count)[0]?.phase || 1;
 }
 
 type Elig = Record<ShareKey, number>;
@@ -132,11 +249,12 @@ export interface PhaseBucket {
  * e a soma das fases fecha com o total geral.
  *
  * Go-Live (ver isSplitAcrossPhases) é dividido em partes iguais entre todas
- * as fases, qualquer que seja a fase marcada no item.
+ * as fases, qualquer que seja a fase marcada no item. Itens em "todas as
+ * fases" também; itens divididos vão na proporção da quantidade de cada fase.
  */
 export function phaseBreakdownOf(
   totals: Pick<CalcResult, 'lines' | 'discVal' | 'validVal' | 'gpVal' | 'drnVal'>,
-  phaseOfLine: (line: CalcLine) => number,
+  phaseOfLine: (line: CalcLine) => number | PhaseAssignment,
   phaseCount: number,
   labelOf?: (cat: string) => string | null | undefined,
 ): { phases: PhaseBucket[]; grand: number; grandWithVariables: number } {
@@ -148,13 +266,13 @@ export function phaseBreakdownOf(
   (totals.lines || []).forEach((line) => {
     const hours = Number(line.hours) || 0;
     if (!hours) return;
-    const split = isSplitAcrossPhases(line);
-    const targets = split
-      ? Array.from({ length: count }, (_, i) => i + 1)
-      : [normalizeItemPhase(phaseOfLine(line), count)];
-    const share = hours / targets.length;
+    const given = phaseOfLine(line);
+    const assignment: PhaseAssignment = isSplitAcrossPhases(line)
+      ? { kind: 'all' }
+      : typeof given === 'number' ? { kind: 'single', phase: given } : given;
     const elig = lineEligibility(line, totals as CalcResult);
-    targets.forEach((phase) => {
+    phaseSharesOf(assignment, count).forEach(({ phase, share: part }) => {
+      const share = hours * part;
       const byCat = buckets.get(phase)!;
       if (!byCat.has(line.category)) byCat.set(line.category, { total: 0, elig: zero() });
       const entry = byCat.get(line.category)!;

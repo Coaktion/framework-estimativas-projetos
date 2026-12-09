@@ -27,8 +27,8 @@ import {
 } from '@/lib/framework-estimate';
 import { SKILL_IMPL } from '@/lib/framework-calc';
 import {
-  MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizePhaseCount,
-  phaseBreakdownOf,
+  MAX_DELIVERY_PHASES, PHASE_ALL, PHASE_COUNT_KEY, deliveryPhaseAssignmentOfLine, encodePhaseAssignment, itemPhaseKey,
+  normalizePhaseCount, phaseBreakdownOf, type PhaseAssignment,
 } from '@/lib/delivery-phases';
 import {
   DEFAULT_NEW_REGION, PROJECT_REGIONS, REGION_BUFFER_PCT_KEY, REGION_BUFFER_VARIABLE, REGION_KEY,
@@ -153,7 +153,7 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       'Horas = quantidade × unitHours, a não ser que se informe um total manual (hours).',
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
       `Treinamento tem nível (trainingTier: ${TRAINING_TIERS.join(' | ')}; padrão ${DEFAULT_TRAINING_TIER}). Handover: nenhum item de treinamento conta; entram duas linhas fixas, admin (${trainingTiers.handover.admin} h) e agente (${trainingTiers.handover.agent} h), ajustáveis em handoverHours. Enablement e Ownership: só contam os itens de treinamento com hora no nível (trainingTierHours), e a hora unitária é a do nível, não unitHours.`,
-      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
+      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. Item presente em todas as fases: phase "all" (horas divididas igualmente). Item dividido entre fases: phaseQuantities com a quantidade de cada fase (a soma deve ser a quantity; as horas seguem a proporção). As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
       `Região do projeto (region: ${PROJECT_REGIONS.join(' | ')}; padrão ${DEFAULT_NEW_REGION}). Brasil acrescenta um buffer de ${adminRegionBufferPct(catalog.variables)}% (variável ${REGION_BUFFER_VARIABLE} do Admin) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já somada em grandTotal.`,
     ],
     modules,
@@ -280,8 +280,10 @@ const estimateFields = {
     quantity: z.number().min(0),
     /** Total manual de horas da linha (substitui quantidade × horas). */
     hours: z.number().min(0).optional(),
-    /** Fase de entrega do item (1…phaseCount). */
-    phase: z.number().int().min(1).optional(),
+    /** Fase de entrega do item (1…phaseCount), ou "all" (horas divididas igualmente entre as fases). */
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
+    /** Item dividido entre fases: a quantidade em cada fase (as horas seguem a proporção). */
+    phaseQuantities: z.array(z.object({ phase: z.number().int().min(1), quantity: z.number().min(0) })).optional(),
   })).default([]),
   customItems: z.array(z.object({
     module: z.string(),
@@ -291,12 +293,13 @@ const estimateFields = {
     skill: z.string().optional(),
     scopeIncluded: z.string().optional(),
     scopeExcluded: z.string().optional(),
-    phase: z.number().int().min(1).optional(),
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
+    phaseQuantities: z.array(z.object({ phase: z.number().int().min(1), quantity: z.number().min(0) })).optional(),
   })).default([]),
   marketplaceApps: z.array(z.object({
     name: z.string().trim().min(1),
     link: z.string().optional(),
-    phase: z.number().int().min(1).optional(),
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
   })).default([]),
   /**
    * Fase de um módulo inteiro ou de uma subcategoria (como o seletor "Fase de
@@ -306,7 +309,7 @@ const estimateFields = {
   phaseDefaults: z.array(z.object({
     module: z.string(),
     subcategory: z.string().optional(),
-    phase: z.number().int().min(1),
+    phase: z.union([z.number().int().min(1), z.literal('all')]),
   })).default([]),
   /** Módulos a marcar mesmo sem itens (os dos itens enviados são marcados sozinhos). */
   modules: z.array(z.string()).default([]),
@@ -455,33 +458,61 @@ function applyPhases(catalog: FrameworkCatalog, input: EstimateContent, data: Re
     ...input.customItems.map((c) => c.phase),
     ...input.marketplaceApps.map((a) => a.phase),
     ...input.phaseDefaults.map((d) => d.phase),
+    ...input.items.flatMap((i) => (i.phaseQuantities || []).map((q) => q.phase)),
+    ...input.customItems.flatMap((c) => (c.phaseQuantities || []).map((q) => q.phase)),
   ].filter((p): p is number => typeof p === 'number');
+  const askedAll = [...input.items, ...input.customItems, ...input.marketplaceApps, ...input.phaseDefaults]
+    .some((x: any) => x.phase === PHASE_ALL || (x.phaseQuantities || []).length > 0);
   const maxAsked = asked.length ? Math.max(...asked) : 1;
   const count = normalizePhaseCount(input.phaseCount ?? maxAsked);
   if (input.phaseCount === undefined && maxAsked > MAX_DELIVERY_PHASES) {
     warnings.push(`O máximo é ${MAX_DELIVERY_PHASES} fases.`);
   }
   if (count <= 1) {
-    if (asked.some((p) => p > 1)) warnings.push('phaseCount = 1: as fases informadas foram ignoradas (tudo na Fase 1).');
+    if (asked.some((p) => p > 1) || askedAll) warnings.push('phaseCount = 1: as fases informadas foram ignoradas (tudo na Fase 1).');
     return;
   }
   data[PHASE_COUNT_KEY] = count;
 
-  const valid = (phase: number | undefined, what: string): number | undefined => {
+  /** Valor a gravar (formato do editor), ou undefined quando nada foi pedido. */
+  const valid = (
+    phase: number | 'all' | undefined,
+    what: string,
+    quantities?: Array<{ phase?: number; quantity?: number }>,
+  ): string | undefined => {
+    if (quantities && quantities.length) {
+      const parts: Array<{ phase: number; qty: number }> = [];
+      quantities.forEach((q) => {
+        const phase = Number(q.phase) || 1;
+        if (phase > count) warnings.push(`${what}: fase ${phase} maior que phaseCount (${count}); quantidade ignorada.`);
+        else parts.push({ phase, qty: Number(q.quantity) || 0 });
+      });
+      if (parts.length) {
+        const a: PhaseAssignment = {
+          kind: 'split',
+          parts: Array.from({ length: count }, (_, i) => ({
+            phase: i + 1,
+            qty: parts.filter((p) => p.phase === i + 1).reduce((acc, p) => acc + p.qty, 0),
+          })),
+        };
+        return encodePhaseAssignment(a);
+      }
+    }
     if (phase === undefined) return undefined;
+    if (phase === PHASE_ALL) return PHASE_ALL;
     if (phase > count) {
       warnings.push(`${what}: fase ${phase} maior que phaseCount (${count}); ficou na Fase 1.`);
-      return 1;
+      return '';
     }
-    return phase;
+    return encodePhaseAssignment({ kind: 'single', phase });
   };
-  const store = (key: string, phase: number) => {
-    if (phase > 1) data[key] = String(phase);
+  const store = (key: string, stored: string) => {
+    if (stored) data[key] = stored;
     else delete data[key];
   };
 
   // 1) módulo inteiro, 2) subcategoria — a mais específica vence.
-  const moduleDefault: Record<string, number> = {};
+  const moduleDefault: Record<string, string> = {};
   const sorted = [...input.phaseDefaults].sort((a, b) => Number(Boolean(a.subcategory)) - Number(Boolean(b.subcategory)));
   sorted.forEach((d) => {
     if (!catalog.categories.includes(d.module)) {
@@ -508,21 +539,25 @@ function applyPhases(catalog: FrameworkCatalog, input: EstimateContent, data: Re
 
   // 3) fase do próprio item.
   input.items.forEach((item) => {
-    const phase = valid(item.phase, `Item ${item.id}`);
+    const phase = valid(item.phase, `Item ${item.id}`, item.phaseQuantities);
     if (phase !== undefined) store(itemPhaseKey(item.id), phase);
+    const asked = (item.phaseQuantities || []).reduce((acc, q) => acc + (Number(q.quantity) || 0), 0);
+    if (item.phaseQuantities?.length && Math.abs(asked - item.quantity) > 1e-9) {
+      warnings.push(`Item ${item.id}: a soma de phaseQuantities (${asked}) não bate com quantity (${item.quantity}); as horas seguem a proporção informada.`);
+    }
   });
 
   // Personalizados e apps: fase própria ou a do módulo.
   parseCustomPackages(data).forEach((cp) => {
-    const own = input.customItems.find((c) => c.module === cp.category && c.name === cp.name)?.phase;
-    const phase = valid(own, `Item personalizado "${cp.name}"`) ?? moduleDefault[cp.category];
+    const ownItem = input.customItems.find((c) => c.module === cp.category && c.name === cp.name);
+    const phase = valid(ownItem?.phase, `Item personalizado "${cp.name}"`, ownItem?.phaseQuantities) ?? moduleDefault[cp.category];
     if (phase !== undefined) store(customPackageKey(cp.category, cp.index, 'phase'), phase);
   });
   const apps = parseMarketplaceApps(data);
   if (apps.length) {
     data.marketplace_apps = JSON.stringify(apps.map((app: any, i: number) => {
       const phase = valid(input.marketplaceApps[i]?.phase, `App "${app.name}"`) ?? moduleDefault[MARKETPLACE_CATEGORY];
-      return phase && phase > 1 ? { ...app, phase: String(phase) } : app;
+      return phase ? { ...app, phase } : app;
     }));
   }
 }
@@ -544,7 +579,14 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
   const phaseSources = {
     data, customPackages: parseCustomPackages(data), marketplaceApps: parseMarketplaceApps(data), phaseCount,
   };
-  const phaseOf = (line: (typeof totals.lines)[number]) => deliveryPhaseOfLine(line, phaseSources);
+  const phaseOf = (line: (typeof totals.lines)[number]) => deliveryPhaseAssignmentOfLine(line, phaseSources);
+  /** Fase de uma linha no resumo: número, "todas" ou a quantidade por fase. */
+  const phaseInfo = (line: (typeof totals.lines)[number]) => {
+    const a = phaseOf(line);
+    if (a.kind === 'all') return { phase: 'todas', phaseSplit: true };
+    if (a.kind === 'split') return { phase: 'dividido', phaseQuantities: a.parts.filter((p) => p.qty > 0).map((p) => ({ phase: p.phase, quantity: p.qty })) };
+    return { phase: a.phase };
+  };
   const byPhase = phaseCount > 1
     ? phaseBreakdownOf(totals, phaseOf, phaseCount, label).phases.map((p) => ({
         phase: p.phase,
@@ -587,7 +629,7 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
       hours: round1(l.hours),
       skill: l.skill,
       // Go-Live não tem fase: as horas são divididas igualmente entre as fases.
-      ...(phaseCount > 1 ? (isSplitAcrossPhases(l) ? { phase: 'todas', phaseSplit: true } : { phase: phaseOf(l) }) : {}),
+      ...(phaseCount > 1 ? phaseInfo(l) : {}),
     })),
   };
 }

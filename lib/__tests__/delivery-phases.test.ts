@@ -13,7 +13,7 @@ import { buildFrameworkScopeInput, categoryBreakdownOf } from '../scope-framewor
 import { buildScopePrompt } from '../scope-export';
 import {
   deliveryPhaseOfLine, itemPhaseKey, normalizeItemPhase, normalizePhaseCount, phaseBreakdownOf, PHASE_COUNT_KEY,
-  sortBreakdownRows,
+  sortBreakdownRows, parsePhaseAssignment, phaseSharesOf, encodePhaseAssignment, defaultSplit, deliveryPhaseAssignmentOfLine,
 } from '../delivery-phases';
 
 const FIX = join(__dirname, 'fixtures');
@@ -144,4 +144,41 @@ test('Go-Live é dividido igualmente entre as fases, qualquer que seja a fase do
   assert.equal(phase2[phase2.length - 2], 'Treinamentos');
   assert.equal(phase2[phase2.length - 1], 'Go-Live');
   assert.ok(r.text.includes(' · dividido entre todas as fases'));
+});
+
+test("valor de fase: uma fase, todas ou dividido por quantidade", () => {
+  assert.deepEqual(parsePhaseAssignment("", 2), { kind: "single", phase: 1 });
+  assert.deepEqual(parsePhaseAssignment("all", 3), { kind: "all" });
+  assert.deepEqual(parsePhaseAssignment("all", 1), { kind: "single", phase: 1 });
+  const split = parsePhaseAssignment("split:1=3;2=2;5=9", 2);
+  assert.deepEqual(split, { kind: "split", parts: [{ phase: 1, qty: 3 }, { phase: 2, qty: 2 }] });
+  assert.equal(encodePhaseAssignment(split), "split:1=3;2=2");
+  assert.deepEqual(phaseSharesOf(split, 2), [{ phase: 1, share: 0.6 }, { phase: 2, share: 0.4 }]);
+  assert.deepEqual(phaseSharesOf({ kind: "all" }, 4).map((x) => x.share), [0.25, 0.25, 0.25, 0.25]);
+  // Divisão sem quantidade: horas na Fase 1. Divisão inicial: 5 em 2 fases = 3 + 2.
+  assert.deepEqual(phaseSharesOf(parsePhaseAssignment("split:1=0;2=0", 2), 2), [{ phase: 1, share: 1 }]);
+  assert.deepEqual(defaultSplit(5, 2), { kind: "split", parts: [{ phase: 1, qty: 3 }, { phase: 2, qty: 2 }] });
+  assert.deepEqual(defaultSplit(1, 2), { kind: "split", parts: [{ phase: 1, qty: 1 }, { phase: 2, qty: 0 }] });
+});
+
+test("item em todas as fases e item dividido: horas repartidas e soma fechando com o total", () => {
+  const ids = Object.keys(logos.quantities);
+  const [allId, splitId] = ids;
+  const extra: Record<string, any> = { [PHASE_COUNT_KEY]: 2, [itemPhaseKey(allId)]: "all", [itemPhaseKey(splitId)]: "split:1=1;2=3" };
+  const r = run(logosData(extra));
+  const src = { data: r.data, phaseCount: r.phaseCount };
+  const byPhase = phaseBreakdownOf(r.totals, (line: any) => deliveryPhaseAssignmentOfLine(line, src), r.phaseCount);
+  const byCategory = categoryBreakdownOf(r.totals);
+  close(byPhase.grand, byCategory.grand, "horas dos itens");
+  close(byPhase.grandWithVariables, byCategory.grandWithVariables, "com rateio");
+  const lineOf = (id: string) => r.totals.lines.find((l: any) => String(l.packageId) === id)!;
+  const allLine = lineOf(allId);
+  const splitLine = lineOf(splitId);
+  assert.ok(allLine && splitLine);
+  assert.deepEqual(deliveryPhaseAssignmentOfLine(allLine, src), { kind: "all" });
+  // Só esses dois itens fora da Fase 1: a Fase 2 tem metade do primeiro e 3/4 do segundo (fora o Go-Live).
+  const goLive = (p: any) => p.rows.find((x: any) => x.cat === "Go-Live")?.total || 0;
+  close(byPhase.phases[1].total - goLive(byPhase.phases[1]), allLine.hours / 2 + splitLine.hours * 0.75, "Fase 2");
+  // Prompt: "dividido entre todas as fases" e "Fase 1: 1, Fase 2: 3".
+  assert.ok(r.text.includes("Fase 1: 1, Fase 2: 3"));
 });

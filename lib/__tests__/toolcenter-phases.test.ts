@@ -54,3 +54,20 @@ test('fase acima de phaseCount vai para a Fase 1 com aviso; sem phaseCount usa a
   assert.equal(b.data.__phaseCount, 2);
   assert.equal(b.data.item_phase_17, '2');
 });
+
+test("MCP: phase \"all\" e phaseQuantities gravam no formato do editor", () => {
+  const { data, warnings } = buildVersionData(catalog, simulateInput.parse({
+    phaseCount: 2,
+    items: [{ id: 17, quantity: 5, phaseQuantities: [{ phase: 1, quantity: 3 }, { phase: 2, quantity: 2 }] }],
+    customItems: [{ module: SUPPORT, name: "Extra", unitHours: 2, quantity: 2, phase: "all" }],
+    marketplaceApps: [{ name: "App A", phase: "all" }],
+  }));
+  assert.equal(data.item_phase_17, "split:1=3;2=2");
+  assert.equal(parseCustomPackages(data)[0].phase, "all");
+  assert.equal(parseMarketplaceApps(data)[0].phase, "all");
+  assert.deepEqual(warnings.filter((w) => /fase|phase/i.test(w)), []);
+  const bad = buildVersionData(catalog, simulateInput.parse({
+    phaseCount: 2, items: [{ id: 17, quantity: 5, phaseQuantities: [{ phase: 1, quantity: 1 }, { phase: 2, quantity: 1 }] }],
+  }));
+  assert.ok(bad.warnings.some((w) => w.includes("não bate com quantity")));
+});

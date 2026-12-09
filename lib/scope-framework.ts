@@ -23,7 +23,7 @@ import {
 import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
-import { deliveryPhaseOfLine, isSplitAcrossPhases, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
+import { deliveryPhaseAssignmentOfLine, describePhaseAssignment, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
 import { normalizeRegion, type ProjectRegion } from './project-region';
 
 /** Nome de cada região do projeto, no idioma do bloco. */
@@ -70,6 +70,7 @@ const TEXT: Record<ScopeExportLocale, {
   yes: string; no: string;
   deliveryPhase: (n: number) => string;
   deliveryPhaseSplit: string;
+  deliveryPhasePart: (n: number, qty: string) => string;
 }> = {
   pt: {
     skills: { [SKILL_IMPL]: 'Implantação', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Projeto', [SKILL_DEV]: 'Desenvolvimento', [SKILL_DESIGN]: 'Design' },
@@ -91,6 +92,7 @@ const TEXT: Record<ScopeExportLocale, {
     yes: 'sim', no: 'não',
     deliveryPhase: (n) => `Fase ${n}`,
     deliveryPhaseSplit: 'dividido entre todas as fases',
+    deliveryPhasePart: (n, qty) => `Fase ${n}: ${qty}`,
   },
   en: {
     skills: { [SKILL_IMPL]: 'Implementation', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Project Manager', [SKILL_DEV]: 'Development', [SKILL_DESIGN]: 'Design' },
@@ -112,6 +114,7 @@ const TEXT: Record<ScopeExportLocale, {
     yes: 'yes', no: 'no',
     deliveryPhase: (n) => `Phase ${n}`,
     deliveryPhaseSplit: 'split across all phases',
+    deliveryPhasePart: (n, qty) => `Phase ${n}: ${qty}`,
   },
   es: {
     skills: { [SKILL_IMPL]: 'Implementación', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Proyecto', [SKILL_DEV]: 'Desarrollo', [SKILL_DESIGN]: 'Diseño' },
@@ -133,6 +136,7 @@ const TEXT: Record<ScopeExportLocale, {
     yes: 'sí', no: 'no',
     deliveryPhase: (n) => `Fase ${n}`,
     deliveryPhaseSplit: 'dividido entre todas las fases',
+    deliveryPhasePart: (n, qty) => `Fase ${n}: ${qty}`,
   },
 };
 
@@ -283,7 +287,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
   const lines: CalcLine[] = (totals.lines || []).filter((l) => Number(l.hours) > 0);
   // Faseamento: com 2 ou mais fases, cada linha diz em que fase entra.
   const phaseCount = normalizePhaseCount(args.phaseCount);
-  const phaseOfLine = (line: CalcLine) => deliveryPhaseOfLine(line, {
+  const phaseOfLine = (line: CalcLine) => deliveryPhaseAssignmentOfLine(line, {
     data, customPackages: args.customPackages, marketplaceApps: args.marketplaceApps, phaseCount,
   });
   const lineLabel = (line: CalcLine) => {
@@ -316,7 +320,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
       excludes: pkg ? pkg.scopeExcluded : custom ? custom.scopeOut : null,
       link: app ? app.link : pkg?.link || null,
       deliveryPhase: phaseCount > 1
-        ? (isSplitAcrossPhases(line) ? T.deliveryPhaseSplit : T.deliveryPhase(phaseOfLine(line)))
+        ? describePhaseAssignment(phaseOfLine(line), { phase: T.deliveryPhase, all: T.deliveryPhaseSplit, part: T.deliveryPhasePart, separator: ', ' })
         : null,
     };
   });
