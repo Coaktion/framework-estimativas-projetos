@@ -1124,7 +1124,9 @@
       "simular": "Run the simulation first (with \"Run for real\" unchecked) and read the progress. Warnings about an existing demo or the Help Center language show up there.",
       "executar": "Check \"Run for real\" and click Provision. If asked, activate the brand's Help Center and click continue.",
       "depois": "At the end, follow the manual steps and copy the Copilot and AI Agents from the side panel. To remove the demo, use the \"Delete demo\" tab with the same code."
-    }
+    },
+    "tutorialTip": "First time using Auto Config? Click here",
+    "close": "Close"
   },
   "psops": {
     "subtitulo": "Zendesk announcements turned into backlog for demo, estimates and scope",

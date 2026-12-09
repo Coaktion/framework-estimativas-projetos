@@ -1124,7 +1124,9 @@
       "simular": "Ejecute primero la simulación (con \"Ejecutar de verdad\" desmarcado) y lea el progreso. Allí aparecen los avisos de demo ya existente y de idioma del Help Center.",
       "executar": "Marque \"Ejecutar de verdad\" y haga clic en Aprovisionar. Si se lo pide, active el Help Center de la marca y haga clic en continuar.",
       "depois": "Al final, siga los pasos manuales y copie el Copilot y los AI Agents del panel lateral. Para eliminar la demo, use la pestaña \"Eliminar demo\" con el mismo código."
-    }
+    },
+    "tutorialTip": "¿Primera vez usando Auto Config? Haga clic aquí",
+    "close": "Cerrar"
   },
   "psops": {
     "subtitulo": "Las novedades de Zendesk se convierten en backlog de demo, estimación y alcance",

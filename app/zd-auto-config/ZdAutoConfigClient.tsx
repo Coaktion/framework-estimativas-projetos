@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FileSpreadsheet, Server, Activity, ListChecks, Bot, Sparkles, Loader2, Plus, Pencil,
-  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload, GraduationCap,
+  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload, GraduationCap, ChevronDown, X,
 } from 'lucide-react';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
@@ -709,16 +709,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           {/* caixa "Configuração da demo" (desenhada pela biblioteca ao clicar num card) */}
           <div ref={setSlotLateral} className="empty:hidden" />
 
-          <SideCard icon={<GraduationCap className="w-5 h-5" />} title={t('zdcfg.tutorialTitle', 'Como usar')} empty={false} emptyText="">
-            <ol className="space-y-3">
-              {TUTORIAL.map(([k, padrao], n) => (
-                <li key={k} className="flex gap-3">
-                  <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
-                  <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
-                </li>
-              ))}
-            </ol>
-          </SideCard>
+          <TutorialAcordeao />
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
             empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
             {lateral?.lembretes?.map((l, i) => (
@@ -776,6 +767,62 @@ function SideCard({ icon, title, empty, emptyText, children }: {
         {empty ? <p className={muted}>{emptyText}</p> : children}
       </div>
     </section>
+  );
+}
+
+/** Chave do navegador que lembra que o balão "Primeira vez...?" foi fechado. */
+const DICA_FECHADA = 'zdcfg.tutorialDicaFechada';
+
+/** "Como usar": acordeão fechado por padrão, com um balão fechável que convida a abrir. */
+function TutorialAcordeao() {
+  const { t } = useTranslation();
+  const [aberto, setAberto] = useState(false);
+  const [dica, setDica] = useState(false);
+  useEffect(() => {
+    try { setDica(localStorage.getItem(DICA_FECHADA) !== '1'); } catch { setDica(true); }
+  }, []);
+  const fecharDica = () => {
+    setDica(false);
+    try { localStorage.setItem(DICA_FECHADA, '1'); } catch { /* sem armazenamento: o balão volta na próxima visita */ }
+  };
+
+  return (
+    <div>
+      {dica && (
+        <div role="status" className="relative mb-4 flex items-center gap-2 rounded-2xl brand-bg-primary text-brand-ink pl-4 pr-2 py-2.5 shadow-lg">
+          <button type="button" className="flex-1 text-left text-label font-bold underline-offset-2 hover:underline"
+            onClick={() => { setAberto(true); fecharDica(); }}>
+            {t('zdcfg.tutorialTip', 'Primeira vez usando o Auto Config? Clique aqui')}
+          </button>
+          <button type="button" onClick={fecharDica} aria-label={t('zdcfg.close', 'Fechar')}
+            className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center hover:bg-black/10">
+            <X className="w-4 h-4" />
+          </button>
+          {/* seta apontando para o acordeão */}
+          <span aria-hidden className="absolute -bottom-1.5 left-10 w-3 h-3 rotate-45 brand-bg-primary" />
+        </div>
+      )}
+      <section className={card}>
+        <button type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}
+          className={`${cardHead} w-full text-left ${aberto ? '' : '!border-b-0'}`}>
+          <div className={iconBox}><GraduationCap className="w-5 h-5" /></div>
+          <h2 className={`${h2} flex-1`}>{t('zdcfg.tutorialTitle', 'Como usar')}</h2>
+          <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        </button>
+        {aberto && (
+          <div className="p-6">
+            <ol className="space-y-3">
+              {TUTORIAL.map(([k, padrao], n) => (
+                <li key={k} className="flex gap-3">
+                  <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
+                  <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
