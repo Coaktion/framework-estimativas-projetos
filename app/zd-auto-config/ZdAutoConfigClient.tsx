@@ -164,6 +164,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
   const [fonte, setFonte] = useState<'biblioteca' | 'upload'>('biblioteca');
   const [origem, setOrigem] = useState<Origem | null>(null);
+  /** Demo da biblioteca selecionada, antes de "Usar esta demo": já alimenta a lateral. */
+  const [previaLateral, setPreviaLateral] = useState<Blueprint | null>(null);
 
   /** Mesmo fluxo para as duas origens: a seleção, o dry-run e a execução não mudam. */
   const carregar = (b: Blueprint, o: Origem) => {
@@ -327,6 +329,11 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
     });
   };
 
+  // lateral: a demo carregada ou, antes disso, a selecionada na biblioteca
+  const lateral = resumo ?? (fonte === 'biblioteca' && previaLateral
+    ? { lembretes: previaLateral.lembretes, copilots: previaLateral.copilots, ai_agents: previaLateral.ai_agents }
+    : null);
+
   // ================================================================ render
   if (fatal) {
     return (
@@ -390,13 +397,13 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                 {([['biblioteca', t('zdcfg.sourceLibrary', 'Demo padrão da biblioteca'), <Library key="l" className="w-4 h-4" />],
                   ['upload', t('zdcfg.sourceUpload', 'Planilha personalizada'), <Upload key="u" className="w-4 h-4" />]] as const).map(([k, txt, ic]) => (
                   <button key={k} type="button" role="tab" aria-selected={fonte === k} disabled={running}
-                    onClick={() => { setFonte(k); setBp(null); setResumo(null); setOrigem(null); setAnalyzeErr(null); }}
+                    onClick={() => { setFonte(k); setBp(null); setResumo(null); setOrigem(null); setAnalyzeErr(null); setPreviaLateral(null); }}
                     className={fonte === k ? btnPrimary : btnGhost}>{ic} {txt}</button>
                 ))}
               </div>
 
               {fonte === 'biblioteca' && !resumo && (
-                <BibliotecaDemos disabled={running} onUsar={(b, o) => { setAnalyzeErr(null); carregar(b, o); }} />
+                <BibliotecaDemos disabled={running} onPrevia={setPreviaLateral} onUsar={(b, o) => { setAnalyzeErr(null); carregar(b, o); }} />
               )}
               {fonte === 'biblioteca' && resumo && origem?.tipo === 'library' && (
                 <div className="flex flex-wrap items-center gap-3">
@@ -680,8 +687,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
         {/* Lateral */}
         <aside className="xl:col-span-2 space-y-8">
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
-            empty={!resumo?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.lembretes?.map((l, i) => (
+            empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.lembretes?.map((l, i) => (
               <Details key={i} title={l.titulo}>
                 <div className={`${detail} whitespace-pre-wrap`}>{l.detalhe}</div>
               </Details>
@@ -689,8 +696,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </SideCard>
 
           <SideCard icon={<Sparkles className="w-5 h-5" />} title="Copilot"
-            empty={!resumo?.copilots?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.copilots?.map((c, i) => {
+            empty={!lateral?.copilots?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.copilots?.map((c, i) => {
               const proc = `${c.quando_utilizar ? `${t('zdcfg.whenToUse', 'Quando utilizar')}\n${c.quando_utilizar}\n\n` : ''}${c.corpo}`;
               return (
                 <Details key={i} title={c.titulo}>
@@ -704,8 +711,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </SideCard>
 
           <SideCard icon={<Bot className="w-5 h-5" />} title="AI Agents"
-            empty={!resumo?.ai_agents?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.ai_agents?.map((a, i) => (
+            empty={!lateral?.ai_agents?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.ai_agents?.map((a, i) => (
               <Details key={i} title={a.nome}>
                 <CopyField label={t('zdcfg.procedureName', 'Nome do procedimento')} value={a.nome}
                   active={copied === `ain${i}`} onCopy={() => copy(`ain${i}`, a.nome)} copyLabel={t('zdcfg.copyName', 'Copiar nome')} />

@@ -22,8 +22,10 @@ const IDIOMA_UI: Record<string, IdiomaDemo> = { pt: 'pt-br', en: 'en-us', es: 'e
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const urlArquivo = (d: DemoBiblioteca) => `/api/zd-auto-config/biblioteca/arquivo?id=${encodeURIComponent(d.id)}&idioma=${encodeURIComponent(d.idioma)}`;
 
-export default function BibliotecaDemos({ onUsar, disabled }: {
+export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
   onUsar: (bp: Blueprint, origem: Origem) => void;
+  /** Prévia da demo selecionada (ou null), para a tela mostrar Copilot, AI Agents e passos manuais na lateral. */
+  onPrevia?: (bp: Blueprint | null) => void;
   disabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -91,6 +93,8 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
     () => (previa && seg && codigoOk ? aplicarCodigo(previa, seg.id, codigoOk) : previa),
     [previa, seg, codigoOk],
   );
+
+  useEffect(() => { onPrevia?.(final ?? null); }, [final]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (erro) return <p className="text-label font-bold text-red-500">{t('zdcfg.libError', 'Não foi possível carregar a biblioteca')}: {erro}</p>;
   if (!est) return <p className={`${muted} flex items-center gap-2`}><Loader2 className="w-4 h-4 animate-spin" /> {t('zdcfg.libLoading', 'Carregando a biblioteca...')}</p>;
