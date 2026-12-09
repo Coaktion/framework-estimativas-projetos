@@ -1127,7 +1127,6 @@
     },
     "tutorialTip": "Primeira vez usando o Auto Config? Clique aqui",
     "close": "Fechar",
-    "oauthGuideTitle": "Configuração do OAuth",
     "oauthGuideIntro": "Faça uma vez por conta Zendesk. Depois o ambiente fica salvo no Tool Center.",
     "oauthGuideLink": "Como configurar o OAuth no Zendesk",
     "oauthGuide": {

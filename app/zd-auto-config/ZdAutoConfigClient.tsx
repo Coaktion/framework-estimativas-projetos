@@ -182,11 +182,14 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   /** Lugar na lateral onde a biblioteca desenha a caixa de idioma e código. */
   const [slotLateral, setSlotLateral] = useState<HTMLDivElement | null>(null);
   const ambienteRef = useRef<HTMLElement>(null);
-  const guiaOAuthRef = useRef<HTMLElement>(null);
+  const guiaOAuthRef = useRef<HTMLDivElement>(null);
+  const [tutorialAberto, setTutorialAberto] = useState(false);
   const [guiaOAuthAberto, setGuiaOAuthAberto] = useState(false);
+  /** Link do formulário de ambiente: abre o "Como usar" já no guia do OAuth. */
   const abrirGuiaOAuth = () => {
+    setTutorialAberto(true);
     setGuiaOAuthAberto(true);
-    setTimeout(() => guiaOAuthRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    setTimeout(() => guiaOAuthRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
   };
   /** Demo confirmada na lateral: carrega e rola a tela até a escolha do ambiente. */
   const usarDaBiblioteca = (b: Blueprint, o: Origem) => {
@@ -722,8 +725,11 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           {/* caixa "Configuração da demo" (desenhada pela biblioteca ao clicar num card) */}
           <div ref={setSlotLateral} className="empty:hidden" />
 
-          <TutorialAcordeao onGuiaOAuth={abrirGuiaOAuth} />
-          <GuiaOAuth ref={guiaOAuthRef} aberto={guiaOAuthAberto} onAlternar={() => setGuiaOAuthAberto((v) => !v)} />
+          <TutorialAcordeao
+            aberto={tutorialAberto}
+            onAlternar={setTutorialAberto}
+            guiaOAuth={<GuiaOAuth ref={guiaOAuthRef} aberto={guiaOAuthAberto} onAlternar={() => setGuiaOAuthAberto((v) => !v)} />}
+          />
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
             empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
             {lateral?.lembretes?.map((l, i) => (
@@ -788,9 +794,13 @@ function SideCard({ icon, title, empty, emptyText, children }: {
 const DICA_FECHADA = 'zdcfg.tutorialDicaFechada';
 
 /** "Como usar": acordeão fechado por padrão, com um balão fechável que convida a abrir. */
-function TutorialAcordeao({ onGuiaOAuth }: { onGuiaOAuth: () => void }) {
+function TutorialAcordeao({ aberto, onAlternar: setAberto, guiaOAuth }: {
+  aberto: boolean;
+  onAlternar: (v: boolean | ((x: boolean) => boolean)) => void;
+  /** Acordeão interno do passo 4 (configuração do OAuth). */
+  guiaOAuth: React.ReactNode;
+}) {
   const { t } = useTranslation();
-  const [aberto, setAberto] = useState(false);
   const [dica, setDica] = useState(false);
   useEffect(() => {
     try { setDica(localStorage.getItem(DICA_FECHADA) !== '1'); } catch { setDica(true); }
@@ -829,18 +839,10 @@ function TutorialAcordeao({ onGuiaOAuth }: { onGuiaOAuth: () => void }) {
               {TUTORIAL.map(([k, padrao], n) => (
                 <li key={k} className="flex gap-3">
                   <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
-                  <span className={detail}>
-                    {t(`zdcfg.tutorial.${k}`, padrao)}
-                    {k === 'ambiente' && (
-                      <>
-                        {' '}
-                        <button type="button" onClick={onGuiaOAuth}
-                          className="font-bold text-brand-primary dark:text-[color:var(--primary)] underline underline-offset-2">
-                          {t('zdcfg.oauthGuideLink', 'Como configurar o OAuth no Zendesk')}
-                        </button>
-                      </>
-                    )}
-                  </span>
+                  <div className="flex-1 min-w-0">
+                    <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
+                    {k === 'ambiente' && guiaOAuth}
+                  </div>
                 </li>
               ))}
             </ol>

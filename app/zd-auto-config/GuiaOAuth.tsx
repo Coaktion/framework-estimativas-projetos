@@ -2,13 +2,13 @@
 
 /**
  * Guia de configuração do OAuth (Client Credentials) para cadastrar um ambiente
- * Zendesk. Acordeão da lateral, aberto pelo link do tutorial e pelo link do
- * formulário de ambiente; vale para as duas origens (biblioteca e planilha).
+ * Zendesk. Acordeão INTERNO do passo 4 do "Como usar"; o link do formulário de
+ * ambiente abre o "Como usar" com este guia já aberto.
  */
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, KeyRound } from 'lucide-react';
-import { card, cardHead, detail, h2, iconBox, muted } from './ui';
+import { KeyRound } from 'lucide-react';
+import { detail, muted } from './ui';
 
 /** Passos: chave i18n (zdcfg.oauthGuide.*) e texto padrão em português. */
 const PASSOS: [string, string][] = [
@@ -24,30 +24,32 @@ const PASSOS: [string, string][] = [
 
 type Props = { aberto: boolean; onAlternar: () => void };
 
-const GuiaOAuth = forwardRef<HTMLElement, Props>(function GuiaOAuth({ aberto, onAlternar }, ref) {
+const GuiaOAuth = forwardRef<HTMLDivElement, Props>(function GuiaOAuth({ aberto, onAlternar }, ref) {
   const { t } = useTranslation();
   return (
-    <section ref={ref} className={`${card} scroll-mt-6`}>
+    <div ref={ref} className="mt-3 scroll-mt-6 rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] bg-slate-50 dark:bg-[color:var(--bg-input-solid)]">
       <button type="button" aria-expanded={aberto} onClick={onAlternar}
-        className={`${cardHead} w-full text-left ${aberto ? '' : '!border-b-0'}`}>
-        <div className={iconBox}><KeyRound className="w-5 h-5" /></div>
-        <h2 className={`${h2} flex-1`}>{t('zdcfg.oauthGuideTitle', 'Configuração do OAuth')}</h2>
-        <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        className="w-full px-4 py-3 text-left text-label font-bold text-brand-dark dark:text-[color:var(--text-main)] flex items-center gap-2">
+        <span className={`text-brand-primary transition-transform ${aberto ? 'rotate-90' : ''}`}>▸</span>
+        <KeyRound className="w-4 h-4 text-brand-primary dark:text-[color:var(--primary)]" />
+        {t('zdcfg.oauthGuideLink', 'Como configurar o OAuth no Zendesk')}
       </button>
       {aberto && (
-        <div className="p-6 space-y-4">
+        <div className="px-4 pb-4 space-y-3">
           <p className={muted}>{t('zdcfg.oauthGuideIntro', 'Faça uma vez por conta Zendesk. Depois o ambiente fica salvo no Tool Center.')}</p>
-          <ol className="space-y-3">
+          <ol className="space-y-2.5">
             {PASSOS.map(([k, padrao], n) => (
-              <li key={k} className="flex gap-3">
-                <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
-                <span className={detail}>{t(`zdcfg.oauthGuide.${k}`, padrao)}</span>
+              <li key={k} className="flex gap-2.5">
+                <span className="w-5 h-5 shrink-0 rounded-full border border-brand-primary text-brand-primary dark:border-[color:var(--primary)] dark:text-[color:var(--primary)] text-caption font-bold flex items-center justify-center">
+                  {String.fromCharCode(97 + n)}
+                </span>
+                <span className={`${detail} !text-label`}>{t(`zdcfg.oauthGuide.${k}`, padrao)}</span>
               </li>
             ))}
           </ol>
         </div>
       )}
-    </section>
+    </div>
   );
 });
 

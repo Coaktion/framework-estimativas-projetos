@@ -1127,7 +1127,6 @@
     },
     "tutorialTip": "First time using Auto Config? Click here",
     "close": "Close",
-    "oauthGuideTitle": "OAuth setup",
     "oauthGuideIntro": "Do it once per Zendesk account. After that, the environment stays saved in Tool Center.",
     "oauthGuideLink": "How to set up OAuth in Zendesk",
     "oauthGuide": {
