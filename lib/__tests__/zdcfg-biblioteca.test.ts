@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { aplicarCodigo, aplicarRenomeacao, porSegmento } from '../zdcfg/biblioteca';
+import { aplicarCodigo, aplicarRenomeacao, porSegmento, tipoDemo } from '../zdcfg/biblioteca';
 import { casaCodigo } from '../zdcfg/excluir';
 import { optionTag } from '../zdcfg/blueprint';
 import { PASTA_BIBLIOTECA, atualizarManifest, caminhoDemo, carregarBiblioteca } from '../zdcfg/biblioteca-fs';
@@ -39,15 +39,15 @@ function copiaParcial(arquivos: string[]) {
   return { dir, man };
 }
 
-test('biblioteca do repositório: 45 planilhas válidas, 15 segmentos, emojis com U+FE0F intactos', () => {
+test('biblioteca do repositório: 54 planilhas válidas, 18 segmentos, emojis com U+FE0F intactos', () => {
   const logs: string[] = [];
   const est = carregarBiblioteca(PASTA_BIBLIOTECA, (m) => logs.push(m));
   assert.equal(est.versao, 'v5');
   assert.deepEqual(est.invalidas, [], logs.join('\n'));
   assert.deepEqual(est.orfaos, []);
-  assert.equal(est.demos.length, 45);
+  assert.equal(est.demos.length, 54);
   const segs = porSegmento(est.demos);
-  assert.equal(segs.length, 15);
+  assert.equal(segs.length, 18);
   assert.ok(segs.every((s) => s.idiomas.length === 3));
   for (const [id, cp] of [['103', 0x1f6e1], ['108', 0x2708], ['114', 0x1f3db]] as const) {
     const s = segs.find((x) => x.id === id)!;
@@ -270,4 +270,84 @@ test('código escolhido por quem executa: identificador, subdomínio e tag_prefi
   assert.ok(!casaCodigo(`${b.identificador} ${b.grupos[0].nome}`, 114));
   // o original não é alterado
   assert.equal(bp.identificador, '114🏛️');
+});
+
+// ---------------------------------------------------------------- demos internas (116 a 118)
+
+test('biblioteca: 54 planilhas, 18 segmentos; 116 a 118 são internas, as demais externas', () => {
+  const est = carregarBiblioteca();
+  assert.deepEqual(est.invalidas, []);
+  assert.equal(est.demos.length, 54);
+  const segs = porSegmento(est.demos);
+  assert.equal(segs.length, 18);
+  assert.deepEqual(segs.filter((s) => s.tipo === 'interna').map((s) => s.id), ['116', '117', '118']);
+  assert.equal(segs.filter((s) => s.tipo === 'externa').length, 15);
+  // emojis das internas sem o U+FE0F
+  for (const s of segs.filter((x) => x.tipo === 'interna')) assert.equal(Array.from(s.emoji).length, 1, s.id);
+});
+
+test('campo tipo: ausente = externa (manifest antigo); valor desconhecido fica fora do seletor', () => {
+  assert.equal(tipoDemo(undefined), 'externa');
+  assert.equal(tipoDemo('interna'), 'interna');
+  assert.equal(tipoDemo('Interna'), null);
+  const arqs = ['116 - Demo ITSM - pt-br.xlsx', '117 - Demo RH - es.xlsx'];
+  const { dir, man } = copiaParcial(arqs);
+  try {
+    for (const e of man.demos) delete e.tipo;
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(man));
+    let est = carregarBiblioteca(dir);
+    assert.equal(est.demos.length, 2);
+    assert.ok(est.demos.every((d) => d.tipo === 'externa'));
+    man.demos[1].tipo = 'colaborador';
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(man));
+    est = carregarBiblioteca(dir);
+    assert.equal(est.demos.length, 1);
+    assert.match(est.invalidas[0].motivo, /tipo "colaborador" inválido/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('117 es: marca "Demo RR. HH." com o nome exato e subdomínio válido; 116 pt-br e es sem conflito', () => {
+  const rh = lerDemo('117', 'es').bp;
+  assert.equal(rh.marca!.nome, 'Demo RR. HH.');
+  assert.match(rh.marca!.subdominio, /^[a-z0-9-]+$/);
+  const pt = lerDemo('116', 'pt-br').bp;
+  const es = lerDemo('116', 'es').bp;
+  assert.equal(pt.marca!.nome, 'Demo TI');
+  assert.equal(es.marca!.nome, 'Demo TI (es)');
+  assert.notEqual(pt.tag_prefix, es.tag_prefix);
+  assert.notEqual(pt.marca!.subdominio, es.marca!.subdominio);
+});
+
+test('demo interna: artigos só para usuários conectados, com aviso no dry-run', async () => {
+  const { bp } = lerDemo('116', 'pt-br');
+  assert.ok(bp.guide_artigos.length >= 9);
+  assert.ok(bp.guide_artigos.every((a) => a.acesso === 'logado'));
+  const sel = aplicarSelecao(bp, { guide_theme: false, memberships: false } as any);
+  const base = baseDe(sel);
+  const rodar = async (aplicar: boolean) => {
+    const logs: string[] = [];
+    const r = await executar({
+      bp: sel, aplicar, forcar: false, temaArquivo: null,
+      origem: { tipo: 'library', id: '116', idioma: 'pt-br', sha256: 'abc' },
+      log: (m) => logs.push(m), cancelado: () => false,
+      aguardarHelpCenter: async () => {}, chamarRollback: async () => ({ logs: [], resultados: [] }),
+      decidirCoexistencia: async () => 'abortar', decidirLocale: async () => 'pular',
+      chamar: async (passo, ctx) => {
+        const c = new ZendeskClient({ auth: 'token', subdomain: 'acme', email: 'e', token: 't' }, !aplicar, ctx.fakeId, ctx.guideSub || undefined);
+        try { return { ok: true, ...(await executarPasso(passo, base, ctx, c, '')) }; } catch (e) { return { ok: false, erro: String((e as Error).message) }; }
+      },
+    });
+    return { r, logs };
+  };
+  const fake = new ZendeskFake(estadoVazio(), 100).instalar();
+  try {
+    const seco = await rodar(false);
+    assert.ok(seco.logs.some((l) => /artigo\(s\) desta demo são visíveis só para usuários logados.*usuário final/.test(l)), seco.logs.join('\n'));
+    const real = await rodar(true);
+    assert.notEqual(real.r.status, 'abortado', real.logs.join('\n'));
+    const artigos = fake.posts.filter((p) => p.path.endsWith('/articles.json')).map((p) => p.body.article);
+    const doCliente = artigos.filter((a) => sel.guide_artigos.some((g) => g.titulo === a.title));
+    assert.equal(doCliente.length, sel.guide_artigos.length, real.logs.join('\n'));
+    assert.ok(doCliente.every((a) => a.user_segment_id === 360));
+  } finally { fake.desinstalar(); }
 });

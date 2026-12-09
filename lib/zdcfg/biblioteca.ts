@@ -29,9 +29,21 @@ export const ABAS_OBRIGATORIAS_V5 = [
 ];
 
 type PorIdioma = Record<IdiomaDemo, string>;
+
+/** Público da demo: atendimento ao cliente (externa) ou ao colaborador (interna). */
+export const TIPOS_DEMO = ['externa', 'interna'] as const;
+export type TipoDemo = (typeof TIPOS_DEMO)[number];
+/** Manifest antigo, sem o campo: a demo é externa. Valor desconhecido: null (recusar). */
+export function tipoDemo(v: unknown): TipoDemo | null {
+  if (v === undefined || v === null || v === '') return 'externa';
+  return (TIPOS_DEMO as readonly string[]).includes(String(v)) ? (v as TipoDemo) : null;
+}
+
 export type EntradaManifest = {
   id: string;
   emoji: string;
+  /** Ausente nos manifests antigos (= externa); depois de carregada a demo sempre tem. */
+  tipo?: TipoDemo;
   segmento: PorIdioma;
   idioma: IdiomaDemo;
   arquivo: string;
@@ -52,7 +64,7 @@ export type Renomeacao = {
 };
 
 /** Demo válida, como a tela e a CLI recebem. */
-export type DemoBiblioteca = EntradaManifest & { sha256: string; renomear: Renomeacao };
+export type DemoBiblioteca = EntradaManifest & { tipo: TipoDemo; sha256: string; renomear: Renomeacao };
 export type Invalida = { arquivo: string; id?: string; idioma?: string; motivo: string };
 export type EstadoBiblioteca = { versao: string; demos: DemoBiblioteca[]; invalidas: Invalida[]; orfaos: string[] };
 
@@ -126,9 +138,9 @@ export const totalRenomeados = (r: Renomeacao) =>
 
 /** Agrupa as demos válidas por segmento (id), com os idiomas disponíveis. */
 export function porSegmento(demos: DemoBiblioteca[]) {
-  const m = new Map<string, { id: string; emoji: string; segmento: PorIdioma; dor_principal: PorIdioma; cena_principal: PorIdioma; idiomas: DemoBiblioteca[] }>();
+  const m = new Map<string, { id: string; emoji: string; tipo: TipoDemo; segmento: PorIdioma; dor_principal: PorIdioma; cena_principal: PorIdioma; idiomas: DemoBiblioteca[] }>();
   for (const d of demos) {
-    const x = m.get(d.id) ?? { id: d.id, emoji: d.emoji, segmento: d.segmento, dor_principal: d.dor_principal, cena_principal: d.cena_principal, idiomas: [] };
+    const x = m.get(d.id) ?? { id: d.id, emoji: d.emoji, tipo: d.tipo, segmento: d.segmento, dor_principal: d.dor_principal, cena_principal: d.cena_principal, idiomas: [] };
     x.idiomas.push(d);
     m.set(d.id, x);
   }
@@ -136,7 +148,7 @@ export function porSegmento(demos: DemoBiblioteca[]) {
 }
 
 /**
- * Código da demo escolhido por quem executa (a biblioteca só SUGERE 101..115).
+ * Código da demo escolhido por quem executa (a biblioteca só SUGERE 101..118).
  * Troca o número do identificador (o emoji fica), o número do subdomínio da
  * marca (zddemo<código><nnn>) e, se o código for diferente do sugerido, o
  * tag_prefix (varejo_pt -> varejo201_pt), para duas cópias da mesma demo no

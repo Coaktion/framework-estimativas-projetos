@@ -1,7 +1,7 @@
 /**
  * CLI da biblioteca de demos do ZD Auto Config.
  *
- *   npm run zdcfg:library -- --list-library
+ *   npm run zdcfg:library -- --list-library [--tipo interna|externa]
  *   npm run zdcfg:library -- --library 109 --lang es [--code 209]  (carrega e mostra a prévia)
  *   npm run zdcfg:library -- --export-library 109 --lang es --out ./saida
  *   npm run zdcfg:library -- --verify-library                 (CI: sai com 1 se houver erro)
@@ -15,7 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join, resolve } from 'path';
 import type { Blueprint } from '../lib/zdcfg/blueprint';
 import {
-  type DemoBiblioteca, IDIOMAS, abasFaltando, aplicarCodigo, aplicarRenomeacao, porSegmento, totalRenomeados,
+  type DemoBiblioteca, IDIOMAS, TIPOS_DEMO, abasFaltando, aplicarCodigo, aplicarRenomeacao, porSegmento, totalRenomeados,
 } from '../lib/zdcfg/biblioteca';
 import { PASTA_BIBLIOTECA, atualizarManifest, caminhoDemo, carregarBiblioteca, sha256 } from '../lib/zdcfg/biblioteca-fs';
 import { validarCodigo } from '../lib/zdcfg/excluir';
@@ -81,8 +81,15 @@ function main(): number {
 
   if (tem('--list-library')) {
     logs.forEach((l) => console.error(l));
+    const tipo = val('--tipo');
+    if (tem('--tipo') && !(TIPOS_DEMO as readonly string[]).includes(String(tipo))) {
+      console.error(`--tipo: use ${TIPOS_DEMO.join(' ou ')}.`);
+      return 2;
+    }
+    console.log('id\temoji\ttipo\tsegmento\tidiomas');
     for (const s of porSegmento(est.demos)) {
-      console.log(`${s.id}\t${s.emoji}\t${s.segmento['pt-br']}\t${s.idiomas.map((d) => d.idioma).join(', ')}`);
+      if (tipo && s.tipo !== tipo) continue;
+      console.log(`${s.id}\t${s.emoji}\t${s.tipo}\t${s.segmento['pt-br']}\t${s.idiomas.map((d) => d.idioma).join(', ')}`);
     }
     return 0;
   }

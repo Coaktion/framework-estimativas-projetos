@@ -733,6 +733,10 @@ export async function executarPasso(
     // ------------------------------------------------------------ guide
     case 'guide_setup': {
       const idi = base.idioma;
+      if (passo.logados) {
+        log(`ATENÇÃO: ${passo.logados} artigo(s) desta demo são visíveis só para usuários logados. `
+          + 'Para mostrá-los na demo, entre no Help Center com um usuário final.');
+      }
       let loc: string = idi;
       let segs: Record<string, number> = { logado: 90, staff: 91 };
       let perm: number | null = 80;
@@ -830,6 +834,9 @@ export async function executarPasso(
           const ex = ((await c.get(`/help_center/${g.loc}/sections/${sid}/articles.json?per_page=100`)).articles || []).find((x: any) => x.title === titulo);
           if (ex) { log(`artigo: ${titulo} já existe; mantido`); return out(); }
         } catch (e) { relancar(e); }
+      }
+      if (!guia && a.acesso === 'logado' && (seg === undefined || seg === null)) {
+        log(`ATENÇÃO: artigo '${titulo}': segmento "usuários conectados" não encontrado no Guide; o artigo fica visível para todos`);
       }
       const art: any = { title: titulo, body: a.corpo, locale: g.loc, draft: false };
       if (seg !== undefined && seg !== null) art.user_segment_id = seg;

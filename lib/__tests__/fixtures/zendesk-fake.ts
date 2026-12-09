@@ -154,6 +154,23 @@ export class ZendeskFake {
     if (path === '/help_center/locales.json') {
       return e.locales ? this.resp(200, { locales: e.locales, default_locale: e.locales[0] }) : this.resp(404, { error: 'sem Help Center' });
     }
+    // Help Center: segmentos embutidos, grupo de permissão e criação de categoria/seção/artigo
+    if (path === '/help_center/user_segments.json') {
+      return this.resp(200, { user_segments: [
+        { id: 360, name: 'Usuários conectados', user_type: 'signed_in_users', built_in: true },
+        { id: 361, name: 'Agentes e administradores', user_type: 'staff', built_in: true },
+      ] });
+    }
+    if (path === '/guide/permission_groups.json') return this.resp(200, { permission_groups: [{ id: 50, name: 'Admins', built_in: true }] });
+    const hc = /^\/help_center\/[^/]+\/(?:categories|sections)(?:\/\d+\/(sections|articles))?(\.json)?$/.exec(path)
+      ?? /^\/help_center\/[^/]+\/(categories)\.json$/.exec(path);
+    if (hc && method === 'GET') return this.resp(200, { categories: [], sections: [], articles: [] });
+    if (hc && method === 'POST') {
+      const corpo = JSON.parse(init.body || '{}');
+      this.posts.push({ path, body: corpo });
+      const um = path.endsWith('/articles.json') ? 'article' : path.endsWith('/sections.json') ? 'section' : 'category';
+      return this.resp(201, { [um]: { ...(corpo[um] || {}), id: ++this.proxId } });
+    }
 
     // categorias de gatilho: paginação por cursor
     if (path === '/trigger_categories' && method === 'GET') {

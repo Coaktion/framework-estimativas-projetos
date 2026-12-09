@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowDown, CheckCircle2, Download, Loader2, Search, Settings2 } from 'lucide-react';
 import {
-  type DemoBiblioteca, type EstadoBiblioteca, type IdiomaDemo, IDIOMAS, aplicarCodigo, aplicarRenomeacao, porSegmento,
+  type DemoBiblioteca, type EstadoBiblioteca, type IdiomaDemo, type TipoDemo, IDIOMAS, aplicarCodigo, aplicarRenomeacao, porSegmento,
 } from '@/lib/zdcfg/biblioteca';
 import { validarCodigo } from '@/lib/zdcfg/excluir';
 import type { Blueprint } from '@/lib/zdcfg/blueprint';
@@ -45,6 +45,7 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
   const [est, setEst] = useState<EstadoBiblioteca | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState<'todas' | TipoDemo>('todas');
   const [segId, setSegId] = useState<string | null>(null);
   const [idioma, setIdioma] = useState<IdiomaDemo | null>(null);
   const [codigo, setCodigo] = useState('');
@@ -66,9 +67,10 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
   const segmentos = useMemo(() => porSegmento(est?.demos ?? []), [est]);
   const visiveis = useMemo(() => {
     const q = semAcento(busca.trim());
-    if (!q) return segmentos;
-    return segmentos.filter((s) => IDIOMAS.some((l) => semAcento(s.segmento[l] || '').includes(q)) || s.id.includes(q));
-  }, [segmentos, busca]);
+    const doTipo = filtroTipo === 'todas' ? segmentos : segmentos.filter((s) => s.tipo === filtroTipo);
+    if (!q) return doTipo;
+    return doTipo.filter((s) => IDIOMAS.some((l) => semAcento(s.segmento[l] || '').includes(q)) || s.id.includes(q));
+  }, [segmentos, busca, filtroTipo]);
   const seg = segmentos.find((s) => s.id === segId) ?? null;
   const demo = seg && idioma ? seg.idiomas.find((d) => d.idioma === idioma) ?? null : null;
 
@@ -206,6 +208,19 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
           placeholder={t('zdcfg.libSearch', 'Buscar segmento')} />
       </div>
 
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('zdcfg.libFilterLabel', 'Tipo de atendimento')}>
+        {([
+          ['todas', t('zdcfg.libFilterAll', 'Todas')],
+          ['externa', t('zdcfg.libFilterExternal', 'Atendimento ao cliente')],
+          ['interna', t('zdcfg.libFilterInternal', 'Atendimento interno')],
+        ] as const).map(([v, rotulo]) => (
+          <button key={v} type="button" aria-pressed={filtroTipo === v} onClick={() => setFiltroTipo(v)}
+            className={filtroTipo === v ? btnPrimary : btnGhost}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+
       {!segmentos.length && <p className={muted}>{t('zdcfg.libEmpty', 'Nenhuma demo válida na biblioteca.')}</p>}
 
       <div className="grid sm:grid-cols-2 2xl:grid-cols-3 gap-3">
@@ -217,7 +232,12 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
             <div className="flex items-center gap-2">
               <span className="text-2xl leading-none" style={FONTE_EMOJI}>{s.emoji}</span>
               <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)]">{s.segmento[ui] || s.segmento['pt-br']}</span>
-              <span className={`${muted} ml-auto`}>{s.id}</span>
+              {s.tipo === 'interna' && (
+                <span className="ml-auto shrink-0 rounded-full border border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300 px-2 py-0.5 text-caption font-bold">
+                  {t('zdcfg.libInternalBadge', 'Interna')}
+                </span>
+              )}
+              <span className={`${muted} ${s.tipo === 'interna' ? '' : 'ml-auto'}`}>{s.id}</span>
             </div>
             <p className={`${muted} mt-2`}>{s.dor_principal[ui] || s.dor_principal['pt-br']}</p>
             <p className="text-label text-slate-400 dark:text-[color:var(--text-muted)] mt-1 italic">{s.cena_principal[ui] || s.cena_principal['pt-br']}</p>

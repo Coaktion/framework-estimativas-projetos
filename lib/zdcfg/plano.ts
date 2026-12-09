@@ -86,7 +86,7 @@ export type Passo =
   | { tipo: 'view'; view: View }
   | { tipo: 'view_caso_uso'; view: UseCaseView }
   | { tipo: 'macro'; macro: Macro }
-  | { tipo: 'guide_setup'; exigirLocale?: boolean }
+  | { tipo: 'guide_setup'; exigirLocale?: boolean; /** artigos com Acesso = logado (aviso no início do Guide) */ logados?: number }
   | { tipo: 'section'; titulo: string }
   | { tipo: 'article'; artigo: GuideArticle }
   | { tipo: 'guia_section' }
@@ -188,7 +188,10 @@ export function modulos(bp: Blueprint, temaArquivo: string | null): Modulo[] {
       nome: 'guide',
       passos: temGuide
         ? [
-          { tipo: 'guide_setup', exigirLocale: true } as Passo,
+          {
+            tipo: 'guide_setup', exigirLocale: true,
+            logados: bp.guide_artigos.filter((a) => a.criar !== false && a.acesso === 'logado').length,
+          } as Passo,
           ...bp.guide_secoes.map((s) => ({ tipo: 'section', titulo: s.titulo }) as Passo),
           ...bp.guide_artigos.map((artigo) => ({ tipo: 'article', artigo }) as Passo),
           ...(g && g.criar ? [{ tipo: 'guia_section' } as Passo, { tipo: 'guia_article', artigo: g } as Passo] : []),

@@ -9,7 +9,7 @@ import { join } from 'path';
 import type { Blueprint } from './blueprint';
 import {
   type DemoBiblioteca, type EntradaManifest, type EstadoBiblioteca, type IdiomaDemo, type Invalida, type Manifest,
-  IDIOMAS, VERSOES_SUPORTADAS, calcularRenomeacao, chaveDemo, nfc, validarDemo,
+  IDIOMAS, TIPOS_DEMO, VERSOES_SUPORTADAS, calcularRenomeacao, chaveDemo, nfc, tipoDemo, validarDemo,
 } from './biblioteca';
 import { type Aba, planilhaParaBlueprint } from './planilha';
 import { lerXlsx } from './xlsx';
@@ -60,6 +60,8 @@ export function carregarBiblioteca(dir = PASTA_BIBLIOTECA, log: (m: string) => v
       recusar({ ...base, motivo: 'entrada do manifest sem id, emoji ou com idioma inválido' });
       continue;
     }
+    const tipo = tipoDemo(e.tipo);
+    if (!tipo) { recusar({ ...base, motivo: `tipo "${e.tipo}" inválido (aceitos: ${TIPOS_DEMO.join(', ')})` }); continue; }
     const k = chaveDemo(e.id, e.idioma);
     if (vistos.has(k)) { recusar({ ...base, motivo: `entrada duplicada para ${e.id} ${e.idioma}` }); continue; }
     vistos.add(k);
@@ -81,7 +83,7 @@ export function carregarBiblioteca(dir = PASTA_BIBLIOTECA, log: (m: string) => v
     }
     const erros = validarDemo(e, abas, bp);
     if (erros.length) { recusar({ ...base, motivo: erros.join('; ') }); continue; }
-    lidos.push({ e: { ...e, arquivo }, bp, sha });
+    lidos.push({ e: { ...e, tipo, arquivo }, bp, sha });
   }
 
   for (const f of naPasta) {
@@ -90,7 +92,7 @@ export function carregarBiblioteca(dir = PASTA_BIBLIOTECA, log: (m: string) => v
 
   for (const { e, bp, sha } of lidos) {
     const irmaos = lidos.filter((x) => x.e.id === e.id && x.e.idioma !== e.idioma).map((x) => x.bp);
-    const demo: DemoBiblioteca = { ...e, sha256: sha, renomear: calcularRenomeacao(e.idioma as IdiomaDemo, bp, irmaos) };
+    const demo: DemoBiblioteca = { ...e, tipo: e.tipo ?? 'externa', sha256: sha, renomear: calcularRenomeacao(e.idioma as IdiomaDemo, bp, irmaos) };
     estado.demos.push(demo);
   }
   estado.demos.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }) || IDIOMAS.indexOf(a.idioma) - IDIOMAS.indexOf(b.idioma));

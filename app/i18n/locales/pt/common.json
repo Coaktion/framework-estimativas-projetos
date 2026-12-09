@@ -1138,7 +1138,12 @@
       "credenciais": "Cole o Client ID e o Client Secret. Marque \"Compartilhar com o time\" se outras pessoas forem usar o ambiente. Salve.",
       "permissoes": "O acesso usa leitura e escrita e age com as permissões de administrador: a demo cria marca, grupos, campos, gatilhos, macros e Help Center.",
       "segredo": "Perdeu ou vazou o segredo? Gere um novo no mesmo cliente OAuth do Zendesk e edite o ambiente no Tool Center com o segredo novo."
-    }
+    },
+    "libFilterLabel": "Tipo de atendimento",
+    "libFilterAll": "Todas",
+    "libFilterExternal": "Atendimento ao cliente",
+    "libFilterInternal": "Atendimento interno",
+    "libInternalBadge": "Interna"
   },
   "psops": {
     "subtitulo": "Novidades do Zendesk viram backlog de demo, estimativa e escopo",

@@ -1138,7 +1138,12 @@
       "credenciais": "Paste the Client ID and the Client Secret. Check \"Share with the team\" if other people will use the environment. Save.",
       "permissoes": "Access uses read and write and acts with administrator permissions: the demo creates a brand, groups, fields, triggers, macros and a Help Center.",
       "segredo": "Lost or leaked the secret? Generate a new one in the same Zendesk OAuth client and edit the environment in Tool Center with the new secret."
-    }
+    },
+    "libFilterLabel": "Service type",
+    "libFilterAll": "All",
+    "libFilterExternal": "Customer service",
+    "libFilterInternal": "Internal service",
+    "libInternalBadge": "Internal"
   },
   "psops": {
     "subtitulo": "Zendesk announcements turned into backlog for demo, estimates and scope",

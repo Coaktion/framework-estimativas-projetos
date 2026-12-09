@@ -4,6 +4,7 @@
   {
    "id": "101",
    "emoji": "🛒",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Varejo e E-commerce",
     "en-us": "Retail and E-commerce",
@@ -27,6 +28,7 @@
   {
    "id": "101",
    "emoji": "🛒",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Varejo e E-commerce",
     "en-us": "Retail and E-commerce",
@@ -50,6 +52,7 @@
   {
    "id": "101",
    "emoji": "🛒",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Varejo e E-commerce",
     "en-us": "Retail and E-commerce",
@@ -73,6 +76,7 @@
   {
    "id": "102",
    "emoji": "💳",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Bancos e Fintechs",
     "en-us": "Banking and Fintech",
@@ -96,6 +100,7 @@
   {
    "id": "102",
    "emoji": "💳",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Bancos e Fintechs",
     "en-us": "Banking and Fintech",
@@ -119,6 +124,7 @@
   {
    "id": "102",
    "emoji": "💳",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Bancos e Fintechs",
     "en-us": "Banking and Fintech",
@@ -142,6 +148,7 @@
   {
    "id": "103",
    "emoji": "🛡️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Seguros",
     "en-us": "Insurance",
@@ -165,6 +172,7 @@
   {
    "id": "103",
    "emoji": "🛡️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Seguros",
     "en-us": "Insurance",
@@ -188,6 +196,7 @@
   {
    "id": "103",
    "emoji": "🛡️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Seguros",
     "en-us": "Insurance",
@@ -211,6 +220,7 @@
   {
    "id": "104",
    "emoji": "📱",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Telecom",
     "en-us": "Telecom",
@@ -234,6 +244,7 @@
   {
    "id": "104",
    "emoji": "📱",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Telecom",
     "en-us": "Telecom",
@@ -257,6 +268,7 @@
   {
    "id": "104",
    "emoji": "📱",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Telecom",
     "en-us": "Telecom",
@@ -280,6 +292,7 @@
   {
    "id": "105",
    "emoji": "⚡",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Energia e Utilities",
     "en-us": "Energy and Utilities",
@@ -303,6 +316,7 @@
   {
    "id": "105",
    "emoji": "⚡",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Energia e Utilities",
     "en-us": "Energy and Utilities",
@@ -326,6 +340,7 @@
   {
    "id": "105",
    "emoji": "⚡",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Energia e Utilities",
     "en-us": "Energy and Utilities",
@@ -349,6 +364,7 @@
   {
    "id": "106",
    "emoji": "🩺",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Saúde",
     "en-us": "Healthcare",
@@ -372,6 +388,7 @@
   {
    "id": "106",
    "emoji": "🩺",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Saúde",
     "en-us": "Healthcare",
@@ -395,6 +412,7 @@
   {
    "id": "106",
    "emoji": "🩺",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Saúde",
     "en-us": "Healthcare",
@@ -418,6 +436,7 @@
   {
    "id": "107",
    "emoji": "🎓",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Educação",
     "en-us": "Education",
@@ -441,6 +460,7 @@
   {
    "id": "107",
    "emoji": "🎓",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Educação",
     "en-us": "Education",
@@ -464,6 +484,7 @@
   {
    "id": "107",
    "emoji": "🎓",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Educação",
     "en-us": "Education",
@@ -487,6 +508,7 @@
   {
    "id": "108",
    "emoji": "✈️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Viagens e Hotelaria",
     "en-us": "Travel and Hospitality",
@@ -510,6 +532,7 @@
   {
    "id": "108",
    "emoji": "✈️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Viagens e Hotelaria",
     "en-us": "Travel and Hospitality",
@@ -533,6 +556,7 @@
   {
    "id": "108",
    "emoji": "✈️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Viagens e Hotelaria",
     "en-us": "Travel and Hospitality",
@@ -556,6 +580,7 @@
   {
    "id": "109",
    "emoji": "🚚",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Logística e Transporte",
     "en-us": "Logistics and Transportation",
@@ -579,6 +604,7 @@
   {
    "id": "109",
    "emoji": "🚚",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Logística e Transporte",
     "en-us": "Logistics and Transportation",
@@ -602,6 +628,7 @@
   {
    "id": "109",
    "emoji": "🚚",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Logística e Transporte",
     "en-us": "Logistics and Transportation",
@@ -625,6 +652,7 @@
   {
    "id": "110",
    "emoji": "💻",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "SaaS e Tecnologia",
     "en-us": "SaaS and Technology",
@@ -648,6 +676,7 @@
   {
    "id": "110",
    "emoji": "💻",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "SaaS e Tecnologia",
     "en-us": "SaaS and Technology",
@@ -671,6 +700,7 @@
   {
    "id": "110",
    "emoji": "💻",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "SaaS e Tecnologia",
     "en-us": "SaaS and Technology",
@@ -694,6 +724,7 @@
   {
    "id": "111",
    "emoji": "🎮",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Games e Mídia",
     "en-us": "Games and Media",
@@ -717,6 +748,7 @@
   {
    "id": "111",
    "emoji": "🎮",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Games e Mídia",
     "en-us": "Games and Media",
@@ -740,6 +772,7 @@
   {
    "id": "111",
    "emoji": "🎮",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Games e Mídia",
     "en-us": "Games and Media",
@@ -763,6 +796,7 @@
   {
    "id": "112",
    "emoji": "🏠",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Imobiliário",
     "en-us": "Real Estate",
@@ -786,6 +820,7 @@
   {
    "id": "112",
    "emoji": "🏠",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Imobiliário",
     "en-us": "Real Estate",
@@ -809,6 +844,7 @@
   {
    "id": "112",
    "emoji": "🏠",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Imobiliário",
     "en-us": "Real Estate",
@@ -832,6 +868,7 @@
   {
    "id": "113",
    "emoji": "🚗",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Automotivo",
     "en-us": "Automotive",
@@ -855,6 +892,7 @@
   {
    "id": "113",
    "emoji": "🚗",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Automotivo",
     "en-us": "Automotive",
@@ -878,6 +916,7 @@
   {
    "id": "113",
    "emoji": "🚗",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Automotivo",
     "en-us": "Automotive",
@@ -901,6 +940,7 @@
   {
    "id": "114",
    "emoji": "🏛️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Setor Público",
     "en-us": "Public Sector",
@@ -924,6 +964,7 @@
   {
    "id": "114",
    "emoji": "🏛️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Setor Público",
     "en-us": "Public Sector",
@@ -947,6 +988,7 @@
   {
    "id": "114",
    "emoji": "🏛️",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Setor Público",
     "en-us": "Public Sector",
@@ -970,6 +1012,7 @@
   {
    "id": "115",
    "emoji": "🏭",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Indústria B2B",
     "en-us": "B2B Manufacturing",
@@ -993,6 +1036,7 @@
   {
    "id": "115",
    "emoji": "🏭",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Indústria B2B",
     "en-us": "B2B Manufacturing",
@@ -1016,6 +1060,7 @@
   {
    "id": "115",
    "emoji": "🏭",
+   "tipo": "externa",
    "segmento": {
     "pt-br": "Indústria B2B",
     "en-us": "B2B Manufacturing",
@@ -1035,6 +1080,222 @@
    },
    "atualizado_em": "2026-12-08",
    "sha256": "642e58a3be0963c3d4fbd0454e70b382c698acb779b7bdd9a97676fc6dc9d049"
+  },
+  {
+   "id": "116",
+   "emoji": "🧰",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "ITSM e Service Desk",
+    "en-us": "ITSM and Service Desk",
+    "es": "ITSM y Mesa de Servicio"
+   },
+   "idioma": "pt-br",
+   "arquivo": "116 - Demo ITSM - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Senhas, incidentes e acessos",
+    "en-us": "Passwords, incidents and access",
+    "es": "Contraseñas, incidentes y accesos"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de incidente + Copilot de incidente grave",
+    "en-us": "Incident triage AI Agent + major incident Copilot",
+    "es": "AI Agent de triaje de incidentes + Copilot de incidente mayor"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "2753fd0d856bee6448e7b5c18c1698dfa769d72191b90307a925aad60eb362aa"
+  },
+  {
+   "id": "116",
+   "emoji": "🧰",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "ITSM e Service Desk",
+    "en-us": "ITSM and Service Desk",
+    "es": "ITSM y Mesa de Servicio"
+   },
+   "idioma": "en-us",
+   "arquivo": "116 - Demo ITSM - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Senhas, incidentes e acessos",
+    "en-us": "Passwords, incidents and access",
+    "es": "Contraseñas, incidentes y accesos"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de incidente + Copilot de incidente grave",
+    "en-us": "Incident triage AI Agent + major incident Copilot",
+    "es": "AI Agent de triaje de incidentes + Copilot de incidente mayor"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "6fbbb2e6841274f796656da9967767638c87e71e8a70611f901aa930632f4a2c"
+  },
+  {
+   "id": "116",
+   "emoji": "🧰",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "ITSM e Service Desk",
+    "en-us": "ITSM and Service Desk",
+    "es": "ITSM y Mesa de Servicio"
+   },
+   "idioma": "es",
+   "arquivo": "116 - Demo ITSM - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Senhas, incidentes e acessos",
+    "en-us": "Passwords, incidents and access",
+    "es": "Contraseñas, incidentes y accesos"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de incidente + Copilot de incidente grave",
+    "en-us": "Incident triage AI Agent + major incident Copilot",
+    "es": "AI Agent de triaje de incidentes + Copilot de incidente mayor"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "9273d0bc3175e68fad5897b92791f8ed8029991cd662f18a9b6f89f5d47e0bb9"
+  },
+  {
+   "id": "117",
+   "emoji": "👥",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "RH e Gente",
+    "en-us": "Human Resources",
+    "es": "Recursos Humanos"
+   },
+   "idioma": "pt-br",
+   "arquivo": "117 - Demo RH - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Folha, férias e benefícios",
+    "en-us": "Payroll, vacation and benefits",
+    "es": "Nómina, vacaciones y beneficios"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de divergência na folha + Copilot de folha",
+    "en-us": "Payroll discrepancy AI Agent + payroll Copilot",
+    "es": "AI Agent de diferencias en la nómina + Copilot de nómina"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "d433252f99742cb8938cae27e07eeeaa8d32b31bd6ccf4085c379a00e8e07272"
+  },
+  {
+   "id": "117",
+   "emoji": "👥",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "RH e Gente",
+    "en-us": "Human Resources",
+    "es": "Recursos Humanos"
+   },
+   "idioma": "en-us",
+   "arquivo": "117 - Demo RH - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Folha, férias e benefícios",
+    "en-us": "Payroll, vacation and benefits",
+    "es": "Nómina, vacaciones y beneficios"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de divergência na folha + Copilot de folha",
+    "en-us": "Payroll discrepancy AI Agent + payroll Copilot",
+    "es": "AI Agent de diferencias en la nómina + Copilot de nómina"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "4f185edffe4f7a4b723105dd3ab83f9844bc7b051a14aa2df85e8e05d13e1a6d"
+  },
+  {
+   "id": "117",
+   "emoji": "👥",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "RH e Gente",
+    "en-us": "Human Resources",
+    "es": "Recursos Humanos"
+   },
+   "idioma": "es",
+   "arquivo": "117 - Demo RH - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Folha, férias e benefícios",
+    "en-us": "Payroll, vacation and benefits",
+    "es": "Nómina, vacaciones y beneficios"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de divergência na folha + Copilot de folha",
+    "en-us": "Payroll discrepancy AI Agent + payroll Copilot",
+    "es": "AI Agent de diferencias en la nómina + Copilot de nómina"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "d9941078d3509cad9b08c2b2210a1be85f57ea8fba7c6e663f2e338800171f31"
+  },
+  {
+   "id": "118",
+   "emoji": "🏢",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "CSC e Facilities",
+    "en-us": "Shared Services and Facilities",
+    "es": "Servicios Compartidos y Facilities"
+   },
+   "idioma": "pt-br",
+   "arquivo": "118 - Demo CSC - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Pagamentos, reembolsos e manutenção predial",
+    "en-us": "Payments, reimbursements and building maintenance",
+    "es": "Pagos, reintegros y mantenimiento edilicio"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de manutenção predial + Copilot de emergência",
+    "en-us": "Building maintenance AI Agent + emergency Copilot",
+    "es": "AI Agent de mantenimiento edilicio + Copilot de emergencias"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "f6ac32f1b36cd1f80a1616921880dad7dd1d6b2e1817a90d922005eec2539dec"
+  },
+  {
+   "id": "118",
+   "emoji": "🏢",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "CSC e Facilities",
+    "en-us": "Shared Services and Facilities",
+    "es": "Servicios Compartidos y Facilities"
+   },
+   "idioma": "en-us",
+   "arquivo": "118 - Demo CSC - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Pagamentos, reembolsos e manutenção predial",
+    "en-us": "Payments, reimbursements and building maintenance",
+    "es": "Pagos, reintegros y mantenimiento edilicio"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de manutenção predial + Copilot de emergência",
+    "en-us": "Building maintenance AI Agent + emergency Copilot",
+    "es": "AI Agent de mantenimiento edilicio + Copilot de emergencias"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "86138dbd02d55cd0d78ade88cac072dfbeda0f0b666407abf9757281ec4a6db9"
+  },
+  {
+   "id": "118",
+   "emoji": "🏢",
+   "tipo": "interna",
+   "segmento": {
+    "pt-br": "CSC e Facilities",
+    "en-us": "Shared Services and Facilities",
+    "es": "Servicios Compartidos y Facilities"
+   },
+   "idioma": "es",
+   "arquivo": "118 - Demo CSC - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Pagamentos, reembolsos e manutenção predial",
+    "en-us": "Payments, reimbursements and building maintenance",
+    "es": "Pagos, reintegros y mantenimiento edilicio"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de manutenção predial + Copilot de emergência",
+    "en-us": "Building maintenance AI Agent + emergency Copilot",
+    "es": "AI Agent de mantenimiento edilicio + Copilot de emergencias"
+   },
+   "atualizado_em": "2026-12-09",
+   "sha256": "0b95b07c669405bd7e5cf5a250a4808deddb17c2c4288a2619c7e7432f420bba"
   }
  ]
 }
