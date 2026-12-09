@@ -1,5 +1,5 @@
 /**
- * Região do projeto: Brasil leva um buffer (% do Admin, padrão 10%) sobre o
+ * Região do projeto: LATAM BR leva um buffer (% do Admin, padrão 10%) sobre o
  * total de horas do projeto inteiro, numa linha própria. Outras regiões e
  * versões sem região não mudam nada.
  */
@@ -32,9 +32,10 @@ const est = (data: Record<string, any>, variables = catalog.variables) =>
 test('região: normalização e percentual', () => {
   assert.equal(normalizeRegion('br'), 'BR');
   assert.equal(normalizeRegion('xx'), null);
+  assert.equal(normalizeRegion('emea'), 'EMEA');
   assert.equal(adminRegionBufferPct([]), 10);
   assert.equal(adminRegionBufferPct([{ key: REGION_BUFFER_VARIABLE, value: '12.5' }]), 12.5);
-  assert.equal(regionBufferPct('NA', 10, []), 0);
+  assert.equal(regionBufferPct('AMER', 10, []), 0);
   assert.equal(regionBufferPct(null, 10, []), 0);
   // % gravado na versão vale mais que o do Admin (mudar o Admin não mexe nas salvas).
   assert.equal(regionBufferPct('BR', 8, [{ key: REGION_BUFFER_VARIABLE, value: '15' }]), 8);
@@ -46,7 +47,7 @@ test('buffer Brasil: % sobre o total do projeto inteiro, somado ao total geral',
   assert.equal(base.bufferVal, 0);
   assert.equal(base.grandTotal, base.totalBeforeBuffer);
 
-  const outra = est(logosData({ [REGION_KEY]: 'EU' }));
+  const outra = est(logosData({ [REGION_KEY]: 'EMEA' }));
   assert.equal(outra.grandTotal, base.grandTotal);
 
   const br = est(logosData({ [REGION_KEY]: 'BR', [REGION_BUFFER_PCT_KEY]: 10 }));
@@ -78,7 +79,7 @@ test('prompt: linha do buffer só para o Brasil; sem região, prompt igual ao de
   assert.ok(!plain.includes('Buffer de região'));
   assert.ok(!plain.includes('Região do projeto'));
   const br = args(logosData({ [REGION_KEY]: 'BR', [REGION_BUFFER_PCT_KEY]: 10 }), 'BR');
-  assert.ok(br.includes('Região do projeto: Brasil'));
+  assert.ok(br.includes('Região do projeto: LATAM BR'));
   assert.match(br, /Buffer de região Brasil \(10%\)/);
   assert.ok(br.includes('Total antes do buffer'));
 });
@@ -88,7 +89,7 @@ test('MCP: versão nova grava região BR e o % do Admin; outra região sem buffe
   const br = buildVersionData({ ...catalog, variables: [...catalog.variables, { key: REGION_BUFFER_VARIABLE, value: '10' }] }, content);
   assert.equal(br.data[REGION_KEY], 'BR');
   assert.equal(br.data[REGION_BUFFER_PCT_KEY], 10);
-  const na = buildVersionData(catalog, { ...content, region: 'NA' });
-  assert.equal(na.data[REGION_KEY], 'NA');
+  const na = buildVersionData(catalog, { ...content, region: 'MX' });
+  assert.equal(na.data[REGION_KEY], 'MX');
   assert.equal(na.data[REGION_BUFFER_PCT_KEY], null);
 });

@@ -13,7 +13,8 @@
  *                         altera o total das já salvas.
  */
 
-export const PROJECT_REGIONS = ['BR', 'LATAM', 'NA', 'EU', 'OTHER'] as const;
+/** LATAM BR (com buffer), LATAM MX, AMER e EMEA (sem buffer). */
+export const PROJECT_REGIONS = ['BR', 'MX', 'AMER', 'EMEA'] as const;
 export type ProjectRegion = (typeof PROJECT_REGIONS)[number];
 
 export const REGION_KEY = '__projectRegion';
