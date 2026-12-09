@@ -28,9 +28,9 @@ import { normalizeRegion, type ProjectRegion } from './project-region';
 
 /** Nome de cada região do projeto, no idioma do bloco. */
 const REGION_LABELS: Record<ScopeExportLocale, Record<ProjectRegion, string>> = {
-  pt: { BR: 'LATAM BR', MX: 'LATAM MX', AMER: 'AMER', EMEA: 'EMEA' },
-  en: { BR: 'LATAM BR', MX: 'LATAM MX', AMER: 'AMER', EMEA: 'EMEA' },
-  es: { BR: 'LATAM BR', MX: 'LATAM MX', AMER: 'AMER', EMEA: 'EMEA' },
+  pt: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
+  en: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
+  es: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
 };
 import { handoverLabel, isHiddenByTier, trainingCategoriesOf, trainingLevelText, trainingTierOf } from './training-tiers';
 import {

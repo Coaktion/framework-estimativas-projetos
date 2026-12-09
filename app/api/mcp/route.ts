@@ -93,8 +93,8 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
     additionalProperties: false,
   },
   region: {
-    type: 'string', enum: ['BR', 'MX', 'AMER', 'EMEA'],
-    description: 'Região do projeto: BR = LATAM BR, MX = LATAM MX, AMER, EMEA. Padrão BR. Brasil acrescenta o buffer de região (% do Admin, padrão 10%) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já incluída em grandTotal.',
+    type: 'string', enum: ['BR', 'SSAC', 'AMER', 'EMEA'],
+    description: 'Região do projeto: BR = LATAM BR, SSAC, AMER, EMEA. Padrão BR. Brasil acrescenta o buffer de região (% do Admin, padrão 10%) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já incluída em grandTotal.',
   },
   phaseCount: {
     type: 'integer', minimum: 1, maximum: 8,

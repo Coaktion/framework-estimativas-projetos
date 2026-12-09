@@ -516,7 +516,7 @@
     "projectRegion": "Project region",
     "regionNotSet": "Not set",
     "regionBR": "LATAM BR",
-    "regionMX": "LATAM MX",
+    "regionSSAC": "SSAC",
     "regionAMER": "AMER",
     "regionEMEA": "EMEA",
     "regionBufferHint": "LATAM BR: {{pct}}% buffer on the whole project's total hours.",

@@ -89,7 +89,7 @@ test('MCP: versão nova grava região BR e o % do Admin; outra região sem buffe
   const br = buildVersionData({ ...catalog, variables: [...catalog.variables, { key: REGION_BUFFER_VARIABLE, value: '10' }] }, content);
   assert.equal(br.data[REGION_KEY], 'BR');
   assert.equal(br.data[REGION_BUFFER_PCT_KEY], 10);
-  const na = buildVersionData(catalog, { ...content, region: 'MX' });
-  assert.equal(na.data[REGION_KEY], 'MX');
+  const na = buildVersionData(catalog, { ...content, region: 'SSAC' });
+  assert.equal(na.data[REGION_KEY], 'SSAC');
   assert.equal(na.data[REGION_BUFFER_PCT_KEY], null);
 });
