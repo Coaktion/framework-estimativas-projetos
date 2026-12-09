@@ -1,0 +1,1040 @@
+{
+ "template_version": "v5",
+ "demos": [
+  {
+   "id": "101",
+   "emoji": "🛒",
+   "segmento": {
+    "pt-br": "Varejo e E-commerce",
+    "en-us": "Retail and E-commerce",
+    "es": "Retail y E-commerce"
+   },
+   "idioma": "pt-br",
+   "arquivo": "101 - Demo Varejo - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Onde está meu pedido, trocas e devoluções",
+    "en-us": "Where is my order, exchanges and returns",
+    "es": "Dónde está mi pedido, cambios y devoluciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de rastreio + troca com logística reversa",
+    "en-us": "Tracking AI Agent + exchange with reverse logistics",
+    "es": "AI Agent de rastreo + cambio con logística inversa"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "473c2ef6cf3c4bcf72fe5943b3fa69839d22e177ebc1e70a94c5c02a9b85443b"
+  },
+  {
+   "id": "101",
+   "emoji": "🛒",
+   "segmento": {
+    "pt-br": "Varejo e E-commerce",
+    "en-us": "Retail and E-commerce",
+    "es": "Retail y E-commerce"
+   },
+   "idioma": "en-us",
+   "arquivo": "101 - Demo Varejo - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Onde está meu pedido, trocas e devoluções",
+    "en-us": "Where is my order, exchanges and returns",
+    "es": "Dónde está mi pedido, cambios y devoluciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de rastreio + troca com logística reversa",
+    "en-us": "Tracking AI Agent + exchange with reverse logistics",
+    "es": "AI Agent de rastreo + cambio con logística inversa"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "27bf18f2aa1d0afe8ed485b9a96dfc6617fad6d92212733bd343d50478398a63"
+  },
+  {
+   "id": "101",
+   "emoji": "🛒",
+   "segmento": {
+    "pt-br": "Varejo e E-commerce",
+    "en-us": "Retail and E-commerce",
+    "es": "Retail y E-commerce"
+   },
+   "idioma": "es",
+   "arquivo": "101 - Demo Varejo - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Onde está meu pedido, trocas e devoluções",
+    "en-us": "Where is my order, exchanges and returns",
+    "es": "Dónde está mi pedido, cambios y devoluciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de rastreio + troca com logística reversa",
+    "en-us": "Tracking AI Agent + exchange with reverse logistics",
+    "es": "AI Agent de rastreo + cambio con logística inversa"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "686513dc17707cf57a774285f864927def44e62ed4e0ed51d7ad7fc72167903d"
+  },
+  {
+   "id": "102",
+   "emoji": "💳",
+   "segmento": {
+    "pt-br": "Bancos e Fintechs",
+    "en-us": "Banking and Fintech",
+    "es": "Banca y Fintech"
+   },
+   "idioma": "pt-br",
+   "arquivo": "102 - Demo Bancos - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Contestação, fraude e bloqueio de cartão",
+    "en-us": "Disputes, fraud and card blocks",
+    "es": "Desconocimientos, fraude y bloqueo de tarjeta"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de bloqueio + Copilot de contestação",
+    "en-us": "Card block AI Agent + dispute Copilot",
+    "es": "AI Agent de bloqueo + Copilot de desconocimiento"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "75317ed0a662cf356681cd6dc02e41442a366af519b54777f9172e46a966810b"
+  },
+  {
+   "id": "102",
+   "emoji": "💳",
+   "segmento": {
+    "pt-br": "Bancos e Fintechs",
+    "en-us": "Banking and Fintech",
+    "es": "Banca y Fintech"
+   },
+   "idioma": "en-us",
+   "arquivo": "102 - Demo Bancos - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Contestação, fraude e bloqueio de cartão",
+    "en-us": "Disputes, fraud and card blocks",
+    "es": "Desconocimientos, fraude y bloqueo de tarjeta"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de bloqueio + Copilot de contestação",
+    "en-us": "Card block AI Agent + dispute Copilot",
+    "es": "AI Agent de bloqueo + Copilot de desconocimiento"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "cb56d2d9a154071a9d34463c5ea4bc24f5c9ceae54fa00cf317dff85d069ea98"
+  },
+  {
+   "id": "102",
+   "emoji": "💳",
+   "segmento": {
+    "pt-br": "Bancos e Fintechs",
+    "en-us": "Banking and Fintech",
+    "es": "Banca y Fintech"
+   },
+   "idioma": "es",
+   "arquivo": "102 - Demo Bancos - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Contestação, fraude e bloqueio de cartão",
+    "en-us": "Disputes, fraud and card blocks",
+    "es": "Desconocimientos, fraude y bloqueo de tarjeta"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de bloqueio + Copilot de contestação",
+    "en-us": "Card block AI Agent + dispute Copilot",
+    "es": "AI Agent de bloqueo + Copilot de desconocimiento"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "64e653767346accdf8a569fa623b145068e01ab4a8ea3d18d8e195220d9970dc"
+  },
+  {
+   "id": "103",
+   "emoji": "🛡️",
+   "segmento": {
+    "pt-br": "Seguros",
+    "en-us": "Insurance",
+    "es": "Seguros"
+   },
+   "idioma": "pt-br",
+   "arquivo": "103 - Demo Seguros - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Abertura e acompanhamento de sinistro",
+    "en-us": "Claim reporting and tracking",
+    "es": "Denuncia y seguimiento de siniestros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de aviso de sinistro com checklist de documentos",
+    "en-us": "Claim report AI Agent with document checklist",
+    "es": "AI Agent de denuncia de siniestro con lista de documentos"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "587c73b5ee99b6155233f17f864409c069b2816e34d6627dd598582d74d47260"
+  },
+  {
+   "id": "103",
+   "emoji": "🛡️",
+   "segmento": {
+    "pt-br": "Seguros",
+    "en-us": "Insurance",
+    "es": "Seguros"
+   },
+   "idioma": "en-us",
+   "arquivo": "103 - Demo Seguros - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Abertura e acompanhamento de sinistro",
+    "en-us": "Claim reporting and tracking",
+    "es": "Denuncia y seguimiento de siniestros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de aviso de sinistro com checklist de documentos",
+    "en-us": "Claim report AI Agent with document checklist",
+    "es": "AI Agent de denuncia de siniestro con lista de documentos"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "91a0dd172794f616407db2f1e2c1c139f3386e6b11f358efeca50814618f47cd"
+  },
+  {
+   "id": "103",
+   "emoji": "🛡️",
+   "segmento": {
+    "pt-br": "Seguros",
+    "en-us": "Insurance",
+    "es": "Seguros"
+   },
+   "idioma": "es",
+   "arquivo": "103 - Demo Seguros - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Abertura e acompanhamento de sinistro",
+    "en-us": "Claim reporting and tracking",
+    "es": "Denuncia y seguimiento de siniestros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de aviso de sinistro com checklist de documentos",
+    "en-us": "Claim report AI Agent with document checklist",
+    "es": "AI Agent de denuncia de siniestro con lista de documentos"
+   },
+   "atualizado_em": "2026-12-02",
+   "sha256": "c4c004adfa40b2767c3249466fdfc2867a58f627f9ee11fa9c57d6b82a0c9f8a"
+  },
+  {
+   "id": "104",
+   "emoji": "📱",
+   "segmento": {
+    "pt-br": "Telecom",
+    "en-us": "Telecom",
+    "es": "Telecomunicaciones"
+   },
+   "idioma": "pt-br",
+   "arquivo": "104 - Demo Telecom - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Fatura contestada, falha técnica e cancelamento",
+    "en-us": "Bill disputes, technical faults and cancellations",
+    "es": "Reclamos de factura, fallas técnicas y bajas"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de diagnóstico + Copilot de retenção",
+    "en-us": "Diagnosis AI Agent + retention Copilot",
+    "es": "AI Agent de diagnóstico + Copilot de retención"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "de212966a570cad1042fca047371a8a88306cccc68c5fc8dfe0c950958c66547"
+  },
+  {
+   "id": "104",
+   "emoji": "📱",
+   "segmento": {
+    "pt-br": "Telecom",
+    "en-us": "Telecom",
+    "es": "Telecomunicaciones"
+   },
+   "idioma": "en-us",
+   "arquivo": "104 - Demo Telecom - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Fatura contestada, falha técnica e cancelamento",
+    "en-us": "Bill disputes, technical faults and cancellations",
+    "es": "Reclamos de factura, fallas técnicas y bajas"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de diagnóstico + Copilot de retenção",
+    "en-us": "Diagnosis AI Agent + retention Copilot",
+    "es": "AI Agent de diagnóstico + Copilot de retención"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "306a13c12d78749bc40b854e2a14935a3a5f33da6dfc421e9097cf0035d9230f"
+  },
+  {
+   "id": "104",
+   "emoji": "📱",
+   "segmento": {
+    "pt-br": "Telecom",
+    "en-us": "Telecom",
+    "es": "Telecomunicaciones"
+   },
+   "idioma": "es",
+   "arquivo": "104 - Demo Telecom - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Fatura contestada, falha técnica e cancelamento",
+    "en-us": "Bill disputes, technical faults and cancellations",
+    "es": "Reclamos de factura, fallas técnicas y bajas"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de diagnóstico + Copilot de retenção",
+    "en-us": "Diagnosis AI Agent + retention Copilot",
+    "es": "AI Agent de diagnóstico + Copilot de retención"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "62c18ad6d16d54f3cf76955abf9d83f628c06b68f8c880f5bbe32332afac7df4"
+  },
+  {
+   "id": "105",
+   "emoji": "⚡",
+   "segmento": {
+    "pt-br": "Energia e Utilities",
+    "en-us": "Energy and Utilities",
+    "es": "Energía y Servicios Públicos"
+   },
+   "idioma": "pt-br",
+   "arquivo": "105 - Demo Energia - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Falta de energia, conta alta e religação",
+    "en-us": "Outages, high bills and reconnection",
+    "es": "Cortes de luz, factura alta y reconexión"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de falta de energia por endereço",
+    "en-us": "Outage-by-address AI Agent",
+    "es": "AI Agent de corte de luz por dirección"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "307e8acab9f1a9785030679a6442573cdaa9b653323d0952a8908d5266d54acf"
+  },
+  {
+   "id": "105",
+   "emoji": "⚡",
+   "segmento": {
+    "pt-br": "Energia e Utilities",
+    "en-us": "Energy and Utilities",
+    "es": "Energía y Servicios Públicos"
+   },
+   "idioma": "en-us",
+   "arquivo": "105 - Demo Energia - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Falta de energia, conta alta e religação",
+    "en-us": "Outages, high bills and reconnection",
+    "es": "Cortes de luz, factura alta y reconexión"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de falta de energia por endereço",
+    "en-us": "Outage-by-address AI Agent",
+    "es": "AI Agent de corte de luz por dirección"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "04ff64ca66dc9da94a7376d1b5c33c26fe4cdd306bdca974581eefff6ced4514"
+  },
+  {
+   "id": "105",
+   "emoji": "⚡",
+   "segmento": {
+    "pt-br": "Energia e Utilities",
+    "en-us": "Energy and Utilities",
+    "es": "Energía y Servicios Públicos"
+   },
+   "idioma": "es",
+   "arquivo": "105 - Demo Energia - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Falta de energia, conta alta e religação",
+    "en-us": "Outages, high bills and reconnection",
+    "es": "Cortes de luz, factura alta y reconexión"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de falta de energia por endereço",
+    "en-us": "Outage-by-address AI Agent",
+    "es": "AI Agent de corte de luz por dirección"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "e4f264eace7343812e24ed1cb99a27bdc60c347887de5ece736e6b84173b5782"
+  },
+  {
+   "id": "106",
+   "emoji": "🩺",
+   "segmento": {
+    "pt-br": "Saúde",
+    "en-us": "Healthcare",
+    "es": "Salud"
+   },
+   "idioma": "pt-br",
+   "arquivo": "106 - Demo Saúde - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Agendamento, autorização e reembolso",
+    "en-us": "Booking, authorization and reimbursement",
+    "es": "Turnos, autorizaciones y reintegros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de agendamento + Copilot de autorização",
+    "en-us": "Booking AI Agent + authorization Copilot",
+    "es": "AI Agent de turnos + Copilot de autorización"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "7963af33ac1c78ba81e300260c2adcd7318257c676eac4be7cd85f21f1779766"
+  },
+  {
+   "id": "106",
+   "emoji": "🩺",
+   "segmento": {
+    "pt-br": "Saúde",
+    "en-us": "Healthcare",
+    "es": "Salud"
+   },
+   "idioma": "en-us",
+   "arquivo": "106 - Demo Saúde - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Agendamento, autorização e reembolso",
+    "en-us": "Booking, authorization and reimbursement",
+    "es": "Turnos, autorizaciones y reintegros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de agendamento + Copilot de autorização",
+    "en-us": "Booking AI Agent + authorization Copilot",
+    "es": "AI Agent de turnos + Copilot de autorización"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "04f34b7f9ea674b023e18435f63b103b0f0da8739b6757cca697248fd8e20148"
+  },
+  {
+   "id": "106",
+   "emoji": "🩺",
+   "segmento": {
+    "pt-br": "Saúde",
+    "en-us": "Healthcare",
+    "es": "Salud"
+   },
+   "idioma": "es",
+   "arquivo": "106 - Demo Saúde - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Agendamento, autorização e reembolso",
+    "en-us": "Booking, authorization and reimbursement",
+    "es": "Turnos, autorizaciones y reintegros"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de agendamento + Copilot de autorização",
+    "en-us": "Booking AI Agent + authorization Copilot",
+    "es": "AI Agent de turnos + Copilot de autorización"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "ff69d966767be63bac8f2bbfc8a9d1d45160a7178d7ba637eec2ea7f96d668c6"
+  },
+  {
+   "id": "107",
+   "emoji": "🎓",
+   "segmento": {
+    "pt-br": "Educação",
+    "en-us": "Education",
+    "es": "Educación"
+   },
+   "idioma": "pt-br",
+   "arquivo": "107 - Demo Educação - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Matrícula, financeiro e secretaria acadêmica",
+    "en-us": "Enrollment, tuition and registrar requests",
+    "es": "Matrícula, cuotas y secretaría académica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de 2ª via e negociação + Copilot de negociação",
+    "en-us": "Tuition AI Agent + payment negotiation Copilot",
+    "es": "AI Agent de cuotas + Copilot de negociación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "8436cef7222ba1532f7d45240d27a9b475d3bd3396f0722614be1530ca6ffa50"
+  },
+  {
+   "id": "107",
+   "emoji": "🎓",
+   "segmento": {
+    "pt-br": "Educação",
+    "en-us": "Education",
+    "es": "Educación"
+   },
+   "idioma": "en-us",
+   "arquivo": "107 - Demo Educação - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Matrícula, financeiro e secretaria acadêmica",
+    "en-us": "Enrollment, tuition and registrar requests",
+    "es": "Matrícula, cuotas y secretaría académica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de 2ª via e negociação + Copilot de negociação",
+    "en-us": "Tuition AI Agent + payment negotiation Copilot",
+    "es": "AI Agent de cuotas + Copilot de negociación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "16522082eba9ac8801a7af57c8da5d4fd8beeb9179c4e6c4ad01e91fe986a9b9"
+  },
+  {
+   "id": "107",
+   "emoji": "🎓",
+   "segmento": {
+    "pt-br": "Educação",
+    "en-us": "Education",
+    "es": "Educación"
+   },
+   "idioma": "es",
+   "arquivo": "107 - Demo Educação - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Matrícula, financeiro e secretaria acadêmica",
+    "en-us": "Enrollment, tuition and registrar requests",
+    "es": "Matrícula, cuotas y secretaría académica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de 2ª via e negociação + Copilot de negociação",
+    "en-us": "Tuition AI Agent + payment negotiation Copilot",
+    "es": "AI Agent de cuotas + Copilot de negociación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "d958cfed62ce4a9dcfd076d2192dd31972d64f890e9a6a53f44ee08d68727848"
+  },
+  {
+   "id": "108",
+   "emoji": "✈️",
+   "segmento": {
+    "pt-br": "Viagens e Hotelaria",
+    "en-us": "Travel and Hospitality",
+    "es": "Viajes y Hotelería"
+   },
+   "idioma": "pt-br",
+   "arquivo": "108 - Demo Viagens - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Remarcações, cancelamentos e voos cancelados",
+    "en-us": "Changes, cancellations and canceled flights",
+    "es": "Cambios, cancelaciones y vuelos cancelados"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de status de voo + Copilot de reacomodação",
+    "en-us": "Flight status AI Agent + rebooking Copilot",
+    "es": "AI Agent de estado de vuelo + Copilot de reubicación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "5badbfb0808835fbcdd2aa627275e4e1194ef6e7ca9b4fe11d423efa0896a2fe"
+  },
+  {
+   "id": "108",
+   "emoji": "✈️",
+   "segmento": {
+    "pt-br": "Viagens e Hotelaria",
+    "en-us": "Travel and Hospitality",
+    "es": "Viajes y Hotelería"
+   },
+   "idioma": "en-us",
+   "arquivo": "108 - Demo Viagens - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Remarcações, cancelamentos e voos cancelados",
+    "en-us": "Changes, cancellations and canceled flights",
+    "es": "Cambios, cancelaciones y vuelos cancelados"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de status de voo + Copilot de reacomodação",
+    "en-us": "Flight status AI Agent + rebooking Copilot",
+    "es": "AI Agent de estado de vuelo + Copilot de reubicación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "99e9ee08049de56ba9f0ebb47581a849eeb9756b2f526b2e5970364175fdd1ae"
+  },
+  {
+   "id": "108",
+   "emoji": "✈️",
+   "segmento": {
+    "pt-br": "Viagens e Hotelaria",
+    "en-us": "Travel and Hospitality",
+    "es": "Viajes y Hotelería"
+   },
+   "idioma": "es",
+   "arquivo": "108 - Demo Viagens - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Remarcações, cancelamentos e voos cancelados",
+    "en-us": "Changes, cancellations and canceled flights",
+    "es": "Cambios, cancelaciones y vuelos cancelados"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de status de voo + Copilot de reacomodação",
+    "en-us": "Flight status AI Agent + rebooking Copilot",
+    "es": "AI Agent de estado de vuelo + Copilot de reubicación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "417773bb7493ff06a47a880a65bbdad05b9b76fc68a925326e21ebb29c567f62"
+  },
+  {
+   "id": "109",
+   "emoji": "🚚",
+   "segmento": {
+    "pt-br": "Logística e Transporte",
+    "en-us": "Logistics and Transportation",
+    "es": "Logística y Transporte"
+   },
+   "idioma": "pt-br",
+   "arquivo": "109 - Demo Logística - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Rastreio, avarias e sinistros de carga",
+    "en-us": "Tracking, damage and cargo claims",
+    "es": "Seguimiento, daños y siniestros de carga"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de avaria + Copilot de sinistro",
+    "en-us": "Damage triage AI Agent + cargo claim Copilot",
+    "es": "AI Agent de triaje de daños + Copilot de siniestro"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "7927c175a95d2c29cb9be68dfee4c8d7902cdb71c16cdbee153b8392e64b98a2"
+  },
+  {
+   "id": "109",
+   "emoji": "🚚",
+   "segmento": {
+    "pt-br": "Logística e Transporte",
+    "en-us": "Logistics and Transportation",
+    "es": "Logística y Transporte"
+   },
+   "idioma": "en-us",
+   "arquivo": "109 - Demo Logística - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Rastreio, avarias e sinistros de carga",
+    "en-us": "Tracking, damage and cargo claims",
+    "es": "Seguimiento, daños y siniestros de carga"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de avaria + Copilot de sinistro",
+    "en-us": "Damage triage AI Agent + cargo claim Copilot",
+    "es": "AI Agent de triaje de daños + Copilot de siniestro"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "9ee37ea0689613775f002abafb3bec6dd6f024d30877be318375777fbe12f4c2"
+  },
+  {
+   "id": "109",
+   "emoji": "🚚",
+   "segmento": {
+    "pt-br": "Logística e Transporte",
+    "en-us": "Logistics and Transportation",
+    "es": "Logística y Transporte"
+   },
+   "idioma": "es",
+   "arquivo": "109 - Demo Logística - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Rastreio, avarias e sinistros de carga",
+    "en-us": "Tracking, damage and cargo claims",
+    "es": "Seguimiento, daños y siniestros de carga"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem de avaria + Copilot de sinistro",
+    "en-us": "Damage triage AI Agent + cargo claim Copilot",
+    "es": "AI Agent de triaje de daños + Copilot de siniestro"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "0c8f6554bdc9b969a989c467fb03b55f2a72563f6bf57d3f22d78bc47898c33f"
+  },
+  {
+   "id": "110",
+   "emoji": "💻",
+   "segmento": {
+    "pt-br": "SaaS e Tecnologia",
+    "en-us": "SaaS and Technology",
+    "es": "SaaS y Tecnología"
+   },
+   "idioma": "pt-br",
+   "arquivo": "110 - Demo SaaS - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Chamados técnicos, incidentes e churn",
+    "en-us": "Technical tickets, incidents and churn",
+    "es": "Casos técnicos, incidentes y churn"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de bug e incidente",
+    "en-us": "Technical triage AI Agent + bug and incident Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de bugs e incidentes"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "294335242113b1bfd717dc1cddafe7d9924a244cd307e32455993cd0014a624c"
+  },
+  {
+   "id": "110",
+   "emoji": "💻",
+   "segmento": {
+    "pt-br": "SaaS e Tecnologia",
+    "en-us": "SaaS and Technology",
+    "es": "SaaS y Tecnología"
+   },
+   "idioma": "en-us",
+   "arquivo": "110 - Demo SaaS - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Chamados técnicos, incidentes e churn",
+    "en-us": "Technical tickets, incidents and churn",
+    "es": "Casos técnicos, incidentes y churn"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de bug e incidente",
+    "en-us": "Technical triage AI Agent + bug and incident Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de bugs e incidentes"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "f3e4a939222b2d0686afd014e08a53b426baef3619662d18232772e64eccb37b"
+  },
+  {
+   "id": "110",
+   "emoji": "💻",
+   "segmento": {
+    "pt-br": "SaaS e Tecnologia",
+    "en-us": "SaaS and Technology",
+    "es": "SaaS y Tecnología"
+   },
+   "idioma": "es",
+   "arquivo": "110 - Demo SaaS - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Chamados técnicos, incidentes e churn",
+    "en-us": "Technical tickets, incidents and churn",
+    "es": "Casos técnicos, incidentes y churn"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de bug e incidente",
+    "en-us": "Technical triage AI Agent + bug and incident Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de bugs e incidentes"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "970656b9891b97b4a6bd51c491a460acb3b650bfca9d414da7f9c8a15385fe2c"
+  },
+  {
+   "id": "111",
+   "emoji": "🎮",
+   "segmento": {
+    "pt-br": "Games e Mídia",
+    "en-us": "Games and Media",
+    "es": "Videojuegos y Medios"
+   },
+   "idioma": "pt-br",
+   "arquivo": "111 - Demo Games - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Contas invadidas, reembolsos e moderação",
+    "en-us": "Hacked accounts, refunds and moderation",
+    "es": "Cuentas hackeadas, reembolsos y moderación"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de conta invadida + Copilot de recuperação",
+    "en-us": "Hacked account AI Agent + recovery Copilot",
+    "es": "AI Agent de cuenta hackeada + Copilot de recuperación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "33a57d071c1ad78ba41263c7d2c2edc99e96cfc8957f47206258834b084a8a94"
+  },
+  {
+   "id": "111",
+   "emoji": "🎮",
+   "segmento": {
+    "pt-br": "Games e Mídia",
+    "en-us": "Games and Media",
+    "es": "Videojuegos y Medios"
+   },
+   "idioma": "en-us",
+   "arquivo": "111 - Demo Games - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Contas invadidas, reembolsos e moderação",
+    "en-us": "Hacked accounts, refunds and moderation",
+    "es": "Cuentas hackeadas, reembolsos y moderación"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de conta invadida + Copilot de recuperação",
+    "en-us": "Hacked account AI Agent + recovery Copilot",
+    "es": "AI Agent de cuenta hackeada + Copilot de recuperación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "c5f65ac345cc3a1e654baec19fb0072892b7a6f228bf12ec8960b2d7bcfe2bef"
+  },
+  {
+   "id": "111",
+   "emoji": "🎮",
+   "segmento": {
+    "pt-br": "Games e Mídia",
+    "en-us": "Games and Media",
+    "es": "Videojuegos y Medios"
+   },
+   "idioma": "es",
+   "arquivo": "111 - Demo Games - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Contas invadidas, reembolsos e moderação",
+    "en-us": "Hacked accounts, refunds and moderation",
+    "es": "Cuentas hackeadas, reembolsos y moderación"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de conta invadida + Copilot de recuperação",
+    "en-us": "Hacked account AI Agent + recovery Copilot",
+    "es": "AI Agent de cuenta hackeada + Copilot de recuperación"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "9b538cec0a77cb7905eaa63558aaab67e87a517d734ee98245ed91d5b13e1d41"
+  },
+  {
+   "id": "112",
+   "emoji": "🏠",
+   "segmento": {
+    "pt-br": "Imobiliário",
+    "en-us": "Real Estate",
+    "es": "Inmobiliario"
+   },
+   "idioma": "pt-br",
+   "arquivo": "112 - Demo Imobiliário - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Financeiro da obra, repasse e assistência técnica",
+    "en-us": "Construction payments, bank financing and repairs",
+    "es": "Pagos de obra, financiamiento y asistencia técnica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência técnica + Copilot emergencial",
+    "en-us": "Repair AI Agent + emergency repair Copilot",
+    "es": "AI Agent de asistencia técnica + Copilot de emergencia"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "08f880b17d689b322f3e3c3da740d2a6104752a3ddde39d34bdfb2f22884e364"
+  },
+  {
+   "id": "112",
+   "emoji": "🏠",
+   "segmento": {
+    "pt-br": "Imobiliário",
+    "en-us": "Real Estate",
+    "es": "Inmobiliario"
+   },
+   "idioma": "en-us",
+   "arquivo": "112 - Demo Imobiliário - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Financeiro da obra, repasse e assistência técnica",
+    "en-us": "Construction payments, bank financing and repairs",
+    "es": "Pagos de obra, financiamiento y asistencia técnica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência técnica + Copilot emergencial",
+    "en-us": "Repair AI Agent + emergency repair Copilot",
+    "es": "AI Agent de asistencia técnica + Copilot de emergencia"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "830ffdfcde52944658614cff7bf9933b95b85087e56ee5d20da3dccf07f19c5e"
+  },
+  {
+   "id": "112",
+   "emoji": "🏠",
+   "segmento": {
+    "pt-br": "Imobiliário",
+    "en-us": "Real Estate",
+    "es": "Inmobiliario"
+   },
+   "idioma": "es",
+   "arquivo": "112 - Demo Imobiliário - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Financeiro da obra, repasse e assistência técnica",
+    "en-us": "Construction payments, bank financing and repairs",
+    "es": "Pagos de obra, financiamiento y asistencia técnica"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência técnica + Copilot emergencial",
+    "en-us": "Repair AI Agent + emergency repair Copilot",
+    "es": "AI Agent de asistencia técnica + Copilot de emergencia"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "5646cf9aeae3b3b5f8c45af1c49080471c9a6702bc202218985eb4f88c47c349"
+  },
+  {
+   "id": "113",
+   "emoji": "🚗",
+   "segmento": {
+    "pt-br": "Automotivo",
+    "en-us": "Automotive",
+    "es": "Automotriz"
+   },
+   "idioma": "pt-br",
+   "arquivo": "113 - Demo Automotivo - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Garantia, recall e assistência 24h",
+    "en-us": "Warranty, recalls and roadside assistance",
+    "es": "Garantía, llamados a revisión y asistencia 24 h"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência 24h + Copilot de socorro",
+    "en-us": "Roadside AI Agent + roadside assistance Copilot",
+    "es": "AI Agent de asistencia 24 h + Copilot de auxilio"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "a4bdbc5f79186ac7aa3d39bac9d0ce905a9b48ad3fba37b8fdffe0959773a230"
+  },
+  {
+   "id": "113",
+   "emoji": "🚗",
+   "segmento": {
+    "pt-br": "Automotivo",
+    "en-us": "Automotive",
+    "es": "Automotriz"
+   },
+   "idioma": "en-us",
+   "arquivo": "113 - Demo Automotivo - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Garantia, recall e assistência 24h",
+    "en-us": "Warranty, recalls and roadside assistance",
+    "es": "Garantía, llamados a revisión y asistencia 24 h"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência 24h + Copilot de socorro",
+    "en-us": "Roadside AI Agent + roadside assistance Copilot",
+    "es": "AI Agent de asistencia 24 h + Copilot de auxilio"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "4e85ad170d2a2a7952b64b16c2533fc392e800ca9c23857e1eafb14d183dd449"
+  },
+  {
+   "id": "113",
+   "emoji": "🚗",
+   "segmento": {
+    "pt-br": "Automotivo",
+    "en-us": "Automotive",
+    "es": "Automotriz"
+   },
+   "idioma": "es",
+   "arquivo": "113 - Demo Automotivo - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Garantia, recall e assistência 24h",
+    "en-us": "Warranty, recalls and roadside assistance",
+    "es": "Garantía, llamados a revisión y asistencia 24 h"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de assistência 24h + Copilot de socorro",
+    "en-us": "Roadside AI Agent + roadside assistance Copilot",
+    "es": "AI Agent de asistencia 24 h + Copilot de auxilio"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "1fd158f7e683b7b3e1df6b8bf1c0dc1e9c3d545b07241f9724833b418a027b27"
+  },
+  {
+   "id": "114",
+   "emoji": "🏛️",
+   "segmento": {
+    "pt-br": "Setor Público",
+    "en-us": "Public Sector",
+    "es": "Sector Público"
+   },
+   "idioma": "pt-br",
+   "arquivo": "114 - Demo Setor Público - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Tributos, zeladoria urbana e licenças",
+    "en-us": "Taxes, city services and permits",
+    "es": "Tributos, servicios urbanos y habilitaciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de zeladoria + Copilot de risco à segurança",
+    "en-us": "City services AI Agent + safety risk Copilot",
+    "es": "AI Agent de servicios urbanos + Copilot de riesgo"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "68ccdf1e4788933e223ab7c01717c04aa4734f8dbde456c6196a3217feb96d2d"
+  },
+  {
+   "id": "114",
+   "emoji": "🏛️",
+   "segmento": {
+    "pt-br": "Setor Público",
+    "en-us": "Public Sector",
+    "es": "Sector Público"
+   },
+   "idioma": "en-us",
+   "arquivo": "114 - Demo Setor Público - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Tributos, zeladoria urbana e licenças",
+    "en-us": "Taxes, city services and permits",
+    "es": "Tributos, servicios urbanos y habilitaciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de zeladoria + Copilot de risco à segurança",
+    "en-us": "City services AI Agent + safety risk Copilot",
+    "es": "AI Agent de servicios urbanos + Copilot de riesgo"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "0d77b4caff80ac03b5aad52b5d2ac9d6d8d63df7d1ba68d5ebdf27e5b718293f"
+  },
+  {
+   "id": "114",
+   "emoji": "🏛️",
+   "segmento": {
+    "pt-br": "Setor Público",
+    "en-us": "Public Sector",
+    "es": "Sector Público"
+   },
+   "idioma": "es",
+   "arquivo": "114 - Demo Setor Público - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Tributos, zeladoria urbana e licenças",
+    "en-us": "Taxes, city services and permits",
+    "es": "Tributos, servicios urbanos y habilitaciones"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de zeladoria + Copilot de risco à segurança",
+    "en-us": "City services AI Agent + safety risk Copilot",
+    "es": "AI Agent de servicios urbanos + Copilot de riesgo"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "b53c8e62912fc37d612643a43268c0372a325385a3d99c6d77d95748533559f7"
+  },
+  {
+   "id": "115",
+   "emoji": "🏭",
+   "segmento": {
+    "pt-br": "Indústria B2B",
+    "en-us": "B2B Manufacturing",
+    "es": "Industria B2B"
+   },
+   "idioma": "pt-br",
+   "arquivo": "115 - Demo Indústria - pt-br.xlsx",
+   "dor_principal": {
+    "pt-br": "Linha parada, peças e não conformidade",
+    "en-us": "Line-down service, parts and nonconformance",
+    "es": "Línea detenida, repuestos y no conformidad"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de linha parada",
+    "en-us": "Field service triage AI Agent + line-down Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de línea detenida"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "de8f98476bf97aa7143b88e3321952753dbd25f2d85e867d62cfb406c7c7fcef"
+  },
+  {
+   "id": "115",
+   "emoji": "🏭",
+   "segmento": {
+    "pt-br": "Indústria B2B",
+    "en-us": "B2B Manufacturing",
+    "es": "Industria B2B"
+   },
+   "idioma": "en-us",
+   "arquivo": "115 - Demo Indústria - en-us.xlsx",
+   "dor_principal": {
+    "pt-br": "Linha parada, peças e não conformidade",
+    "en-us": "Line-down service, parts and nonconformance",
+    "es": "Línea detenida, repuestos y no conformidad"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de linha parada",
+    "en-us": "Field service triage AI Agent + line-down Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de línea detenida"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "7bcd82d7dd08a9277bdfeec628d7fbc86f4b642198cee90b81fc190278aa2255"
+  },
+  {
+   "id": "115",
+   "emoji": "🏭",
+   "segmento": {
+    "pt-br": "Indústria B2B",
+    "en-us": "B2B Manufacturing",
+    "es": "Industria B2B"
+   },
+   "idioma": "es",
+   "arquivo": "115 - Demo Indústria - es.xlsx",
+   "dor_principal": {
+    "pt-br": "Linha parada, peças e não conformidade",
+    "en-us": "Line-down service, parts and nonconformance",
+    "es": "Línea detenida, repuestos y no conformidad"
+   },
+   "cena_principal": {
+    "pt-br": "AI Agent de triagem técnica + Copilot de linha parada",
+    "en-us": "Field service triage AI Agent + line-down Copilot",
+    "es": "AI Agent de triaje técnico + Copilot de línea detenida"
+   },
+   "atualizado_em": "2026-12-08",
+   "sha256": "642e58a3be0963c3d4fbd0454e70b382c698acb779b7bdd9a97676fc6dc9d049"
+  }
+ ]
+}

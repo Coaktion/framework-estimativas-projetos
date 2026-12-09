@@ -91,8 +91,8 @@ export class ZendeskClient {
     return h;
   }
 
-  private async req(method: string, url: string, json?: unknown): Promise<any> {
-    if (this.dryRun) {
+  private async req(method: string, url: string, json?: unknown, real = false): Promise<any> {
+    if (this.dryRun && !real) {
       this.fakeId += 1;
       return { _dry: true, id: this.fakeId };
     }
@@ -140,6 +140,8 @@ export class ZendeskClient {
   }
 
   get(path: string) { return this.req('GET', this.url(path)); }
+  /** Leitura de verdade mesmo no dry-run (checagens que só leem o ambiente). */
+  lerSempre(path: string) { return this.req('GET', this.url(path), undefined, true); }
   post(path: string, body: unknown) { return this.req('POST', this.url(path), body); }
   put(path: string, body: unknown) { return this.req('PUT', this.url(path), body); }
   delete(path: string) { return this.req('DELETE', this.url(path)); }

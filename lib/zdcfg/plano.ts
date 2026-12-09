@@ -38,7 +38,19 @@ export type Ctx = {
   theme?: { jobId: string | null; themeId: string | null };
   staff?: number[];
   scheduleId?: number | null;
+  /**
+   * "Seguir criando só o que falta" (demo já existe em parte no ambiente):
+   * títulos já existentes por tipo, que os passos pulam em vez de recriar.
+   */
+  reusar?: boolean;
+  existentes?: Partial<Record<TipoExistente, string[]>>;
+  marcaReusada?: boolean;
 };
+
+export type TipoExistente = 'trigger' | 'view' | 'macro' | 'sla' | 'schedule';
+
+/** Origem da planilha usada na execução (vai para o log e para a auditoria do servidor). */
+export type Origem = { tipo: 'library' | 'upload'; id?: string; idioma?: string; sha256?: string; arquivo?: string };
 
 export const ctxInicial = (): Ctx => ({
   fakeId: 1000, brandId: null, guideSub: null, groups: {}, fields: {}, fieldOptions: {},
@@ -48,6 +60,20 @@ export const ctxInicial = (): Ctx => ({
 export type Passo =
   | { tipo: 'log'; msg: string } // só na tela, sem chamada ao servidor
   | { tipo: 'preflight'; tags: string[]; campos: [string, string][]; grupos: [string, string][] }
+  | {
+    tipo: 'coexistencia';
+    origem?: Origem;
+    marca: string | null;
+    grupos: string[];
+    campos: Pick<CustomField, 'chave_ref' | 'nome' | 'tipo' | 'opcoes'>[];
+    gatilhos: DefaultTrigger[];
+    views: View[];
+    views_caso_uso: string[];
+    macros: string[];
+    sla_grupos: string[];
+    programacao: string | null;
+    guide: boolean;
+  }
   | { tipo: 'brand'; nome: string; subdominio: string }
   | { tipo: 'hc_check' }
   | { tipo: 'group'; nome: string }
@@ -60,7 +86,7 @@ export type Passo =
   | { tipo: 'view'; view: View }
   | { tipo: 'view_caso_uso'; view: UseCaseView }
   | { tipo: 'macro'; macro: Macro }
-  | { tipo: 'guide_setup' }
+  | { tipo: 'guide_setup'; exigirLocale?: boolean }
   | { tipo: 'section'; titulo: string }
   | { tipo: 'article'; artigo: GuideArticle }
   | { tipo: 'guia_section' }
@@ -104,6 +130,26 @@ export function passoPreflight(bp: Blueprint): Passo {
   };
 }
 
+/** Checagem de coexistência: o que da demo já existe no ambiente (lê de verdade, também no dry-run). */
+export function passoCoexistencia(bp: Blueprint, origem?: Origem): Passo {
+  const sla = bp.sla && bp.sla.criar;
+  const prog = bp.programacao && bp.programacao.criar ? bp.programacao : null;
+  return {
+    tipo: 'coexistencia',
+    origem,
+    marca: bp.marca && bp.marca.criar ? bp.marca.nome : null,
+    grupos: bp.grupos.map((g) => g.nome),
+    campos: bp.campos_ticket.map((f) => ({ chave_ref: f.chave_ref, nome: f.nome, tipo: f.tipo, opcoes: f.opcoes })),
+    gatilhos: bp.gatilhos_padrao,
+    views: bp.views,
+    views_caso_uso: bp.views_caso_uso.map((v) => v.nome),
+    macros: bp.macros.map((m) => m.nome),
+    sla_grupos: sla ? bp.grupos.map((g) => g.nome) : [],
+    programacao: prog ? prog.nome : null,
+    guide: Boolean(bp.guide_secoes.length || bp.guide_artigos.length || bp.guia_apresentacao),
+  };
+}
+
 export function modulos(bp: Blueprint, temaArquivo: string | null): Modulo[] {
   const temGuide = bp.guide_secoes.length || bp.guide_artigos.length || bp.guia_apresentacao;
   const g = bp.guia_apresentacao;
@@ -142,7 +188,7 @@ export function modulos(bp: Blueprint, temaArquivo: string | null): Modulo[] {
       nome: 'guide',
       passos: temGuide
         ? [
-          { tipo: 'guide_setup' } as Passo,
+          { tipo: 'guide_setup', exigirLocale: true } as Passo,
           ...bp.guide_secoes.map((s) => ({ tipo: 'section', titulo: s.titulo }) as Passo),
           ...bp.guide_artigos.map((artigo) => ({ tipo: 'article', artigo }) as Passo),
           ...(g && g.criar ? [{ tipo: 'guia_section' } as Passo, { tipo: 'guia_article', artigo: g } as Passo] : []),

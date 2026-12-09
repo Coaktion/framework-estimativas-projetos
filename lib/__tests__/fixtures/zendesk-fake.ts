@@ -10,6 +10,8 @@ export type Estado = {
   trigger_categories: Obj[]; macros: Obj[]; views: Obj[]; group_sla_policies: Obj[]; schedules: Obj[];
   installations: Obj[];
   tickets_por_grupo: Record<string, number>;
+  /** Idiomas ativos do Help Center (/help_center/locales.json). */
+  locales?: string[];
 };
 
 export type Req = { method: string; path: string; status: number };
@@ -105,6 +107,9 @@ export class ZendeskFake {
   /** Devolve 429 (com Retry-After) uma vez para estes pedidos. */
   limiteUmaVez: Record<string, number> = {};
   private original = globalThis.fetch;
+  private proxId = 5000;
+  /** Corpos dos POSTs, por caminho. */
+  posts: { path: string; body: any }[] = [];
 
   constructor(public estado: Estado, public pagina = 3) {}
 
@@ -146,6 +151,9 @@ export class ZendeskFake {
       return this.resp(200, { count: m ? e.tickets_por_grupo[m[1]] ?? 0 : 0 });
     }
     if (path === '/apps/installations.json') return this.resp(200, { installations: e.installations });
+    if (path === '/help_center/locales.json') {
+      return e.locales ? this.resp(200, { locales: e.locales, default_locale: e.locales[0] }) : this.resp(404, { error: 'sem Help Center' });
+    }
 
     // categorias de gatilho: paginação por cursor
     if (path === '/trigger_categories' && method === 'GET') {
@@ -159,6 +167,13 @@ export class ZendeskFake {
 
     for (const [base, [k, um]] of Object.entries(COLECOES)) {
       const lista = e[k] as Obj[];
+      if ((path === `/${base}.json` || path === `/${base}`) && method === 'POST') {
+        const corpo = JSON.parse(init.body || '{}');
+        this.posts.push({ path, body: corpo });
+        const novo = { ...(corpo[um] || {}), id: ++this.proxId };
+        lista.push(novo);
+        return this.resp(201, { [um]: novo });
+      }
       if (path === `/${base}.json` && method === 'GET') {
         let itens = lista;
         const cat = u.searchParams.get('category_id');

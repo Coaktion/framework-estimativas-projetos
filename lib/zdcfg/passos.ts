@@ -6,7 +6,7 @@
  * de log são os mesmos do Python.
  */
 import { display, optionTag, slug } from './blueprint';
-import type { Base, Ctx, Passo } from './plano';
+import type { Base, Ctx, Passo, TipoExistente } from './plano';
 import { ZendeskClient, ZendeskError } from './zendesk';
 
 export class FaltaRef extends Error {}
@@ -25,6 +25,22 @@ export type Resultado = {
   /** theme_poll: job ainda rodando, chame de novo. */
   denovo?: boolean;
   membCriados?: number;
+  /** coexistencia: o que da demo já existe no ambiente. */
+  coexistencia?: Coexistencia;
+};
+
+/** Resultado da checagem de coexistência (passo 'coexistencia'). */
+export type Coexistencia = {
+  /** Conseguiu ler o ambiente (falha de leitura não bloqueia a execução). */
+  lido: boolean;
+  /** Já existem objetos desta demo (marca, grupos, campos ou tags do tag_prefix). */
+  existe: boolean;
+  linhas: string[];
+  /** IDs e títulos a reaproveitar se a escolha for "criar só o que falta". */
+  reuso: Pick<Ctx, 'groups' | 'fields' | 'fieldOptions' | 'categoryIds'>
+    & Partial<Pick<Ctx, 'brandId' | 'guideSub' | 'formId' | 'scheduleId' | 'existentes'>>;
+  /** Locale da demo no Help Center (null: a demo não tem Help Center). ativo null: não deu para conferir. */
+  locale: { idioma: string; ativo: boolean | null; disponiveis: string[]; url: string } | null;
 };
 
 const id = (r: any, chave: string) => (r?.[chave] && typeof r[chave] === 'object' ? r[chave] : r)?.id;
@@ -153,14 +169,64 @@ export function statusCond(texto: string): { field: string; operator: string; va
 
 // ---------------------------------------------------------------- constantes
 const VIA_ID: Record<string, string> = { web: '0', email: '4', messaging: '75', whatsapp: '74', voice: '34', social: '38' };
-const STATUS: Record<string, string> = { aberto: 'open', pendente: 'pending', espera: 'hold', resolvido: 'solved' };
-const PRIOR: Record<string, string> = { baixa: 'low', normal: 'normal', alta: 'high', urgente: 'urgent' };
+/**
+ * Status e prioridade são TOKENS FIXOS em português em qualquer idioma de
+ * planilha (as versões en-us e es da biblioteca também usam "pendente",
+ * "em espera", "alta"...). Aceita também os nomes da API e as traduções.
+ */
+const STATUS: Record<string, string> = {
+  novo: 'new', aberto: 'open', pendente: 'pending', espera: 'hold', 'em espera': 'hold', resolvido: 'solved', fechado: 'closed',
+  new: 'new', open: 'open', pending: 'pending', hold: 'hold', 'on-hold': 'hold', 'on hold': 'hold', solved: 'solved', closed: 'closed',
+  nuevo: 'new', abierto: 'open', pendiente: 'pending', 'en espera': 'hold', resuelto: 'solved', cerrado: 'closed',
+};
+const PRIOR: Record<string, string> = {
+  baixa: 'low', normal: 'normal', alta: 'high', urgente: 'urgent',
+  low: 'low', high: 'high', urgent: 'urgent', baja: 'low',
+};
+/** Token de status/prioridade da planilha -> valor da API (desconhecido segue como veio). */
+export const tokenStatus = (v: string) => STATUS[v.trim().toLowerCase()] ?? v;
+export const tokenPrioridade = (v: string) => PRIOR[v.trim().toLowerCase()] ?? v;
 const SECAO_APRESENTACAO: Record<string, string> = {
   'pt-br': 'Guia de Apresentacao (interno)', 'en-us': 'Presentation Guide (internal)', es: 'Guía de presentación (interno)',
 };
 const CATEGORIA_PADRAO: Record<string, string> = { 'pt-br': 'Geral', 'en-us': 'General', es: 'General' };
 const TERMO_ROTEAMENTO: Record<string, string> = { 'pt-br': 'Roteamento', 'en-us': 'Routing', es: 'Enrutamiento' };
 const DIAS: Record<string, number> = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
+
+/** Título do gatilho de roteamento (mesma regra do passo 'trigger'). */
+export function tituloGatilho(base: Base, t: { nome: string; copilot?: boolean }): string {
+  const grupo0 = base.grupos[0] ?? '';
+  let nomeT = t.nome;
+  for (const tok of ['1o grupo', '1º grupo', '1o Grupo', 'primeiro grupo', '1st group', '1er grupo']) nomeT = nomeT.split(tok).join(grupo0);
+  if (t.copilot) nomeT += ' + Copilot';
+  return display(base, nomeT);
+}
+
+/** Lê todas as páginas (next_page) de verdade, mesmo no dry-run. Limite de páginas por segurança. */
+async function lerTodos(c: ZendeskClient, path: string, chave: string, maxPaginas = 10): Promise<any[]> {
+  const itens: any[] = [];
+  let url: string | null = path + (path.includes('?') ? '&' : '?') + 'per_page=100';
+  for (let i = 0; url && i < maxPaginas; i++) {
+    const d: any = await c.lerSempre(url);
+    itens.push(...(d[chave] || []));
+    url = d.next_page || null;
+  }
+  return itens;
+}
+
+/** Categorias de gatilho usam paginação por cursor. */
+async function lerCategorias(c: ZendeskClient): Promise<any[]> {
+  const itens: any[] = [];
+  let url: string | null = '/trigger_categories?page[size]=100';
+  for (let i = 0; url && i < 10; i++) {
+    const d: any = await c.lerSempre(url);
+    itens.push(...(d.trigger_categories || []));
+    url = d.meta?.has_more ? d.links?.next || null : null;
+  }
+  return itens;
+}
+
+const jaExiste = (ctx: Ctx, tipo: TipoExistente, titulo: string) => Boolean(ctx.reusar && ctx.existentes?.[tipo]?.includes(titulo));
 
 function novoSub(base: string): string {
   const core = (base || 'zddemo').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18) || 'zddemo';
@@ -213,8 +279,146 @@ export async function executarPasso(
       return out({ preflightOk: c.dryRun ? !colisoes.length : !(colisoes.length || camposEx.length) });
     }
 
+    // ------------------------------------------------------------ coexistência
+    case 'coexistencia': {
+      if (passo.origem) {
+        console.info(JSON.stringify({
+          evento: 'zdcfg.provisionar', ambiente: c.subdomain, dryRun: c.dryRun,
+          tag_prefix: base.tag_prefix, identificador: base.identificador, origem: passo.origem,
+        }));
+      }
+      const r: Coexistencia = {
+        lido: true, existe: false, linhas: [], locale: null,
+        reuso: { groups: {}, fields: {}, fieldOptions: {}, categoryIds: {}, existentes: {} },
+      };
+      const ler = async (oque: string, f: () => Promise<any[]>): Promise<any[]> => {
+        try { return await f(); } catch (e) {
+          relancar(e);
+          r.lido = false;
+          log(`coexistência: não consegui ler ${oque} (HTTP ${(e as ZendeskError).status}); checagem parcial`);
+          return [];
+        }
+      };
+      const ex = r.reuso.existentes!;
+      const marcar = (tipo: TipoExistente, planejados: string[], existentes: any[], campoTitulo = 'title') => {
+        const tem = new Set(existentes.map((x) => String(x[campoTitulo] ?? '')));
+        const achados = Array.from(new Set(planejados.filter((t) => tem.has(t))));
+        if (achados.length) ex[tipo] = achados;
+        return achados;
+      };
+
+      // marca (mesmo nome = mesmo idioma: nomes repetidos entre idiomas já ganharam sufixo)
+      let marcaSub: string | null = null;
+      if (passo.marca) {
+        const nome = disp(passo.marca);
+        const b = (await ler('marcas', () => lerTodos(c, '/brands.json', 'brands'))).find((x) => x.name === nome);
+        if (b) {
+          r.reuso.brandId = b.id; r.reuso.guideSub = b.subdomain; marcaSub = b.subdomain;
+          r.linhas.push(`marca: ${nome} (${b.id})`);
+        }
+      }
+      // grupos
+      const grupos = await ler('grupos', () => lerTodos(c, '/groups.json', 'groups'));
+      for (const g of passo.grupos) {
+        const achado = grupos.find((x) => x.name === disp(g));
+        if (achado) r.reuso.groups[g] = achado.id;
+      }
+      const ng = Object.keys(r.reuso.groups).length;
+      if (ng) r.linhas.push(`grupos: ${ng} de ${passo.grupos.length}`);
+      // campos e tags do tag_prefix
+      const tf = await ler('campos de ticket', () => lerTodos(c, '/ticket_fields.json', 'ticket_fields'));
+      const valores = new Set<string>();
+      for (const f of tf) for (const o of f.custom_field_options || []) valores.add(String(o.value || ''));
+      const prefixo = `${base.tag_prefix}_`;
+      const tagsDoPrefixo = Array.from(valores).filter((v) => v.startsWith(prefixo)).length;
+      for (const f of passo.campos) {
+        const tags = f.opcoes.map((o) => optionTag(base, f.chave_ref, o));
+        const achado = tf.find((x) => x.title === disp(f.nome))
+          ?? tf.find((x) => (x.custom_field_options || []).some((o: any) => tags.includes(String(o.value))));
+        if (!achado) continue;
+        r.reuso.fields[f.chave_ref] = achado.id;
+        if (f.tipo === 'dropdown' || f.tipo === 'multiselect') {
+          const ops: any[] = achado.custom_field_options || [];
+          r.reuso.fieldOptions[f.chave_ref] = Object.fromEntries(f.opcoes.map((o, i) => {
+            const porTag = ops.find((x) => x.value === tags[i]);
+            const porNome = ops.find((x) => x.name === o.label);
+            return [o.label, String((porTag ?? porNome)?.value ?? tags[i])];
+          }));
+        }
+      }
+      const nf = Object.keys(r.reuso.fields).length;
+      if (nf) r.linhas.push(`campos: ${nf} de ${passo.campos.length}`);
+      if (tagsDoPrefixo) r.linhas.push(`tags com o prefixo ${prefixo}: ${tagsDoPrefixo}`);
+      r.existe = Boolean(r.reuso.brandId || ng || nf || tagsDoPrefixo);
+
+      if (r.existe) {
+        // o resto só interessa para o "criar só o que falta"
+        const nomeForm = disp(base.cliente);
+        const form = (await ler('formulários', () => lerTodos(c, '/ticket_forms.json', 'ticket_forms'))).find((x) => x.name === nomeForm);
+        if (form) { r.reuso.formId = form.id; r.linhas.push(`formulário: ${nomeForm}`); }
+        if (passo.gatilhos.length) {
+          const cat = (await ler('categorias de gatilho', () => lerCategorias(c))).find((x) => x.name === catRoteamento());
+          if (cat) r.reuso.categoryIds[cat.name] = cat.id;
+          const n = marcar('trigger', passo.gatilhos.map((t) => tituloGatilho(base, t)),
+            await ler('gatilhos', () => lerTodos(c, '/triggers.json', 'triggers')));
+          if (n.length) r.linhas.push(`gatilhos: ${n.length} de ${passo.gatilhos.length}`);
+        }
+        const planViews = [
+          ...passo.views.map((v) => viewTitulo(base.idioma, v.categoria, v.nome, viewBase(v.nome))),
+          ...passo.views_caso_uso.map(disp),
+        ];
+        if (planViews.length) {
+          const n = marcar('view', planViews, await ler('views', () => lerTodos(c, '/views.json', 'views')));
+          if (n.length) r.linhas.push(`views: ${n.length} de ${planViews.length}`);
+        }
+        if (passo.macros.length) {
+          const n = marcar('macro', passo.macros.map(disp), await ler('macros', () => lerTodos(c, '/macros.json', 'macros')));
+          if (n.length) r.linhas.push(`macros: ${n.length} de ${passo.macros.length}`);
+        }
+        if (passo.sla_grupos.length) {
+          const pol = await ler('Group SLA', async () => (await c.lerSempre('/group_slas/policies.json')).group_sla_policies || []);
+          const n = marcar('sla', passo.sla_grupos.map((g) => disp(`SLA ${g}`)), pol);
+          if (n.length) r.linhas.push(`Group SLA: ${n.length} de ${passo.sla_grupos.length}`);
+        }
+        if (passo.programacao) {
+          const nome = disp(passo.programacao);
+          const sc = (await ler('programações', async () => (await c.lerSempre('/business_hours/schedules.json')).schedules || []))
+            .find((x) => x.name === nome);
+          if (sc) { r.reuso.scheduleId = sc.id; ex.schedule = [nome]; r.linhas.push(`programação: ${nome}`); }
+        }
+      }
+
+      // locale do Help Center (na marca já existente; senão, no Help Center principal da conta)
+      if (passo.guide) {
+        const host = marcaSub || c.subdomain;
+        const antes = c.guideSub;
+        c.guideSub = host;
+        const url = `https://${host}.zendesk.com/hc/admin/language_settings`;
+        try {
+          const d = await c.lerSempre('/help_center/locales.json');
+          const locais: string[] = (d.locales || []).map((x: any) => String(x).toLowerCase());
+          r.locale = { idioma: base.idioma, ativo: locais.length ? locais.includes(base.idioma.toLowerCase()) : null, disponiveis: locais, url };
+        } catch (e) {
+          relancar(e);
+          r.locale = { idioma: base.idioma, ativo: null, disponiveis: [], url };
+        } finally { c.guideSub = antes; }
+      }
+
+      if (!r.lido) log('coexistência: leitura incompleta do ambiente; confira o resultado antes de executar de verdade.');
+      if (r.existe) log(`ATENÇÃO: esta demo (${base.tag_prefix}) já existe em parte neste ambiente: ${r.linhas.join(' · ')}`);
+      else if (r.lido) log(`coexistência: nada desta demo (${base.tag_prefix}) no ambiente.`);
+      if (r.locale?.ativo === false) {
+        log(`ATENÇÃO: o idioma '${base.idioma}' não está ativo no Help Center (ativos: ${r.locale.disponiveis.join(', ') || 'nenhum'}).`);
+      }
+      return out({ coexistencia: r });
+    }
+
     // ------------------------------------------------------------ marca
     case 'brand': {
+      if (ctx.reusar && ctx.brandId) {
+        log(`marca: ${disp(passo.nome)} já existe (${ctx.brandId}); reaproveitada`);
+        return out();
+      }
       let sub = passo.subdominio;
       let ultimo: unknown = null;
       for (let i = 0; i < 5; i++) {
@@ -261,6 +465,7 @@ export async function executarPasso(
     // ------------------------------------------------------------ grupos e campos
     case 'group': {
       const nome = disp(passo.nome);
+      if (ctx.reusar && ctx.groups[passo.nome]) { log(`grupo: ${nome} já existe (${ctx.groups[passo.nome]}); mantido`); return out(); }
       const r = await c.post('/groups.json', { group: { name: nome } });
       const gid = id(r, 'group');
       ctx.groups[passo.nome] = gid;
@@ -271,6 +476,7 @@ export async function executarPasso(
 
     case 'field': {
       const f = passo.campo;
+      if (ctx.reusar && ctx.fields[f.chave_ref]) { log(`campo: ${disp(f.nome)} já existe (${ctx.fields[f.chave_ref]}); mantido`); return out(); }
       const tf: any = {
         title: disp(f.nome),
         title_in_portal: f.nome_portal || f.nome,
@@ -298,6 +504,7 @@ export async function executarPasso(
 
     // ------------------------------------------------------------ formulário
     case 'form_create': {
+      if (ctx.reusar && ctx.formId) { log(`formulário: ${disp(base.cliente)} já existe (${ctx.formId}); mantido`); return out(); }
       let sys: number[] = [90001, 90002];
       if (!c.dryRun) {
         const achado: Record<string, number> = {};
@@ -349,6 +556,7 @@ export async function executarPasso(
       }
       ctx.chanSubject = subj;
       const catNome = catRoteamento();
+      if (ctx.reusar && ctx.categoryIds[catNome]) { log(`categoria de gatilho: ${catNome} já existe; mantida`); return out(); }
       const r = await c.post('/trigger_categories', { trigger_category: { name: catNome } });
       const cid = id(r, 'trigger_category');
       ctx.categoryIds[catNome] = cid;
@@ -366,6 +574,7 @@ export async function executarPasso(
       let nomeT = t.nome;
       for (const tok of ['1o grupo', '1º grupo', '1o Grupo', 'primeiro grupo', '1st group', '1er grupo']) nomeT = nomeT.split(tok).join(grupo0);
       if (t.copilot) nomeT += ' + Copilot';
+      if (jaExiste(ctx, 'trigger', disp(nomeT))) { log(`gatilho: ${disp(nomeT)} já existe; mantido`); return out(); }
       // SEM condição de grupo vazio: o filtro é a marca da demo, para o gatilho
       // de uma demo não rotear tickets de outra marca do mesmo ambiente.
       if (!ctx.brandId) {
@@ -413,6 +622,7 @@ export async function executarPasso(
       }
       const cond = catalogo(ctx.sentId)[b] || condDoCriterio(v.criterio) || { all: [OPEN_LT, STYPE], any: [] };
       const titulo = viewTitulo(base.idioma, v.categoria, v.nome, b);
+      if (jaExiste(ctx, 'view', titulo)) { log(`view: ${titulo} já existe; mantida`); return out({ view: 'pulada' }); }
       try {
         const r = await c.post('/views.json', {
           view: { title: titulo, active: true, conditions: { all: cond.all, any: cond.any }, execution: { columns: COLS } },
@@ -435,6 +645,7 @@ export async function executarPasso(
         log(`view de caso de uso PULADA: ${titulo} (${motivo})`);
         return out({ view: 'pulada' });
       };
+      if (jaExiste(ctx, 'view', titulo)) { log(`view de caso de uso: ${titulo} já existe; mantida`); return out({ view: 'pulada' }); }
       // filtro: campo custom = opção (pelo value/tag criado, igual às condicionais)
       if (!v.campo_ref) return pular('coluna "Campo (Chave_ref)" vazia');
       if (!(v.campo_ref in ctx.fields)) return pular(`campo '${v.campo_ref}' não existe/não foi criado nesta execução`);
@@ -499,6 +710,7 @@ export async function executarPasso(
     // ------------------------------------------------------------ macros
     case 'macro': {
       const m = passo.macro;
+      if (jaExiste(ctx, 'macro', disp(m.nome))) { log(`macro: ${disp(m.nome)} já existe; mantida`); return out(); }
       if (!m.status_ticket || !m.grupo_destino) {
         log(`AVISO: macro '${m.nome}' sem status e/ou grupo destino (regra: macros devem alterar status e grupo de atribuição)`);
       }
@@ -506,8 +718,8 @@ export async function executarPasso(
         { field: 'comment_value_html', value: `<p>${m.mensagem}</p>` },
         { field: 'comment_mode_is_public', value: m.publico ? 'true' : 'false' },
       ];
-      if (m.status_ticket) actions.push({ field: 'status', value: STATUS[m.status_ticket.toLowerCase()] ?? m.status_ticket });
-      if (m.prioridade) actions.push({ field: 'priority', value: PRIOR[m.prioridade.toLowerCase()] ?? m.prioridade });
+      if (m.status_ticket) actions.push({ field: 'status', value: tokenStatus(m.status_ticket) });
+      if (m.prioridade) actions.push({ field: 'priority', value: tokenPrioridade(m.prioridade) });
       if (m.grupo_destino) actions.push({ field: 'group', value: String(grupo(ctx, m.grupo_destino)) });
       const body: any = { macro: { title: disp(m.nome), active: true, actions } };
       const vids = m.grupo_visualizador ? [grupo(ctx, m.grupo_visualizador)] : Object.values(ctx.groups);
@@ -532,7 +744,12 @@ export async function executarPasso(
           const w = idi.toLowerCase();
           if (locais.length) {
             if (locais.includes(w)) loc = w;
-            else {
+            else if (passo.exigirLocale) {
+              const url = `https://${c.guideSub}.zendesk.com/hc/admin/language_settings`;
+              log(`ATENÇÃO: ative o idioma '${idi}' no Help Center (Guide > Configurações > Idiomas) e clique em Continuar. `
+                + 'Se continuar sem ativar, os artigos vão para outro idioma ativo.');
+              return out({ pausa: { url } });
+            } else {
               const b = w.split('-')[0];
               const cand = locais.find((x) => x === b || x.startsWith(`${b}-`));
               if (cand) { log(`locale: '${idi}' não habilitado; usando '${cand}' do Help Center`); loc = cand; }
@@ -557,6 +774,12 @@ export async function executarPasso(
       }
       const nomeCat = CATEGORIA_PADRAO[idi] ?? 'Geral';
       let cat: number | null = null;
+      if (ctx.reusar && ctx.marcaReusada && !c.dryRun) {
+        try {
+          const ex = ((await c.get(`/help_center/${loc}/categories.json`)).categories || []).find((x: any) => x.name === nomeCat);
+          if (ex) { ctx.guide = { loc, cat: ex.id, segs, perm }; log(`categoria: ${nomeCat} já existe (${ex.id}); mantida`); return out(); }
+        } catch (e) { relancar(e); }
+      }
       try {
         const r = await c.post(`/help_center/${loc}/categories.json`, { category: { name: nomeCat, locale: loc } });
         cat = id(r, 'category');
@@ -577,6 +800,12 @@ export async function executarPasso(
 
     case 'section': {
       const g = ctx.guide!;
+      if (ctx.reusar && ctx.marcaReusada && !c.dryRun) {
+        try {
+          const ex = ((await c.get(`/help_center/${g.loc}/sections.json?per_page=100`)).sections || []).find((x: any) => x.name === passo.titulo);
+          if (ex) { ctx.sections[passo.titulo] = ex.id; log(`seção: ${passo.titulo} já existe; mantida`); return out(); }
+        } catch (e) { relancar(e); }
+      }
       const r = await c.post(`/help_center/${g.loc}/categories/${g.cat}/sections.json`,
         { section: { name: passo.titulo, locale: g.loc, position: 1 } });
       const sid = id(r, 'section');
@@ -596,6 +825,12 @@ export async function executarPasso(
       if (sid === undefined) { log(`artigo '${a.titulo}': seção '${a.secao_titulo}' não encontrada - pulando`); return out(); }
       const seg = guia ? g.segs.staff : a.acesso === 'logado' ? g.segs.logado : a.acesso === 'agente' ? g.segs.staff : undefined;
       const titulo = guia ? disp(a.titulo) : a.titulo;
+      if (ctx.reusar && ctx.marcaReusada && !c.dryRun) {
+        try {
+          const ex = ((await c.get(`/help_center/${g.loc}/sections/${sid}/articles.json?per_page=100`)).articles || []).find((x: any) => x.title === titulo);
+          if (ex) { log(`artigo: ${titulo} já existe; mantido`); return out(); }
+        } catch (e) { relancar(e); }
+      }
       const art: any = { title: titulo, body: a.corpo, locale: g.loc, draft: false };
       if (seg !== undefined && seg !== null) art.user_segment_id = seg;
       if (g.perm !== null && g.perm !== undefined) art.permission_group_id = g.perm;
@@ -619,6 +854,7 @@ export async function executarPasso(
 
     // ------------------------------------------------------------ tema
     case 'theme_start': {
+      if (ctx.reusar && ctx.marcaReusada) { log('tema: marca já existia; tema atual mantido'); return out({ fimModulo: true }); }
       if (!ctx.brandId) { log('tema: sem marca criada - pulando'); return out({ fimModulo: true }); }
       if (c.dryRun) { log(`tema: (dry-run) importaria '${passo.arquivo}' na marca ${ctx.brandId}`); return out({ fimModulo: true }); }
       // redirect: 'manual' -> se algo exigir login, vem 3xx em vez da página de login com 200
@@ -680,6 +916,7 @@ export async function executarPasso(
 
     // ------------------------------------------------------------ SLA
     case 'sla': {
+      if (jaExiste(ctx, 'sla', disp(`SLA ${passo.grupo}`))) { log(`GROUP SLA: ${disp(`SLA ${passo.grupo}`)} já existe; mantido`); return out(); }
       const gid = grupo(ctx, passo.grupo);
       const metrics = Object.entries(passo.alvos).map(([p, t]) => ({ priority: p, metric: 'group_ownership_time', target: t, business_hours: false }));
       const r = await c.post('/group_slas/policies.json', {
@@ -698,6 +935,7 @@ export async function executarPasso(
 
     // ------------------------------------------------------------ programação
     case 'schedule_create': {
+      if (jaExiste(ctx, 'schedule', disp(passo.nome))) { log(`programação: ${passo.nome} já existe; mantida`); return out({ fimModulo: true }); }
       const r = await c.post('/business_hours/schedules.json', { schedule: { name: disp(passo.nome), time_zone: 'Brasilia' } });
       ctx.scheduleId = id(r, 'schedule');
       rec('schedule', ctx.scheduleId);

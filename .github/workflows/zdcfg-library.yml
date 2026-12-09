@@ -1,0 +1,31 @@
+# ZD Auto Config: valida a biblioteca de demos padrão (library/) em todo PR
+# que altere as planilhas, o manifest ou o código que as lê.
+name: zdcfg-library
+
+on:
+  pull_request:
+    paths:
+      - 'library/**'
+      - 'lib/zdcfg/**'
+      - 'scripts/zdcfg-biblioteca.ts'
+      - '.github/workflows/zdcfg-library.yml'
+  push:
+    branches: [design, main]
+    paths:
+      - 'library/**'
+
+jobs:
+  verify-library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      # --ignore-scripts: o postinstall (prisma generate) não é necessário aqui
+      - run: npm ci --ignore-scripts
+      - name: Verificar biblioteca
+        run: npx tsx scripts/zdcfg-biblioteca.ts --verify-library
+      - name: Testes do ZD Auto Config
+        run: npx tsx --test lib/__tests__/zdcfg*.test.ts

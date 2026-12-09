@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FileSpreadsheet, Server, Activity, ListChecks, Bot, Sparkles, Loader2, Plus, Pencil,
-  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock,
+  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload,
 } from 'lucide-react';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
 import { aplicarSelecao, secoesStatus, type EscolhaItens, type Secao } from '@/lib/zdcfg/selecao';
-import { TEMA_POR_IDIOMA, baseDe } from '@/lib/zdcfg/plano';
+import { TEMA_POR_IDIOMA, baseDe, type Origem } from '@/lib/zdcfg/plano';
+import { abasFaltando } from '@/lib/zdcfg/biblioteca';
 import { executar, rollback } from '@/lib/zdcfg/executor';
 import type { Blueprint } from '@/lib/zdcfg/blueprint';
 import type { Criado } from '@/lib/zdcfg/passos';
@@ -17,6 +18,23 @@ import {
   type Env, EnvPicker, btnDanger, btnGhost, btnPrimary, card, cardHead, detail, h2, iconBox, input, label, muted, pill, sub,
 } from './ui';
 import ExcluirDemo from './ExcluirDemo';
+import BibliotecaDemos from './BibliotecaDemos';
+
+/** sha256 do arquivo enviado (para o registro da origem). */
+async function sha256Hex(buf: ArrayBuffer): Promise<string> {
+  try {
+    const h = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return ''; }
+}
+
+/** Decisão pedida no meio da execução (coexistência ou idioma do Help Center). */
+type Decisao = {
+  tipo: 'coexistencia' | 'locale';
+  linhas: string[];
+  url?: string;
+  resolver: (v: string) => void;
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Tipos                                                                     */
@@ -144,24 +162,37 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [secoes, setSecoes] = useState<Record<string, boolean>>({});
   const [itensSel, setItensSel] = useState<EscolhaItens>({});
   const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
+  const [fonte, setFonte] = useState<'biblioteca' | 'upload'>('biblioteca');
+  const [origem, setOrigem] = useState<Origem | null>(null);
+
+  /** Mesmo fluxo para as duas origens: a seleção, o dry-run e a execução não mudam. */
+  const carregar = (b: Blueprint, o: Origem) => {
+    const disp = secoesStatus(b).filter((s) => s.presente);
+    setOrigem(o);
+    setBp(b);
+    setResumo({
+      cliente: b.cliente, identificador: b.identificador, idioma: b.idioma,
+      grupos: b.grupos.length, campos: b.campos_ticket.length, condicionais: b.condicionais.length,
+      views: b.views.length, viewsCasoUso: b.views_caso_uso.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
+      secoes: b.guide_secoes.length, artigos: b.guide_artigos.length, marca: b.marca?.nome ?? null,
+      lembretes: b.lembretes, copilots: b.copilots, ai_agents: b.ai_agents, secoes_disp: disp,
+    });
+    setSecoes(Object.fromEntries(disp.map((s) => [s.key, s.default])));
+    setItensSel(Object.fromEntries(disp.filter((s) => s.itens).map((s) => [s.key, s.itens!.map(() => true)])));
+  };
 
   const analyze = async () => {
     if (!file) return;
     setAnalyzing(true); setAnalyzeErr(null);
     try {
       if (file.size > 20 * 1024 * 1024) throw new Error('planilha maior que 20 MB');
-      const b = planilhaParaBlueprint(lerXlsx(new Uint8Array(await file.arrayBuffer())));
-      const disp = secoesStatus(b).filter((s) => s.presente);
-      setBp(b);
-      setResumo({
-        cliente: b.cliente, identificador: b.identificador, idioma: b.idioma,
-        grupos: b.grupos.length, campos: b.campos_ticket.length, condicionais: b.condicionais.length,
-        views: b.views.length, viewsCasoUso: b.views_caso_uso.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
-        secoes: b.guide_secoes.length, artigos: b.guide_artigos.length, marca: b.marca?.nome ?? null,
-        lembretes: b.lembretes, copilots: b.copilots, ai_agents: b.ai_agents, secoes_disp: disp,
-      });
-      setSecoes(Object.fromEntries(disp.map((s) => [s.key, s.default])));
-      setItensSel(Object.fromEntries(disp.filter((s) => s.itens).map((s) => [s.key, s.itens!.map(() => true)])));
+      const buf = await file.arrayBuffer();
+      const abas = lerXlsx(new Uint8Array(buf));
+      const falta = abasFaltando(abas);
+      if (falta.length) {
+        throw new Error(t('zdcfg.missingTabs', 'fora do formato v5: faltam as abas {{abas}}', { abas: falta.join(', ') }));
+      }
+      carregar(planilhaParaBlueprint(abas), { tipo: 'upload', arquivo: file.name, sha256: await sha256Hex(buf) });
     } catch (e: any) {
       setBp(null); setResumo(null);
       setAnalyzeErr(`${t('zdcfg.invalidSheet', 'Planilha inválida')}: ${e?.message || e}`);
@@ -176,6 +207,13 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState('');
   const [hcUrl, setHcUrl] = useState<string | null>(null);
+  const [decisao, setDecisao] = useState<Decisao | null>(null);
+  const decisaoRef = useRef<Decisao | null>(null);
+  const perguntar = (d: Omit<Decisao, 'resolver'>) => new Promise<string>((resolve) => {
+    const x: Decisao = { ...d, resolver: (v) => { decisaoRef.current = null; setDecisao(null); resolve(v); } };
+    decisaoRef.current = x;
+    setDecisao(x);
+  });
   const [canUndo, setCanUndo] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
   const cancelRef = useRef(false);
@@ -214,6 +252,13 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
         bp: sel,
         aplicar,
         forcar: force,
+        origem: origem ?? undefined,
+        decidirCoexistencia: async (co) => (await perguntar({ tipo: 'coexistencia', linhas: co.linhas })) as 'abortar' | 'faltantes',
+        decidirLocale: async (l) => (await perguntar({
+          tipo: 'locale', url: l.url,
+          linhas: [t('zdcfg.localeInactive', "O idioma '{{idioma}}' não está ativo no Help Center (ativos: {{ativos}}).",
+            { idioma: l.idioma, ativos: l.disponiveis.join(', ') || '-' })],
+        })) as 'ativar' | 'pular',
         temaArquivo: TEMA_POR_IDIOMA[sel.idioma] ?? 'tema_hc_br.zip',
         log: addLog,
         cancelado: () => cancelRef.current,
@@ -245,6 +290,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
       setRunning(false);
       setHcUrl(null);
       hcContinuar.current = null;
+      decisaoRef.current = null;
+      setDecisao(null);
     }
   };
 
@@ -255,6 +302,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
     addLog(t('zdcfg.stopping', 'Interrompendo... aguardando o rollback do que já foi criado.'));
     cancelRef.current = true;
     hcContinuar.current?.();   // libera a pausa do Help Center, se estiver aguardando
+    decisaoRef.current?.resolver(decisaoRef.current.tipo === 'coexistencia' ? 'abortar' : 'pular');
   };
 
   const undo = async () => {
@@ -333,11 +381,33 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
             <div className={cardHead}>
               <div className={iconBox}><FileSpreadsheet className="w-5 h-5" /></div>
               <div>
-                <h2 className={h2}>1 · {t('zdcfg.sheet', 'Planilha da demo')}</h2>
-                <p className={sub}>{t('zdcfg.sheetHint', 'Modelo zd_auto_template (.xlsx)')}</p>
+                <h2 className={h2}>1 · {t('zdcfg.source', 'Origem da configuração')}</h2>
+                <p className={sub}>{t('zdcfg.sourceHint', 'Demo padrão da biblioteca ou planilha personalizada (zd_auto_template v5)')}</p>
               </div>
             </div>
             <div className="p-8 space-y-5">
+              <div role="tablist" className="flex flex-wrap gap-2">
+                {([['biblioteca', t('zdcfg.sourceLibrary', 'Demo padrão da biblioteca'), <Library key="l" className="w-4 h-4" />],
+                  ['upload', t('zdcfg.sourceUpload', 'Planilha personalizada'), <Upload key="u" className="w-4 h-4" />]] as const).map(([k, txt, ic]) => (
+                  <button key={k} type="button" role="tab" aria-selected={fonte === k} disabled={running}
+                    onClick={() => { setFonte(k); setBp(null); setResumo(null); setOrigem(null); setAnalyzeErr(null); }}
+                    className={fonte === k ? btnPrimary : btnGhost}>{ic} {txt}</button>
+                ))}
+              </div>
+
+              {fonte === 'biblioteca' && !resumo && (
+                <BibliotecaDemos disabled={running} onUsar={(b, o) => { setAnalyzeErr(null); carregar(b, o); }} />
+              )}
+              {fonte === 'biblioteca' && resumo && origem?.tipo === 'library' && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className={muted}>{origem.arquivo}</span>
+                  <button type="button" className={btnGhost} disabled={running} onClick={() => { setBp(null); setResumo(null); setOrigem(null); }}>
+                    {t('zdcfg.libChangeDemo', 'Trocar demo')}
+                  </button>
+                </div>
+              )}
+
+              {fonte === 'upload' && (
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
                   ref={fileRef}
@@ -358,6 +428,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                   {t('zdcfg.analyze', 'Analisar')}
                 </button>
               </div>
+              )}
               {analyzeErr && <p className="text-label font-bold text-red-500">{analyzeErr}</p>}
 
               {resumo && (
@@ -547,6 +618,35 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                   </>
                 )}
               </div>
+              {decisao && (
+                <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-5 space-y-3">
+                  <p className="text-body font-bold text-amber-700 dark:text-amber-200 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4" />
+                    {decisao.tipo === 'coexistencia'
+                      ? t('zdcfg.coexistTitle', 'Esta demo já existe em parte neste ambiente')
+                      : t('zdcfg.localeTitle', 'Idioma da demo não ativo no Help Center')}
+                  </p>
+                  <ul className={`${muted} list-disc ml-5`}>{decisao.linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                  <div className="flex flex-wrap gap-3">
+                    {decisao.tipo === 'coexistencia' ? (
+                      <>
+                        <button className={btnGhost} onClick={() => decisao.resolver('abortar')}>{t('zdcfg.coexistAbort', 'Abortar')}</button>
+                        <button className={btnPrimary} onClick={() => decisao.resolver('faltantes')}>{t('zdcfg.coexistMissing', 'Criar só o que falta')}</button>
+                      </>
+                    ) : (
+                      <>
+                        {decisao.url && (
+                          <a className={btnGhost} href={decisao.url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="w-4 h-4" /> {t('zdcfg.localeOpen', 'Abrir idiomas do Help Center')}
+                          </a>
+                        )}
+                        <button className={btnGhost} onClick={() => decisao.resolver('pular')}>{t('zdcfg.localeSkip', 'Pular o Help Center')}</button>
+                        <button className={btnPrimary} onClick={() => decisao.resolver('ativar')}>{t('zdcfg.localeActivate', 'Vou ativar o idioma')}</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
               {!bp && <p className={muted}>{t('zdcfg.needSheet', 'Analise uma planilha para liberar a execução.')}</p>}
             </div>
           </section>

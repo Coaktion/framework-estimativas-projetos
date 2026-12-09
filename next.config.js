@@ -28,6 +28,12 @@ const nextConfig = {
     experimental: {
         // Pre-Sales Ops: o parser das release notes do Zendesk usa cheerio no servidor.
         serverComponentsExternalPackages: ['cheerio'],
+        // ZD Auto Config: as planilhas da biblioteca (library/) são lidas do disco
+        // pelas rotas da biblioteca; sem isto elas não entram no bundle da função.
+        outputFileTracingIncludes: {
+            '/api/zd-auto-config/biblioteca': ['./library/**/*'],
+            '/api/zd-auto-config/biblioteca/arquivo': ['./library/**/*'],
+        },
     },
     // Cabeçalhos de segurança em todas as respostas. Não há CSP completa (os
     // scripts inline do Next exigiriam nonce); `frame-ancestors` já impede
