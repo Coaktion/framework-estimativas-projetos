@@ -8,7 +8,7 @@
  *
  * Para liberar em produção, troque LIBERAR_EM_PRODUCAO para true.
  */
-const LIBERAR_EM_PRODUCAO = false;
+const LIBERAR_EM_PRODUCAO = true;
 
 export const relatosEChangelogLigados: boolean =
   LIBERAR_EM_PRODUCAO || process.env.RELATOS_CHANGELOG === '1';
