@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { authOptions } from '@/lib/auth';
 import { canUseSeTools } from '@/lib/segments';
-import { normalizeEntryData, type ChangelogEntryData } from '@/lib/changelog';
+import { changelogSaveStatus, changelogStatusChange, normalizeEntryData, type ChangelogEntryData } from '@/lib/changelog';
 import { relatosEChangelogLigados } from '@/lib/feature-flags';
 
 async function requireEditor() {
@@ -24,16 +24,23 @@ export async function saveChangelogEntryAction(id: number | null, raw: Changelog
     const userId = await requireEditor();
     const data = normalizeEntryData(raw);
     if (!data.title.pt.trim() && !data.title.en.trim() && !data.title.es.trim()) return { ok: false as const, error: 'title_required' };
+    const current = id
+      ? await prisma.changelogEntry.findUnique({ where: { id: Number(id) }, select: { status: true } })
+      : null;
+    if (id && !current) return { ok: false as const, error: 'not_found' };
+    // Publicada: não volta a rascunho por aqui e mantém a data de publicação.
+    const plan = changelogSaveStatus(current, publish, userId);
+    if (!plan.ok) return { ok: false as const, error: plan.error };
     const fields = {
       release: data.release,
       title: data.title as any,
       summary: data.summary as any,
       items: data.items as any,
-      ...(publish ? { status: 'published', publishedAt: new Date(), publishedBy: userId } : {}),
+      ...plan.fields,
     };
     const saved = id
       ? await prisma.changelogEntry.update({ where: { id: Number(id) }, data: fields })
-      : await prisma.changelogEntry.create({ data: { ...fields, createdBy: userId, source: 'manual', status: publish ? 'published' : 'draft' } });
+      : await prisma.changelogEntry.create({ data: { ...fields, createdBy: userId, source: 'manual' } });
     revalidatePath('/changelog');
     return { ok: true as const, id: saved.id };
   } catch (e) {
@@ -45,12 +52,11 @@ export async function saveChangelogEntryAction(id: number | null, raw: Changelog
 export async function setChangelogStatusAction(id: number, status: 'draft' | 'discarded' | 'published') {
   try {
     const userId = await requireEditor();
-    await prisma.changelogEntry.update({
-      where: { id: Number(id) },
-      data: status === 'published'
-        ? { status, publishedAt: new Date(), publishedBy: userId }
-        : { status, publishedAt: null, publishedBy: null },
-    });
+    const current = await prisma.changelogEntry.findUnique({ where: { id: Number(id) }, select: { status: true } });
+    if (!current) return { ok: false as const, error: 'not_found' };
+    // Publicar de novo o que já está publicado não muda a data.
+    const data = changelogStatusChange(current.status, status, userId);
+    if (data) await prisma.changelogEntry.update({ where: { id: Number(id) }, data });
     revalidatePath('/changelog');
     return { ok: true as const };
   } catch (e) {

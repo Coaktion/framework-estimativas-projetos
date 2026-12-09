@@ -52,6 +52,44 @@ export function normalizeEntryData(raw: any): ChangelogEntryData {
   };
 }
 
+/**
+ * Status e data de publicação ao salvar uma publicação (editor do /changelog).
+ * - Nova: rascunho, ou publicada agora.
+ * - Rascunho: continua rascunho, ou é publicada agora.
+ * - Já publicada: "Salvar rascunho" é recusado (mexeria no que está no ar sem
+ *   avisar); salvar como publicada atualiza o texto e mantém a data e quem publicou.
+ * Devolve só os campos que mudam (vazio = status e data como estão).
+ */
+export function changelogSaveStatus(
+  current: { status: string } | null,
+  publish: boolean,
+  userId: number | null,
+  now: Date = new Date(),
+): { ok: true; fields: { status?: string; publishedAt?: Date; publishedBy?: number | null } } | { ok: false; error: 'published_no_draft' } {
+  if (current?.status === 'published') {
+    return publish ? { ok: true, fields: {} } : { ok: false, error: 'published_no_draft' };
+  }
+  if (publish) return { ok: true, fields: { status: 'published', publishedAt: now, publishedBy: userId } };
+  return { ok: true, fields: current ? {} : { status: 'draft' } };
+}
+
+/**
+ * Troca de status pelos botões (publicar, voltar a rascunho, descartar).
+ * Publicar o que já está publicado não muda nada (a data fica a original).
+ * null = nada a gravar.
+ */
+export function changelogStatusChange(
+  currentStatus: string,
+  next: 'draft' | 'discarded' | 'published',
+  userId: number | null,
+  now: Date = new Date(),
+): { status: string; publishedAt: Date | null; publishedBy: number | null } | null {
+  if (next === currentStatus) return null;
+  return next === 'published'
+    ? { status: next, publishedAt: now, publishedBy: userId }
+    : { status: next, publishedAt: null, publishedBy: null };
+}
+
 /** Texto no idioma de quem lê, caindo no português (e depois em qualquer um). */
 export function pickText(value: Partial<LocalizedText> | null | undefined, language: string): string {
   const v = value || {};

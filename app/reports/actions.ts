@@ -6,6 +6,7 @@
  */
 import { getServerSession } from 'next-auth';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import prisma from '@/lib/prisma';
 import { authOptions } from '@/lib/auth';
 import { canUseSeTools } from '@/lib/segments';
@@ -49,7 +50,10 @@ export async function updateFeedbackStatusAction(id: number, status: string, not
   });
   // Virou "resolvido": avisa quem enviou, pelo sininho.
   if (status === 'solved' && antes.status !== 'solved') {
-    await notificarRelatoResolvido(prisma, relato, autor, nota ? String(nota).slice(0, 400) : null).catch(() => false);
+    // O link da notificação só aceita endereço deste mesmo site (o host da requisição).
+    const h = headers();
+    const host = String(h.get('host') || h.get('x-forwarded-host') || '').split(',')[0].trim();
+    await notificarRelatoResolvido(prisma, relato, autor, nota ? String(nota).slice(0, 400) : null, host).catch(() => false);
   }
   revalidatePath('/reports');
   return { ok: true as const };

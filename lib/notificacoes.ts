@@ -1,9 +1,9 @@
 /**
  * Notificações do sininho do cabeçalho.
  *
- * Hoje há um tipo só: ATIVIDADE_NOVA — uma atividade do Backlog do Radar
- * caiu para a pessoa (na triagem ou ao ser reatribuída). O link abre a
- * atividade direto no Backlog.
+ * Tipos: ATIVIDADE_NOVA — uma atividade do Backlog do Radar caiu para a
+ * pessoa (na triagem ou ao ser reatribuída; o link abre a atividade direto no
+ * Backlog) — e RELATO_RESOLVIDO — um relato da pessoa foi resolvido em /reports.
  */
 import type { PrismaClient } from '@prisma/client';
 
@@ -46,6 +46,29 @@ export async function notificarAtividadesNovas(
 }
 
 /**
+ * Link interno da página de onde o relato saiu. O relato guarda o endereço
+ * completo (https://site/caminho?x=1); vira só o caminho, e apenas quando é do
+ * mesmo site (`hostDoSite`, ex.: o host da requisição). Caminho relativo
+ * ("/sc/1") vale como está; "//outro" e endereços de outro site ficam sem link.
+ */
+export function linkDoRelato(pageUrl: string | null | undefined, hostDoSite?: string | null): string | null {
+  const url = String(pageUrl || '').trim();
+  if (!url) return null;
+  if (url.startsWith('/')) return url.startsWith('//') || url.startsWith('/\\') ? null : url;
+  const host = String(hostDoSite || '').trim().toLowerCase();
+  if (!host) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  if (parsed.host.toLowerCase() !== host) return null;
+  return `${parsed.pathname || '/'}${parsed.search}${parsed.hash}`;
+}
+
+/**
  * Relato (bug ou sugestão) marcado como resolvido em /reports: avisa quem
  * enviou, com o que foi feito (quando quem resolveu escreveu) e um trecho do
  * relato. Não avisa a própria pessoa que resolveu.
@@ -55,6 +78,7 @@ export async function notificarRelatoResolvido(
   relato: { id: number; userId: number | null; kind: string; body: string; pageUrl?: string | null },
   resolvidoPor: number | null,
   nota?: string | null,
+  hostDoSite?: string | null,
 ): Promise<boolean> {
   if (!relato.userId || relato.userId === resolvidoPor) return false;
   const tipo = relato.kind === 'bug' ? 'Seu bug' : 'Sua sugestão';
@@ -69,7 +93,7 @@ export async function notificarRelatoResolvido(
       tipo: 'RELATO_RESOLVIDO',
       titulo: `${tipo} foi ${relato.kind === 'bug' ? 'resolvido' : 'resolvida'}`,
       corpo,
-      link: relato.pageUrl && relato.pageUrl.startsWith('/') ? relato.pageUrl : null,
+      link: linkDoRelato(relato.pageUrl, hostDoSite),
     },
   });
   return true;

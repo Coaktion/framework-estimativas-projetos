@@ -55,7 +55,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
   const { language, dateLocale } = useLanguage();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('feed');
-  const [editing, setEditing] = useState<{ id: number | null; data: ChangelogEntryData } | null>(null);
+  const [editing, setEditing] = useState<{ id: number | null; published: boolean; data: ChangelogEntryData } | null>(null);
   const [editLang, setEditLang] = useState<(typeof LANGS)[number]>('pt');
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(false);
@@ -71,7 +71,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
     setBusy(true);
     const res = await saveChangelogEntryAction(editing.id, editing.data, publish);
     setBusy(false);
-    if (!res.ok) { alert(res.error === 'title_required' ? t('changelog.titleRequired') : res.error); return; }
+    if (!res.ok) { alert(res.error === 'title_required' ? t('changelog.titleRequired') : res.error === 'published_no_draft' ? t('changelog.publishedNoDraft') : res.error); return; }
     setEditing(null);
     router.refresh();
   };
@@ -112,7 +112,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
           </div>
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: entry.id, data: { release: entry.release, title: entry.title, summary: entry.summary, items: entry.items } }); }} className="h-9 px-3 rounded-full border border-slate-300 text-label font-medium inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" />{t('changelog.edit')}</button>
+              <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: entry.id, published: entry.status === 'published', data: { release: entry.release, title: entry.title, summary: entry.summary, items: entry.items } }); }} className="h-9 px-3 rounded-full border border-slate-300 text-label font-medium inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" />{t('changelog.edit')}</button>
               {mode === 'draft' ? (
                 <>
                   <button type="button" onClick={() => void setStatus(entry.id, 'published')} className="h-9 px-3 rounded-full brand-bg-primary text-label font-medium inline-flex items-center gap-1.5"><Send className="w-3.5 h-3.5" />{t('changelog.publish')}</button>
@@ -152,7 +152,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
           <p className="text-slate-500 text-[18px] font-light mt-2">{t('changelog.subtitle')}</p>
         </div>
         {canEdit && (
-          <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: null, data: emptyEntry() }); }} className="h-11 px-5 rounded-full brand-bg-primary text-body font-medium inline-flex items-center gap-2 self-start md:self-auto">
+          <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: null, published: false, data: emptyEntry() }); }} className="h-11 px-5 rounded-full brand-bg-primary text-body font-medium inline-flex items-center gap-2 self-start md:self-auto">
             <Plus className="w-5 h-5" />{t('changelog.new')}
           </button>
         )}
@@ -279,9 +279,11 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
               </div>
             </div>
             <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-200">
-              <button type="button" onClick={() => void save(false)} disabled={busy} className="h-10 px-4 rounded-full border border-slate-300 text-label font-medium disabled:opacity-50">{t('changelog.saveDraft')}</button>
+              {!editing.published && (
+                <button type="button" onClick={() => void save(false)} disabled={busy} className="h-10 px-4 rounded-full border border-slate-300 text-label font-medium disabled:opacity-50">{t('changelog.saveDraft')}</button>
+              )}
               <button type="button" onClick={() => void save(true)} disabled={busy} className="h-10 px-5 rounded-full brand-bg-primary text-label font-medium inline-flex items-center gap-2 disabled:opacity-50">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{t('changelog.publish')}
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{editing.published ? t('changelog.saveChanges') : t('changelog.publish')}
               </button>
             </div>
           </div>
