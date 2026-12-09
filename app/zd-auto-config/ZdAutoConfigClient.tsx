@@ -4,31 +4,55 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FileSpreadsheet, Server, Activity, ListChecks, Bot, Sparkles, Loader2, Plus, Pencil,
-  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, ChevronDown,
+  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload, GraduationCap, ChevronDown, X,
 } from 'lucide-react';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
 import { aplicarSelecao, secoesStatus, type EscolhaItens, type Secao } from '@/lib/zdcfg/selecao';
-import { TEMA_POR_IDIOMA, baseDe } from '@/lib/zdcfg/plano';
+import { TEMA_POR_IDIOMA, baseDe, type Origem } from '@/lib/zdcfg/plano';
+import { abasFaltando } from '@/lib/zdcfg/biblioteca';
 import { executar, rollback } from '@/lib/zdcfg/executor';
 import type { Blueprint } from '@/lib/zdcfg/blueprint';
 import type { Criado } from '@/lib/zdcfg/passos';
+import {
+  type Env, EnvPicker, btnDanger, btnGhost, btnPrimary, card, cardHead, detail, h2, iconBox, input, label, muted, pill, sub,
+} from './ui';
+import ExcluirDemo from './ExcluirDemo';
+import BibliotecaDemos from './BibliotecaDemos';
+import GuiaOAuth from './GuiaOAuth';
+
+/** sha256 do arquivo enviado (para o registro da origem). */
+async function sha256Hex(buf: ArrayBuffer): Promise<string> {
+  try {
+    const h = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return ''; }
+}
+
+/** Tutorial da lateral: chave i18n (zdcfg.tutorial.*) e texto padrão em português. */
+const TUTORIAL: [string, string][] = [
+  ['origem', 'Escolha a origem: uma demo padrão da biblioteca ou a sua planilha personalizada gerada via skill do Claude aktienow-zd-demo-cfg.'],
+  ['card', 'Na biblioteca, clique no card do segmento. A prévia mostra o que será criado, e a lateral mostra os passos manuais, o Copilot e os AI Agents.'],
+  ['config', 'Na caixa "Configuração da demo", escolha o idioma e confira o código. O código vai na frente de todos os nomes; use um que ainda não exista no ambiente. Depois clique em "Seguir para seleção do ambiente".'],
+  ['ambiente', 'Escolha o ambiente Zendesk, ou cadastre um novo com a configuração do OAuth.'],
+  ['selecao', 'Marque o que provisionar. Tudo vem marcado; desmarque o que não quiser.'],
+  ['simular', 'Rode primeiro a simulação (com "Executar de verdade" desmarcado) e leia o progresso. Avisos de demo já existente e de idioma do Help Center aparecem ali.'],
+  ['executar', 'Marque "Executar de verdade" e clique em Provisionar. Se pedir, ative o Help Center da marca e clique em continuar.'],
+  ['depois', 'No fim, siga os passos manuais e copie o Copilot e os AI Agents da lateral. Para remover a demo, use a aba "Excluir demo" com o mesmo código.'],
+];
+
+/** Decisão pedida no meio da execução (coexistência ou idioma do Help Center). */
+type Decisao = {
+  tipo: 'coexistencia' | 'locale';
+  linhas: string[];
+  url?: string;
+  resolver: (v: string) => void;
+};
 
 /* -------------------------------------------------------------------------- */
 /*  Tipos                                                                     */
 /* -------------------------------------------------------------------------- */
 
-type Env = {
-  id: string;
-  nome: string;
-  subdomain: string;
-  auth: 'token' | 'oauth';
-  email?: string | null;
-  client_id?: string | null;
-  dono?: string | null;
-  compartilhado: boolean;
-  pode_editar: boolean;
-};
 
 type Resumo = {
   cliente: string;
@@ -60,35 +84,14 @@ const EMPTY_FORM: EnvForm = {
   client_id: '', client_secret: '', compartilhado: false,
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Estilos (mesmo vocabulário visual das demais telas do Tool Center)        */
-/* -------------------------------------------------------------------------- */
 
-const card =
-  'bg-white dark:bg-[color:var(--bg-card-solid)] rounded-3xl border border-slate-300 dark:border-[color:var(--border-main)] shadow-xl';
-const cardHead =
-  'px-8 py-5 border-b border-slate-100 dark:border-[color:var(--border-main)] flex items-center gap-4';
-const iconBox = 'w-10 h-10 rounded-2xl brand-bg-primary flex items-center justify-center text-brand-ink shadow-lg shrink-0';
-const h2 = 'text-brand-dark dark:text-[color:var(--text-main)] text-title font-bold';
-const sub = 'text-label font-medium text-slate-400 dark:text-[color:var(--text-muted)] mt-0.5';
-const label = 'block text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] ml-1 mb-2';
-const input =
-  'w-full bg-slate-50 dark:bg-[color:var(--bg-input-solid)] border border-slate-200 dark:border-[color:var(--border-main)] text-brand-dark dark:text-[color:var(--text-main)] rounded-2xl px-4 py-3 text-body font-bold outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all placeholder:text-slate-300 dark:placeholder:text-[color:var(--text-muted)] disabled:opacity-50 dark:[color-scheme:dark] [&_option]:bg-white [&_option]:text-slate-800 dark:[&_option]:bg-[color:var(--bg-input-solid)] dark:[&_option]:text-[color:var(--text-main)] [&_optgroup]:bg-white dark:[&_optgroup]:bg-[color:var(--bg-card-solid)] [&_optgroup]:text-slate-500 dark:[&_optgroup]:text-[color:var(--text-muted)]';
-const btn =
-  'inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-label font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed';
-const btnPrimary = `${btn} brand-bg-primary text-brand-ink btn-premium`;
-const btnGhost = `${btn} bg-slate-50 dark:bg-[color:var(--bg-input-solid)] text-slate-500 dark:text-[color:var(--text-muted)] border border-slate-200 dark:border-[color:var(--border-main)] hover:text-brand-primary`;
-const btnDanger = `${btn} bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-300 border border-red-100 dark:border-red-500/30 hover:bg-red-100`;
-const pill =
-  'inline-flex items-center px-3 py-1 rounded-xl text-label font-medium bg-slate-50 dark:bg-[color:var(--bg-input-solid)] border border-slate-200 dark:border-[color:var(--border-main)] text-slate-500 dark:text-[color:var(--text-muted)]';
-const muted = 'text-label text-slate-500 dark:text-[color:var(--text-muted)]';
-const detail = 'text-body leading-relaxed text-slate-600 dark:text-[color:var(--text-muted)]';
 
 /* -------------------------------------------------------------------------- */
 
 export default function ZdAutoConfigClient({ email }: { email?: string | null }) {
   const { t } = useTranslation();
   const [fatal, setFatal] = useState<string | null>(null);
+  const [aba, setAba] = useState<'provisionar' | 'excluir'>('provisionar');
 
   const jsonOuErro = async (r: Response) => {
     const j = await r.json().catch(() => null);
@@ -172,24 +175,57 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [secoes, setSecoes] = useState<Record<string, boolean>>({});
   const [itensSel, setItensSel] = useState<EscolhaItens>({});
   const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
+  const [fonte, setFonte] = useState<'biblioteca' | 'upload'>('biblioteca');
+  const [origem, setOrigem] = useState<Origem | null>(null);
+  /** Demo da biblioteca selecionada, antes de "Usar esta demo": já alimenta a lateral. */
+  const [previaLateral, setPreviaLateral] = useState<Blueprint | null>(null);
+  /** Lugar na lateral onde a biblioteca desenha a caixa de idioma e código. */
+  const [slotLateral, setSlotLateral] = useState<HTMLDivElement | null>(null);
+  const ambienteRef = useRef<HTMLElement>(null);
+  const guiaOAuthRef = useRef<HTMLDivElement>(null);
+  const [tutorialAberto, setTutorialAberto] = useState(false);
+  const [guiaOAuthAberto, setGuiaOAuthAberto] = useState(false);
+  /** Link do formulário de ambiente: abre o "Como usar" já no guia do OAuth. */
+  const abrirGuiaOAuth = () => {
+    setTutorialAberto(true);
+    setGuiaOAuthAberto(true);
+    setTimeout(() => guiaOAuthRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+  };
+  /** Demo confirmada na lateral: carrega e rola a tela até a escolha do ambiente. */
+  const usarDaBiblioteca = (b: Blueprint, o: Origem) => {
+    setAnalyzeErr(null);
+    carregar(b, o);
+    setTimeout(() => ambienteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
+
+  /** Mesmo fluxo para as duas origens: a seleção, o dry-run e a execução não mudam. */
+  const carregar = (b: Blueprint, o: Origem) => {
+    const disp = secoesStatus(b).filter((s) => s.presente);
+    setOrigem(o);
+    setBp(b);
+    setResumo({
+      cliente: b.cliente, identificador: b.identificador, idioma: b.idioma,
+      grupos: b.grupos.length, campos: b.campos_ticket.length, condicionais: b.condicionais.length,
+      views: b.views.length, viewsCasoUso: b.views_caso_uso.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
+      secoes: b.guide_secoes.length, artigos: b.guide_artigos.length, marca: b.marca?.nome ?? null,
+      lembretes: b.lembretes, copilots: b.copilots, ai_agents: b.ai_agents, secoes_disp: disp,
+    });
+    setSecoes(Object.fromEntries(disp.map((s) => [s.key, s.default])));
+    setItensSel(Object.fromEntries(disp.filter((s) => s.itens).map((s) => [s.key, s.itens!.map(() => true)])));
+  };
 
   const analyze = async () => {
     if (!file) return;
     setAnalyzing(true); setAnalyzeErr(null);
     try {
       if (file.size > 20 * 1024 * 1024) throw new Error('planilha maior que 20 MB');
-      const b = planilhaParaBlueprint(lerXlsx(new Uint8Array(await file.arrayBuffer())));
-      const disp = secoesStatus(b).filter((s) => s.presente);
-      setBp(b);
-      setResumo({
-        cliente: b.cliente, identificador: b.identificador, idioma: b.idioma,
-        grupos: b.grupos.length, campos: b.campos_ticket.length, condicionais: b.condicionais.length,
-        views: b.views.length, viewsCasoUso: b.views_caso_uso.length, gatilhos: b.gatilhos_padrao.length, macros: b.macros.length,
-        secoes: b.guide_secoes.length, artigos: b.guide_artigos.length, marca: b.marca?.nome ?? null,
-        lembretes: b.lembretes, copilots: b.copilots, ai_agents: b.ai_agents, secoes_disp: disp,
-      });
-      setSecoes(Object.fromEntries(disp.map((s) => [s.key, s.default])));
-      setItensSel(Object.fromEntries(disp.filter((s) => s.itens).map((s) => [s.key, s.itens!.map(() => true)])));
+      const buf = await file.arrayBuffer();
+      const abas = lerXlsx(new Uint8Array(buf));
+      const falta = abasFaltando(abas);
+      if (falta.length) {
+        throw new Error(t('zdcfg.missingTabs', 'fora do formato v5: faltam as abas {{abas}}', { abas: falta.join(', ') }));
+      }
+      carregar(planilhaParaBlueprint(abas), { tipo: 'upload', arquivo: file.name, sha256: await sha256Hex(buf) });
     } catch (e: any) {
       setBp(null); setResumo(null);
       setAnalyzeErr(`${t('zdcfg.invalidSheet', 'Planilha inválida')}: ${e?.message || e}`);
@@ -204,6 +240,13 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState('');
   const [hcUrl, setHcUrl] = useState<string | null>(null);
+  const [decisao, setDecisao] = useState<Decisao | null>(null);
+  const decisaoRef = useRef<Decisao | null>(null);
+  const perguntar = (d: Omit<Decisao, 'resolver'>) => new Promise<string>((resolve) => {
+    const x: Decisao = { ...d, resolver: (v) => { decisaoRef.current = null; setDecisao(null); resolve(v); } };
+    decisaoRef.current = x;
+    setDecisao(x);
+  });
   const [canUndo, setCanUndo] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
   const cancelRef = useRef(false);
@@ -242,6 +285,13 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
         bp: sel,
         aplicar,
         forcar: force,
+        origem: origem ?? undefined,
+        decidirCoexistencia: async (co) => (await perguntar({ tipo: 'coexistencia', linhas: co.linhas })) as 'abortar' | 'faltantes',
+        decidirLocale: async (l) => (await perguntar({
+          tipo: 'locale', url: l.url,
+          linhas: [t('zdcfg.localeInactive', "O idioma '{{idioma}}' não está ativo no Help Center (ativos: {{ativos}}).",
+            { idioma: l.idioma, ativos: l.disponiveis.join(', ') || '-' })],
+        })) as 'ativar' | 'pular',
         temaArquivo: TEMA_POR_IDIOMA[sel.idioma] ?? 'tema_hc_br.zip',
         log: addLog,
         cancelado: () => cancelRef.current,
@@ -273,6 +323,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
       setRunning(false);
       setHcUrl(null);
       hcContinuar.current = null;
+      decisaoRef.current = null;
+      setDecisao(null);
     }
   };
 
@@ -283,6 +335,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
     addLog(t('zdcfg.stopping', 'Interrompendo... aguardando o rollback do que já foi criado.'));
     cancelRef.current = true;
     hcContinuar.current?.();   // libera a pausa do Help Center, se estiver aguardando
+    decisaoRef.current?.resolver(decisaoRef.current.tipo === 'coexistencia' ? 'abortar' : 'pular');
   };
 
   const undo = async () => {
@@ -306,6 +359,11 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
       setTimeout(() => setCopied((k) => (k === key ? null : k)), 1200);
     });
   };
+
+  // lateral: a demo carregada ou, antes disso, a selecionada na biblioteca
+  const lateral = resumo ?? (fonte === 'biblioteca' && previaLateral
+    ? { lembretes: previaLateral.lembretes, copilots: previaLateral.copilots, ai_agents: previaLateral.ai_agents }
+    : null);
 
   // ================================================================ render
   if (fatal) {
@@ -334,6 +392,26 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
         </p>
       </div>
 
+      <div role="tablist" className="flex gap-2">
+        {([['provisionar', t('zdcfg.tabProvision', 'Provisionar demo')], ['excluir', t('zdcfg.tabDelete', 'Excluir demo')]] as const).map(([k, txt]) => (
+          <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} disabled={running}
+            className={aba === k ? btnPrimary : btnGhost}>
+            {k === 'excluir' ? <Trash2 className="w-4 h-4" /> : <Play className="w-4 h-4" />} {txt}
+          </button>
+        ))}
+      </div>
+
+      {aba === 'excluir' ? (
+        <ExcluirDemo
+          envs={envs}
+          groups={[
+            { label: t('zdcfg.mine', 'Meus'), envs: meus },
+            { label: t('zdcfg.shared', 'Compartilhados'), envs: compart },
+            { label: t('zdcfg.noOwner', 'Sem dono (legado)'), envs: semDono },
+          ]}
+          showOwner={(e) => Boolean(e.dono) && !meus.includes(e)}
+        />
+      ) : (
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-8 items-start">
         <div className="xl:col-span-3 space-y-8">
           {/* 1. Planilha */}
@@ -341,11 +419,32 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
             <div className={cardHead}>
               <div className={iconBox}><FileSpreadsheet className="w-5 h-5" /></div>
               <div>
-                <h2 className={h2}>1 · {t('zdcfg.sheet', 'Planilha da demo')}</h2>
-                <p className={sub}>{t('zdcfg.sheetHint', 'Modelo zd_auto_template (.xlsx)')}</p>
+                <h2 className={h2}>1 · {t('zdcfg.source', 'Origem da configuração')}</h2>
+                <p className={sub}>{t('zdcfg.sourceHint', 'Demo padrão da biblioteca ou planilha personalizada (zd_auto_template v5)')}</p>
               </div>
             </div>
             <div className="p-8 space-y-5">
+              <div role="tablist" className="flex flex-wrap gap-2">
+                {([['biblioteca', t('zdcfg.sourceLibrary', 'Demo padrão da biblioteca'), <Library key="l" className="w-4 h-4" />],
+                  ['upload', t('zdcfg.sourceUpload', 'Planilha personalizada'), <Upload key="u" className="w-4 h-4" />]] as const).map(([k, txt, ic]) => (
+                  <button key={k} type="button" role="tab" aria-selected={fonte === k} disabled={running}
+                    onClick={() => { setFonte(k); setBp(null); setResumo(null); setOrigem(null); setAnalyzeErr(null); setPreviaLateral(null); }}
+                    className={fonte === k ? btnPrimary : btnGhost}>{ic} {txt}</button>
+                ))}
+              </div>
+
+              {fonte === 'biblioteca' && (
+                <BibliotecaDemos
+                  disabled={running}
+                  slotLateral={slotLateral}
+                  confirmada={Boolean(resumo && origem?.tipo === 'library')}
+                  onPrevia={setPreviaLateral}
+                  onUsar={usarDaBiblioteca}
+                  onTrocar={() => { setBp(null); setResumo(null); setOrigem(null); }}
+                />
+              )}
+
+              {fonte === 'upload' && (
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
                   ref={fileRef}
@@ -366,6 +465,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                   {t('zdcfg.analyze', 'Analisar')}
                 </button>
               </div>
+              )}
               {analyzeErr && <p className="text-label font-bold text-red-500">{analyzeErr}</p>}
 
               {resumo && (
@@ -434,7 +534,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </section>
 
           {/* 2. Ambiente */}
-          <section className={card}>
+          <section ref={ambienteRef} className={`${card} scroll-mt-6`}>
             <div className={cardHead}>
               <div className={iconBox}><Server className="w-5 h-5" /></div>
               <div>
@@ -489,6 +589,12 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                       <option value="token">{t('zdcfg.apiToken', 'Token de API (legado, até 2027)')}</option>
                     </select>
                   </div>
+                  {form.auth === 'oauth' && (
+                    <button type="button" className="text-label font-bold text-brand-primary dark:text-[color:var(--primary)] underline underline-offset-2"
+                      onClick={abrirGuiaOAuth}>
+                      {t('zdcfg.oauthGuideLink', 'Como configurar o OAuth no Zendesk')}
+                    </button>
+                  )}
                   {form.auth === 'oauth' ? (
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
@@ -555,6 +661,35 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                   </>
                 )}
               </div>
+              {decisao && (
+                <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-5 space-y-3">
+                  <p className="text-body font-bold text-amber-700 dark:text-amber-200 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4" />
+                    {decisao.tipo === 'coexistencia'
+                      ? t('zdcfg.coexistTitle', 'Esta demo já existe em parte neste ambiente')
+                      : t('zdcfg.localeTitle', 'Idioma da demo não ativo no Help Center')}
+                  </p>
+                  <ul className={`${muted} list-disc ml-5`}>{decisao.linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                  <div className="flex flex-wrap gap-3">
+                    {decisao.tipo === 'coexistencia' ? (
+                      <>
+                        <button className={btnGhost} onClick={() => decisao.resolver('abortar')}>{t('zdcfg.coexistAbort', 'Abortar')}</button>
+                        <button className={btnPrimary} onClick={() => decisao.resolver('faltantes')}>{t('zdcfg.coexistMissing', 'Criar só o que falta')}</button>
+                      </>
+                    ) : (
+                      <>
+                        {decisao.url && (
+                          <a className={btnGhost} href={decisao.url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="w-4 h-4" /> {t('zdcfg.localeOpen', 'Abrir idiomas do Help Center')}
+                          </a>
+                        )}
+                        <button className={btnGhost} onClick={() => decisao.resolver('pular')}>{t('zdcfg.localeSkip', 'Pular o Help Center')}</button>
+                        <button className={btnPrimary} onClick={() => decisao.resolver('ativar')}>{t('zdcfg.localeActivate', 'Vou ativar o idioma')}</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
               {!bp && <p className={muted}>{t('zdcfg.needSheet', 'Analise uma planilha para liberar a execução.')}</p>}
             </div>
           </section>
@@ -587,9 +722,17 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
 
         {/* Lateral */}
         <aside className="xl:col-span-2 space-y-8">
+          {/* caixa "Configuração da demo" (desenhada pela biblioteca ao clicar num card) */}
+          <div ref={setSlotLateral} className="empty:hidden" />
+
+          <TutorialAcordeao
+            aberto={tutorialAberto}
+            onAlternar={setTutorialAberto}
+            guiaOAuth={<GuiaOAuth ref={guiaOAuthRef} aberto={guiaOAuthAberto} onAlternar={() => setGuiaOAuthAberto((v) => !v)} />}
+          />
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
-            empty={!resumo?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.lembretes?.map((l, i) => (
+            empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.lembretes?.map((l, i) => (
               <Details key={i} title={l.titulo}>
                 <div className={`${detail} whitespace-pre-wrap`}>{l.detalhe}</div>
               </Details>
@@ -597,8 +740,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </SideCard>
 
           <SideCard icon={<Sparkles className="w-5 h-5" />} title="Copilot"
-            empty={!resumo?.copilots?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.copilots?.map((c, i) => {
+            empty={!lateral?.copilots?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.copilots?.map((c, i) => {
               const proc = `${c.quando_utilizar ? `${t('zdcfg.whenToUse', 'Quando utilizar')}\n${c.quando_utilizar}\n\n` : ''}${c.corpo}`;
               return (
                 <Details key={i} title={c.titulo}>
@@ -612,8 +755,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </SideCard>
 
           <SideCard icon={<Bot className="w-5 h-5" />} title="AI Agents"
-            empty={!resumo?.ai_agents?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
-            {resumo?.ai_agents?.map((a, i) => (
+            empty={!lateral?.ai_agents?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
+            {lateral?.ai_agents?.map((a, i) => (
               <Details key={i} title={a.nome}>
                 <CopyField label={t('zdcfg.procedureName', 'Nome do procedimento')} value={a.nome}
                   active={copied === `ain${i}`} onCopy={() => copy(`ain${i}`, a.nome)} copyLabel={t('zdcfg.copyName', 'Copiar nome')} />
@@ -624,6 +767,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </SideCard>
         </aside>
       </div>
+      )}
     </div>
   );
 }
@@ -643,6 +787,69 @@ function SideCard({ icon, title, empty, emptyText, children }: {
         {empty ? <p className={muted}>{emptyText}</p> : children}
       </div>
     </section>
+  );
+}
+
+/** Chave do navegador que lembra que o balão "Primeira vez...?" foi fechado. */
+const DICA_FECHADA = 'zdcfg.tutorialDicaFechada';
+
+/** "Como usar": acordeão fechado por padrão, com um balão fechável que convida a abrir. */
+function TutorialAcordeao({ aberto, onAlternar: setAberto, guiaOAuth }: {
+  aberto: boolean;
+  onAlternar: (v: boolean | ((x: boolean) => boolean)) => void;
+  /** Acordeão interno do passo 4 (configuração do OAuth). */
+  guiaOAuth: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [dica, setDica] = useState(false);
+  useEffect(() => {
+    try { setDica(localStorage.getItem(DICA_FECHADA) !== '1'); } catch { setDica(true); }
+  }, []);
+  const fecharDica = () => {
+    setDica(false);
+    try { localStorage.setItem(DICA_FECHADA, '1'); } catch { /* sem armazenamento: o balão volta na próxima visita */ }
+  };
+
+  return (
+    <div>
+      {dica && (
+        <div role="status" className="relative mb-4 flex items-center gap-2 rounded-2xl brand-bg-primary text-brand-ink pl-4 pr-2 py-2.5 shadow-lg">
+          <button type="button" className="flex-1 text-left text-label font-bold underline-offset-2 hover:underline"
+            onClick={() => { setAberto(true); fecharDica(); }}>
+            {t('zdcfg.tutorialTip', 'Primeira vez usando o Auto Config? Clique aqui')}
+          </button>
+          <button type="button" onClick={fecharDica} aria-label={t('zdcfg.close', 'Fechar')}
+            className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center hover:bg-black/10">
+            <X className="w-4 h-4" />
+          </button>
+          {/* seta apontando para o acordeão */}
+          <span aria-hidden className="absolute -bottom-1.5 left-10 w-3 h-3 rotate-45 brand-bg-primary" />
+        </div>
+      )}
+      <section className={card}>
+        <button type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}
+          className={`${cardHead} w-full text-left ${aberto ? '' : '!border-b-0'}`}>
+          <div className={iconBox}><GraduationCap className="w-5 h-5" /></div>
+          <h2 className={`${h2} flex-1`}>{t('zdcfg.tutorialTitle', 'Como usar')}</h2>
+          <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        </button>
+        {aberto && (
+          <div className="p-6">
+            <ol className="space-y-3">
+              {TUTORIAL.map(([k, padrao], n) => (
+                <li key={k} className="flex gap-3">
+                  <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
+                    {k === 'ambiente' && guiaOAuth}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -672,98 +879,6 @@ function CopyField({ label: text, value, multiline, active, onCopy, copyLabel }:
           {active ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
         </button>
       </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Seletor de ambiente (lista própria: o <select> nativo não segue o tema)    */
-/* -------------------------------------------------------------------------- */
-
-function EnvPicker({ value, onChange, placeholder, groups, showOwner }: {
-  value: string;
-  onChange: (id: string) => void;
-  placeholder: string;
-  groups: { label: string; envs: Env[] }[];
-  showOwner: (e: Env) => boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const all = groups.flatMap((g) => g.envs);
-  const sel = all.find((e) => e.id === value) || null;
-
-  useEffect(() => {
-    if (!open) return;
-    const fora = (ev: MouseEvent) => { if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false); };
-    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
-  }, [open]);
-
-  const pick = (id: string) => { onChange(id); setOpen(false); };
-
-  return (
-    <div ref={ref} className="relative w-full">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className={`${input} flex items-center justify-between gap-3 text-left`}
-      >
-        <span className={`truncate ${sel ? '' : 'text-slate-400 dark:text-[color:var(--text-muted)] font-normal'}`}>
-          {sel ? (
-            <>
-              {sel.nome} <span className="font-normal text-slate-400 dark:text-[color:var(--text-muted)]">({sel.subdomain})</span>
-            </>
-          ) : placeholder}
-        </span>
-        <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          style={{ backgroundColor: 'var(--bg-card-solid)' }}
-          className="absolute z-50 mt-2 w-full max-h-80 overflow-auto rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] shadow-2xl p-2"
-        >
-          {all.length === 0 && <p className={`${muted} px-3 py-2`}>—</p>}
-          {groups.filter((g) => g.envs.length > 0).map((g) => (
-            <div key={g.label} className="py-1">
-              <p className="px-3 pt-1 pb-1.5 text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)]">
-                {g.label}
-              </p>
-              {g.envs.map((e) => {
-                const ativo = e.id === value;
-                return (
-                  <button
-                    key={e.id}
-                    type="button"
-                    role="option"
-                    aria-selected={ativo}
-                    onClick={() => pick(e.id)}
-                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-body transition-colors ${
-                      ativo
-                        ? 'bg-[rgba(43,221,102,0.14)] text-brand-dark dark:text-[color:var(--text-main)]'
-                        : 'text-brand-dark dark:text-[color:var(--text-main)] hover:bg-slate-50 dark:hover:bg-[color:var(--bg-input-solid)]'
-                    }`}
-                  >
-                    {e.compartilhado
-                      ? <Users className="w-3.5 h-3.5 shrink-0 text-brand-primary" />
-                      : <Lock className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
-                    <span className="font-bold truncate">{e.nome}</span>
-                    <span className="text-label text-slate-400 dark:text-[color:var(--text-muted)] truncate">
-                      {e.subdomain}{showOwner(e) ? ` · ${e.dono}` : ''}
-                    </span>
-                    {ativo && <Check className="w-4 h-4 ml-auto shrink-0 text-brand-primary" />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

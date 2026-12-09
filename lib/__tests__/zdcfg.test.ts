@@ -59,6 +59,8 @@ function abas(opts: { semVcu?: boolean; tresGatilhos?: boolean } = {}): Aba[] {
 class Gravador extends ZendeskClient {
   posts: { path: string; body: any }[] = [];
   post(path: string, body: unknown) { this.posts.push({ path, body }); return super.post(path, body); }
+  /** Sem rede nos testes: o ambiente simulado está vazio. */
+  lerSempre() { return Promise.resolve({}); }
 }
 
 async function rodar(bp: Blueprint) {

@@ -65,9 +65,10 @@ const PHASE_BUCKET: Record<ImplementationPhase, string> = {
 export type DiscoveryMode = 'implementation' | 'sd' | 'dev';
 
 export interface CalcLine {
-  /** Identificador estável da linha ("pkg:12", "custom:3", "marketplace:0"). */
+  /** Identificador estável da linha ("pkg:12", "custom:3", "marketplace:0", "training:handover_admin"). */
   key: string;
-  kind: 'package' | 'custom' | 'marketplace';
+  /** `training` = linha fixa do nível Handover (lib/training-tiers.ts), sem item da biblioteca. */
+  kind: 'package' | 'custom' | 'marketplace' | 'training';
   /** id do pacote da biblioteca (só `package`). */
   packageId?: number;
   /** Índice em `customPackages` (só `custom`). */
@@ -99,6 +100,12 @@ export interface CalcInput {
   overrides: { discovery: number | null; validation: number | null; gp: number | null };
   /** Tipo de cada variável no Admin (PERCENT, FLAT, MIXED). Ausente = PERCENT. */
   variableDefs?: { discovery?: VariableDef | null; validation?: VariableDef | null; gp?: VariableDef | null };
+  /**
+   * Buffer de região (%) sobre o total de horas do projeto inteiro (itens,
+   * Discovery, Validação, GP e DRN). Ausente ou 0 = sem buffer. Ver
+   * lib/project-region.ts.
+   */
+  bufferPct?: number | null;
 }
 
 export interface CalcResult {
@@ -128,6 +135,12 @@ export interface CalcResult {
   totalBaseGP: number;
   excludedFromVariables: { discovery: number; validation: number; gp: number; drn: number };
 
+  /** Percentual do buffer de região aplicado (0 = sem buffer). */
+  bufferPct: number;
+  /** Horas do buffer de região (já somadas em grandTotal). */
+  bufferVal: number;
+  /** Total antes do buffer (igual a grandTotal quando não há buffer). */
+  totalBeforeBuffer: number;
   grandTotal: number;
 }
 
@@ -276,7 +289,13 @@ export function computeFrameworkTotals(input: CalcInput): CalcResult {
   const gpVal = roundHalfUp(gpCalculated, 1);
   skillTotals[SKILL_GP] = roundHalfUp(gpVal + gpItemHours, 1);
 
-  const grandTotal = roundHalfUp(sumValues(skillTotals), 0);
+  // Buffer de região: percentual sobre o total do projeto inteiro, numa linha
+  // própria (não entra em skill nenhuma). Sem buffer, o total é o de sempre.
+  const projectHours = sumValues(skillTotals);
+  const bufferPct = Math.max(0, num(input.bufferPct));
+  const bufferVal = bufferPct > 0 ? roundHalfUp(projectHours * (bufferPct / 100), 1) : 0;
+  const totalBeforeBuffer = roundHalfUp(projectHours, 0);
+  const grandTotal = roundHalfUp(projectHours + bufferVal, 0);
 
   return {
     lines,
@@ -310,6 +329,9 @@ export function computeFrameworkTotals(input: CalcInput): CalcResult {
       gp: roundHalfUp(excludedHours.gp, 1),
       drn: roundHalfUp(excludedHours.drn, 1),
     },
+    bufferPct,
+    bufferVal,
+    totalBeforeBuffer,
     grandTotal,
   };
 }

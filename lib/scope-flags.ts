@@ -341,7 +341,7 @@ export function foldKey(value: unknown): string {
 
 /** Linha do Framework como as flags a enxergam. */
 export interface FrameworkFlagLine {
-  kind: 'package' | 'custom' | 'marketplace';
+  kind: 'package' | 'custom' | 'marketplace' | 'training';
   packageId?: number | null;
   /** Chave da categoria raiz. */
   category: string;

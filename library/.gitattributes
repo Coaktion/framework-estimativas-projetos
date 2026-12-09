@@ -1,0 +1,2 @@
+# Planilhas da biblioteca de demos: binário (o sha256 do manifest depende dos bytes)
+library/*.xlsx binary

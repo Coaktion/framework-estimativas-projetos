@@ -17,11 +17,23 @@ import { canAccessScopes } from '@/lib/segments';
 import { canReadProject } from '@/lib/project-access';
 import { loadFrameworkCatalog, type FrameworkCatalog } from '@/lib/framework-catalog';
 import {
+  DEFAULT_TRAINING_TIER, TRAINING_TIERS, TRAINING_TIER_KEY, handoverOverrideCheckKey, handoverOverrideValKey,
+  isHiddenByTier, resolveCatalogTrainingTiers, tierItemOf, trainingCategoriesOf, trainingTierOf,
+} from '@/lib/training-tiers';
+import {
   buildPriceSnapshot, customPackageKey, defaultPercents, estimateVersion, frameworkRules,
   parseCustomPackages, parseMarketplaceApps, safeJsonParse,
   MARKETPLACE_CATEGORY, REMOVED_CATEGORY,
 } from '@/lib/framework-estimate';
 import { SKILL_IMPL } from '@/lib/framework-calc';
+import {
+  MAX_DELIVERY_PHASES, PHASE_ALL, PHASE_COUNT_KEY, deliveryPhaseAssignmentOfLine, encodePhaseAssignment, itemPhaseKey,
+  normalizePhaseCount, phaseBreakdownOf, type PhaseAssignment,
+} from '@/lib/delivery-phases';
+import {
+  DEFAULT_NEW_REGION, PROJECT_REGIONS, REGION_BUFFER_PCT_KEY, REGION_BUFFER_VARIABLE, REGION_KEY,
+  adminRegionBufferPct, normalizeRegion,
+} from '@/lib/project-region';
 import { ZENDESK_PLANS } from '@/lib/zendesk-plans';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
 import type { ApiKeyUser } from '@/lib/api-keys';
@@ -100,6 +112,8 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
     };
   });
 
+  const trainingTiers = resolveCatalogTrainingTiers(catalog);
+  const trainingCats = new Set(trainingCategoriesOf(catalog));
   const items = catalog.categories
     .filter((cat) => !input.module || cat === input.module)
     .flatMap((cat) => (catalog.packagesByCategory[cat] || []).map((p: any) => ({ cat, p })))
@@ -116,17 +130,31 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       minPlanCS: p.minPlanCS || null,
       minPlanES: p.minPlanES || null,
       dependsOnItemId: p.dependsOnItemId || null,
+      // Itens de treinamento: a hora vem do nível (null = não oferecido no nível).
+      ...(trainingCats.has(cat) ? (() => {
+        const tierItem = tierItemOf(trainingTiers, p.id);
+        return { trainingTierHours: { enablement: tierItem?.enablement ?? null, ownership: tierItem?.ownership ?? null } };
+      })() : {}),
     }));
 
   return {
     plans: ZENDESK_PLANS,
     defaultPercents: defaultPercents(catalog.variables),
+    trainingTiers: {
+      tiers: TRAINING_TIERS,
+      default: DEFAULT_TRAINING_TIER,
+      handover: trainingTiers.handover,
+      modules: trainingCategoriesOf(catalog),
+    },
     rules: [
       'Um item só conta se o módulo dele estiver marcado (create_estimate_version marca sozinho os módulos dos itens enviados).',
       'Item com minPlanCS/minPlanES acima do plano do cliente não conta; módulo com mínimo acima do plano também não.',
       'Item com dependsOnItemId só conta se o item de que depende tiver quantidade.',
       'Horas = quantidade × unitHours, a não ser que se informe um total manual (hours).',
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
+      `Treinamento tem nível (trainingTier: ${TRAINING_TIERS.join(' | ')}; padrão ${DEFAULT_TRAINING_TIER}). Handover: nenhum item de treinamento conta; entram duas linhas fixas, admin (${trainingTiers.handover.admin} h) e agente (${trainingTiers.handover.agent} h), ajustáveis em handoverHours. Enablement e Ownership: só contam os itens de treinamento com hora no nível (trainingTierHours), e a hora unitária é a do nível, não unitHours.`,
+      'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. Item presente em todas as fases: phase "all" (horas divididas igualmente). Item dividido entre fases: phaseQuantities com a quantidade de cada fase (a soma deve ser a quantity; as horas seguem a proporção). As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
+      `Região do projeto (region: ${PROJECT_REGIONS.join(' | ')}; padrão ${DEFAULT_NEW_REGION}). Brasil acrescenta um buffer de ${adminRegionBufferPct(catalog.variables)}% (variável ${REGION_BUFFER_VARIABLE} do Admin) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já somada em grandTotal.`,
     ],
     modules,
     items,
@@ -239,11 +267,23 @@ const estimateFields = {
   plan: z.enum(ZENDESK_PLANS).optional(),
   sku: z.enum(['CS', 'ES']).optional(),
   deploymentType: z.enum(['new', 'optimization']).optional(),
+  /** Região do projeto (lib/project-region.ts). Ausente = BR, como no editor. Brasil leva o buffer. */
+  region: z.enum(PROJECT_REGIONS).optional(),
+  /** Nível de treinamento (lib/training-tiers.ts). Ausente = enablement. */
+  trainingTier: z.enum(['handover', 'enablement', 'ownership']).optional(),
+  /** Horas das duas linhas do Handover, quando diferentes do padrão. */
+  handoverHours: z.object({ admin: z.number().min(0).optional(), agent: z.number().min(0).optional() }).optional(),
+  /** Número de fases de entrega (1 a 8). Ausente = a maior fase informada, ou 1. */
+  phaseCount: z.number().int().min(1).max(MAX_DELIVERY_PHASES).optional(),
   items: z.array(z.object({
     id: z.number().int(),
     quantity: z.number().min(0),
     /** Total manual de horas da linha (substitui quantidade × horas). */
     hours: z.number().min(0).optional(),
+    /** Fase de entrega do item (1…phaseCount), ou "all" (horas divididas igualmente entre as fases). */
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
+    /** Item dividido entre fases: a quantidade em cada fase (as horas seguem a proporção). */
+    phaseQuantities: z.array(z.object({ phase: z.number().int().min(1), quantity: z.number().min(0) })).optional(),
   })).default([]),
   customItems: z.array(z.object({
     module: z.string(),
@@ -253,8 +293,24 @@ const estimateFields = {
     skill: z.string().optional(),
     scopeIncluded: z.string().optional(),
     scopeExcluded: z.string().optional(),
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
+    phaseQuantities: z.array(z.object({ phase: z.number().int().min(1), quantity: z.number().min(0) })).optional(),
   })).default([]),
-  marketplaceApps: z.array(z.object({ name: z.string().trim().min(1), link: z.string().optional() })).default([]),
+  marketplaceApps: z.array(z.object({
+    name: z.string().trim().min(1),
+    link: z.string().optional(),
+    phase: z.union([z.number().int().min(1), z.literal('all')]).optional(),
+  })).default([]),
+  /**
+   * Fase de um módulo inteiro ou de uma subcategoria (como o seletor "Fase de
+   * todos" do editor). Vale para todos os itens do grupo; a fase do próprio
+   * item (items[].phase) tem prioridade, e a da subcategoria vence a do módulo.
+   */
+  phaseDefaults: z.array(z.object({
+    module: z.string(),
+    subcategory: z.string().optional(),
+    phase: z.union([z.number().int().min(1), z.literal('all')]),
+  })).default([]),
   /** Módulos a marcar mesmo sem itens (os dos itens enviados são marcados sozinhos). */
   modules: z.array(z.string()).default([]),
   percents: percentsInput,
@@ -283,20 +339,33 @@ export const estimateInput = z.object({
   dryRun: z.boolean().optional(),
 });
 
-type EstimateContent = z.infer<typeof simulateInput>;
+export type EstimateContent = z.infer<typeof simulateInput>;
 type EstimateInput = z.infer<typeof estimateInput>;
 
 /** Monta o JSON `data` da versão no formato do editor e lista o que não vai contar. */
-function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
+export function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
   const warnings: string[] = [];
   const data: Record<string, any> = {
     __skuType: input.sku ?? 'CS',
     __planTier: input.plan ?? 'professional',
     __deploymentType: input.deploymentType ?? 'new',
+    [TRAINING_TIER_KEY]: input.trainingTier ?? DEFAULT_TRAINING_TIER,
   };
+  // Região: Brasil grava o % de buffer do Admin, como o editor faz ao salvar.
+  const region = input.region ?? DEFAULT_NEW_REGION;
+  data[REGION_KEY] = region;
+  data[REGION_BUFFER_PCT_KEY] = region === 'BR' ? adminRegionBufferPct(catalog.variables) : null;
+  (['admin', 'agent'] as const).forEach((audience) => {
+    const hours = input.handoverHours?.[audience];
+    if (hours === undefined) return;
+    data[handoverOverrideCheckKey(audience)] = 'on';
+    data[handoverOverrideValKey(audience)] = String(hours);
+  });
   const rules = frameworkRules(catalog, data);
   const seen = new Set<number>();
   const modules = new Set<string>(input.modules);
+  // Handover pedido explicitamente: marca a categoria de treinamento (as linhas fixas só contam com ela).
+  if (input.trainingTier === 'handover') trainingCategoriesOf(catalog).slice(0, 1).forEach((c) => modules.add(c));
 
   for (const item of input.items) {
     if (seen.has(item.id)) {
@@ -345,6 +414,8 @@ function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
     data.marketplace_apps = '[]';
   }
 
+  applyPhases(catalog, input, data, warnings);
+
   modules.forEach((m) => {
     if (!m) return;
     if (!catalog.categories.includes(m)) {
@@ -362,12 +433,133 @@ function buildVersionData(catalog: FrameworkCatalog, input: EstimateContent) {
     if (!pkg || !data[`item_${id}_qty`]) return;
     if (!rulesWithData.isAvailable(pkg)) {
       warnings.push(`Item ${id} (${pkg.name}) não está disponível no plano ${data.__planTier} (${data.__skuType}) e não conta.`);
+    } else if (rulesWithData.trainingTier && rulesWithData.isTrainingCategory(rulesWithData.packageRootCategoryById[String(id)])
+      && isHiddenByTier(rulesWithData.trainingConfig, id, rulesWithData.trainingTier)) {
+      warnings.push(rulesWithData.trainingTier === 'handover'
+        ? `Item ${id} (${pkg.name}) não conta: no nível Handover os itens de treinamento dão lugar às duas linhas fixas.`
+        : `Item ${id} (${pkg.name}) não é oferecido no nível ${rulesWithData.trainingTier} e não conta.`);
     } else if (!rulesWithData.isPackageVisible(pkg)) {
       warnings.push(`Item ${id} (${pkg.name}) depende do item ${pkg.dependsOnItemId}, que não tem quantidade, e não conta.`);
     }
   });
 
   return { data, warnings };
+}
+
+const foldName = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/**
+ * Faseamento (lib/delivery-phases.ts): grava `__phaseCount` e a fase de cada
+ * linha no mesmo formato do editor. Fase 1 não é gravada (é o padrão).
+ */
+function applyPhases(catalog: FrameworkCatalog, input: EstimateContent, data: Record<string, any>, warnings: string[]) {
+  const asked = [
+    ...input.items.map((i) => i.phase),
+    ...input.customItems.map((c) => c.phase),
+    ...input.marketplaceApps.map((a) => a.phase),
+    ...input.phaseDefaults.map((d) => d.phase),
+    ...input.items.flatMap((i) => (i.phaseQuantities || []).map((q) => q.phase)),
+    ...input.customItems.flatMap((c) => (c.phaseQuantities || []).map((q) => q.phase)),
+  ].filter((p): p is number => typeof p === 'number');
+  const askedAll = [...input.items, ...input.customItems, ...input.marketplaceApps, ...input.phaseDefaults]
+    .some((x: any) => x.phase === PHASE_ALL || (x.phaseQuantities || []).length > 0);
+  const maxAsked = asked.length ? Math.max(...asked) : 1;
+  const count = normalizePhaseCount(input.phaseCount ?? maxAsked);
+  if (input.phaseCount === undefined && maxAsked > MAX_DELIVERY_PHASES) {
+    warnings.push(`O máximo é ${MAX_DELIVERY_PHASES} fases.`);
+  }
+  if (count <= 1) {
+    if (asked.some((p) => p > 1) || askedAll) warnings.push('phaseCount = 1: as fases informadas foram ignoradas (tudo na Fase 1).');
+    return;
+  }
+  data[PHASE_COUNT_KEY] = count;
+
+  /** Valor a gravar (formato do editor), ou undefined quando nada foi pedido. */
+  const valid = (
+    phase: number | 'all' | undefined,
+    what: string,
+    quantities?: Array<{ phase?: number; quantity?: number }>,
+  ): string | undefined => {
+    if (quantities && quantities.length) {
+      const parts: Array<{ phase: number; qty: number }> = [];
+      quantities.forEach((q) => {
+        const phase = Number(q.phase) || 1;
+        if (phase > count) warnings.push(`${what}: fase ${phase} maior que phaseCount (${count}); quantidade ignorada.`);
+        else parts.push({ phase, qty: Number(q.quantity) || 0 });
+      });
+      if (parts.length) {
+        const a: PhaseAssignment = {
+          kind: 'split',
+          parts: Array.from({ length: count }, (_, i) => ({
+            phase: i + 1,
+            qty: parts.filter((p) => p.phase === i + 1).reduce((acc, p) => acc + p.qty, 0),
+          })),
+        };
+        return encodePhaseAssignment(a);
+      }
+    }
+    if (phase === undefined) return undefined;
+    if (phase === PHASE_ALL) return PHASE_ALL;
+    if (phase > count) {
+      warnings.push(`${what}: fase ${phase} maior que phaseCount (${count}); ficou na Fase 1.`);
+      return '';
+    }
+    return encodePhaseAssignment({ kind: 'single', phase });
+  };
+  const store = (key: string, stored: string) => {
+    if (stored) data[key] = stored;
+    else delete data[key];
+  };
+
+  // 1) módulo inteiro, 2) subcategoria — a mais específica vence.
+  const moduleDefault: Record<string, string> = {};
+  const sorted = [...input.phaseDefaults].sort((a, b) => Number(Boolean(a.subcategory)) - Number(Boolean(b.subcategory)));
+  sorted.forEach((d) => {
+    if (!catalog.categories.includes(d.module)) {
+      warnings.push(`phaseDefaults: módulo "${d.module}" não existe e foi ignorado.`);
+      return;
+    }
+    const phase = valid(d.phase, `phaseDefaults ${d.module}${d.subcategory ? ` / ${d.subcategory}` : ''}`);
+    if (phase === undefined) return;
+    let pkgs = (catalog.packagesByCategory[d.module] || []) as any[];
+    if (d.subcategory) {
+      const wanted = foldName(d.subcategory);
+      pkgs = pkgs.filter((p) => p.__subcategory && (
+        foldName(p.__subcategory) === wanted || foldName(catalog.categoryRecords[p.__subcategory]?.displayName) === wanted
+      ));
+      if (!pkgs.length) {
+        warnings.push(`phaseDefaults: subcategoria "${d.subcategory}" não encontrada em "${d.module}" e foi ignorada.`);
+        return;
+      }
+    } else {
+      moduleDefault[d.module] = phase;
+    }
+    pkgs.forEach((p) => store(itemPhaseKey(p.id), phase));
+  });
+
+  // 3) fase do próprio item.
+  input.items.forEach((item) => {
+    const phase = valid(item.phase, `Item ${item.id}`, item.phaseQuantities);
+    if (phase !== undefined) store(itemPhaseKey(item.id), phase);
+    const asked = (item.phaseQuantities || []).reduce((acc, q) => acc + (Number(q.quantity) || 0), 0);
+    if (item.phaseQuantities?.length && Math.abs(asked - item.quantity) > 1e-9) {
+      warnings.push(`Item ${item.id}: a soma de phaseQuantities (${asked}) não bate com quantity (${item.quantity}); as horas seguem a proporção informada.`);
+    }
+  });
+
+  // Personalizados e apps: fase própria ou a do módulo.
+  parseCustomPackages(data).forEach((cp) => {
+    const ownItem = input.customItems.find((c) => c.module === cp.category && c.name === cp.name);
+    const phase = valid(ownItem?.phase, `Item personalizado "${cp.name}"`, ownItem?.phaseQuantities) ?? moduleDefault[cp.category];
+    if (phase !== undefined) store(customPackageKey(cp.category, cp.index, 'phase'), phase);
+  });
+  const apps = parseMarketplaceApps(data);
+  if (apps.length) {
+    data.marketplace_apps = JSON.stringify(apps.map((app: any, i: number) => {
+      const phase = valid(input.marketplaceApps[i]?.phase, `App "${app.name}"`) ?? moduleDefault[MARKETPLACE_CATEGORY];
+      return phase ? { ...app, phase } : app;
+    }));
+  }
 }
 
 /** Itens que o usuário escondeu no editor: lá eles não contam, então aqui também não. */
@@ -378,10 +570,43 @@ async function hiddenItemsOf(ctx: ToolCenterContext): Promise<number[]> {
 }
 
 /** Resumo legível de uma estimativa: totais por skill e por módulo, e as linhas. */
-function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimateVersion>) {
+function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimateVersion>, data: Record<string, any> = {}) {
   const label = (cat: string) =>
     cat === REMOVED_CATEGORY ? 'Itens fora da biblioteca atual' : (catalog.categoryRecords[cat]?.displayName || cat);
+  // Faseamento: fase de cada linha e horas por fase (com Discovery, Validação,
+  // GP e DRN rateados pela mesma regra do detalhamento do editor).
+  const phaseCount = normalizePhaseCount(data[PHASE_COUNT_KEY]);
+  const phaseSources = {
+    data, customPackages: parseCustomPackages(data), marketplaceApps: parseMarketplaceApps(data), phaseCount,
+  };
+  const phaseOf = (line: (typeof totals.lines)[number]) => deliveryPhaseAssignmentOfLine(line, phaseSources);
+  /** Fase de uma linha no resumo: número, "todas" ou a quantidade por fase. */
+  const phaseInfo = (line: (typeof totals.lines)[number]) => {
+    const a = phaseOf(line);
+    if (a.kind === 'all') return { phase: 'todas', phaseSplit: true };
+    if (a.kind === 'split') return { phase: 'dividido', phaseQuantities: a.parts.filter((p) => p.qty > 0).map((p) => ({ phase: p.phase, quantity: p.qty })) };
+    return { phase: a.phase };
+  };
+  const byPhase = phaseCount > 1
+    ? phaseBreakdownOf(totals, phaseOf, phaseCount, label).phases.map((p) => ({
+        phase: p.phase,
+        itemHours: round1(p.total),
+        totalHours: round1(p.totalWithVariables),
+        variables: { discovery: round1(p.contrib.discovery), validation: round1(p.contrib.validation), gp: round1(p.contrib.gp), drn: round1(p.contrib.drn) },
+        modules: p.rows.map((r) => ({
+          module: r.cat, label: label(r.cat), itemHours: round1(r.total), totalHours: round1(r.totalWithVariables),
+          variables: { discovery: round1(r.contrib.discovery), validation: round1(r.contrib.validation), gp: round1(r.contrib.gp), drn: round1(r.contrib.drn) },
+        })),
+      }))
+    : null;
   return {
+    phaseCount,
+    ...(byPhase ? { byPhase } : {}),
+    region: normalizeRegion(data[REGION_KEY]),
+    // Buffer de região (Brasil): % sobre o total do projeto inteiro, já somado em grandTotal.
+    ...(totals.bufferVal > 0
+      ? { regionBuffer: { percent: totals.bufferPct, hours: totals.bufferVal }, totalBeforeBuffer: totals.totalBeforeBuffer }
+      : {}),
     grandTotal: totals.grandTotal,
     bySkill: Object.fromEntries(Object.entries(totals.skillTotals).filter(([, v]) => v > 0)),
     byModule: Object.entries(totals.catTotals)
@@ -403,6 +628,8 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
       unitHours: l.unitHours,
       hours: round1(l.hours),
       skill: l.skill,
+      // Go-Live não tem fase: as horas são divididas igualmente entre as fases.
+      ...(phaseCount > 1 ? phaseInfo(l) : {}),
     })),
   };
 }
@@ -414,6 +641,7 @@ async function computeEstimate(ctx: ToolCenterContext, input: EstimateContent) {
 
   const { data, warnings } = buildVersionData(catalog, input);
   hiddenIds.forEach((id) => {
+    delete data[itemPhaseKey(id)];
     if (data[`item_${id}_qty`]) {
       warnings.push(`Item ${id} está oculto no seu editor e não conta (no editor ele também não apareceria). Mostre o item no editor ou remova-o da estimativa.`);
       delete data[`item_${id}_qty`];
@@ -434,7 +662,7 @@ async function computeEstimate(ctx: ToolCenterContext, input: EstimateContent) {
     validationOverride: null,
   };
   const totals = estimateVersion(catalog, version, { hiddenIds, priceMode: 'current' });
-  return { data, version, totals, warnings, summary: summarize(catalog, totals) };
+  return { data, version, totals, warnings, summary: summarize(catalog, totals, data) };
 }
 
 export async function simulateEstimate(ctx: ToolCenterContext, input: EstimateContent) {
@@ -505,6 +733,9 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
       plan: data.__planTier ?? null,
       sku: data.__skuType ?? null,
       deploymentType: data.__deploymentType ?? null,
+      trainingTier: trainingTierOf(data),
+      phaseCount: normalizePhaseCount(data[PHASE_COUNT_KEY]),
+      region: normalizeRegion(data[REGION_KEY]),
       technicalScopeLink: version.technicalScopeLink,
       zohoLink: version.zohoLink,
       createdAt: version.createdAt.toISOString(),
@@ -512,6 +743,6 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
     },
     customItems: parseCustomPackages(data).map((c) => ({ module: c.category, name: c.name, scopeIncluded: c.scopeIn || null, scopeExcluded: c.scopeOut || null })),
     marketplaceApps: parseMarketplaceApps(data).map((a: any) => a?.name).filter(Boolean),
-    ...summarize(catalog, totals),
+    ...summarize(catalog, totals, data),
   };
 }

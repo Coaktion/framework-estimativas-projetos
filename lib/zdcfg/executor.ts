@@ -6,8 +6,10 @@
  * contra um Zendesk simulado.
  */
 import type { Blueprint } from './blueprint';
-import type { Criado, Resultado } from './passos';
-import { type Ctx, type Passo, ctxInicial, lotesMembership, modulos, passoPreflight } from './plano';
+import type { Coexistencia, Criado, Resultado } from './passos';
+import {
+  type Ctx, type Origem, type Passo, ctxInicial, lotesMembership, modulos, passoCoexistencia, passoPreflight,
+} from './plano';
 
 /** Resposta do servidor para um passo. */
 export type RespostaPasso =
@@ -33,7 +35,20 @@ export type Opcoes = {
   dormir?: (ms: number) => Promise<void>;
   /** Avisa a tela sempre que algo é criado (para o botão "Desfazer"). */
   aoCriar?: (todos: Criado[]) => void;
+  /** De onde veio a planilha (biblioteca ou upload): vai para o log. */
+  origem?: Origem;
+  /**
+   * A demo já existe em parte no ambiente (mesmo tag_prefix): abortar ou
+   * seguir criando só o que falta. Sem a função, aborta.
+   */
+  decidirCoexistencia?: (c: Coexistencia) => Promise<'abortar' | 'faltantes'>;
+  /** O idioma da demo não está ativo no Help Center: ativar (pausa para o usuário) ou pular o Help Center. Sem a função, ativa. */
+  decidirLocale?: (l: NonNullable<Coexistencia['locale']>) => Promise<'ativar' | 'pular'>;
 };
+
+export const textoOrigem = (o: Origem) => (o.tipo === 'library'
+  ? `origem: library ${o.id ?? '?'} ${o.idioma ?? '?'}${o.codigo && o.codigo !== o.id ? ` com código ${o.codigo}` : ''} (${o.arquivo ?? ''}) sha256 ${o.sha256 ?? '?'}`
+  : `origem: upload${o.arquivo ? ` (${o.arquivo})` : ''} sha256 ${o.sha256 ?? '?'}`);
 
 class Interrompido extends Error {}
 class ErroPasso extends Error {}
@@ -107,13 +122,41 @@ export async function executar(o: Opcoes): Promise<{ status: Status; criados: Cr
     if (o.aplicar) await rollback(criados, o.chamarRollback, o.log, dormir);
   };
 
+  if (o.origem) o.log(textoOrigem(o.origem));
   if (o.temaArquivo) o.log(`tema: usando ${o.temaArquivo}`);
+  let pularGuide = false;
 
   try {
+    // ---------------------------------------------------------- coexistência (lê o ambiente, também no dry-run)
+    o.log('COEXISTÊNCIA');
+    const co = (await passo(passoCoexistencia(o.bp, o.origem))).coexistencia;
+    let reusar = false;
+    if (co?.existe) {
+      const escolha = o.decidirCoexistencia ? await o.decidirCoexistencia(co) : 'abortar';
+      if (escolha === 'abortar') {
+        o.log('ABORTADO: a demo já existe neste ambiente.');
+        return { status: 'abortado', criados };
+      }
+      reusar = true;
+      ctx = {
+        ...ctx, ...co.reuso, reusar: true, marcaReusada: Boolean(co.reuso.brandId),
+        groups: { ...co.reuso.groups }, fields: { ...co.reuso.fields },
+        fieldOptions: { ...co.reuso.fieldOptions }, categoryIds: { ...co.reuso.categoryIds },
+      };
+      o.log('Seguindo: só o que falta será criado; o que já existe fica como está.');
+    }
+    if (co?.locale?.ativo === false) {
+      const escolha = o.decidirLocale ? await o.decidirLocale(co.locale) : 'ativar';
+      if (escolha === 'pular') { pularGuide = true; o.log('Help Center: será pulado (idioma não ativo).'); }
+      else o.log(`Help Center: ative o idioma '${co.locale.idioma}'; a execução pausa antes de criar os artigos.`);
+    }
+    if (o.cancelado()) throw new Interrompido();
+
     // ---------------------------------------------------------- preflight
     o.log('PREFLIGHT');
+    if (reusar) o.log('(colisões com a própria demo são esperadas ao criar só o que falta)');
     const pre = await passo(passoPreflight(o.bp));
-    if (!pre.preflightOk && !o.forcar) {
+    if (!pre.preflightOk && !o.forcar && !reusar) {
       o.log('ABORTADO no preflight (marque forcar para prosseguir).');
       return { status: 'abortado', criados };
     }
@@ -148,6 +191,7 @@ export async function executar(o: Opcoes): Promise<{ status: Status; criados: Cr
     for (const mod of modulos(o.bp, o.temaArquivo)) {
       if (o.cancelado()) throw new Interrompido();
       o.log(`== ${mod.nome} ==`);
+      if (pularGuide && (mod.nome === 'guide' || mod.nome === 'guide_theme')) { o.log('pulado (idioma não ativo no Help Center)'); continue; }
       const fila: Passo[] = [...mod.passos];
       const views = { ok: 0, falha: 0, pulada: 0 };
       let membCriados = 0;
@@ -167,6 +211,13 @@ export async function executar(o: Opcoes): Promise<{ status: Status; criados: Cr
             continue;
           }
           const r = await passo(p);
+          if (r.pausa && p.tipo === 'guide_setup') {
+            // idioma da demo não ativo no Help Center: espera o usuário ativar e tenta de novo (sem exigir)
+            await o.aguardarHelpCenter(r.pausa.url);
+            o.log('Continuando...');
+            fila.unshift({ tipo: 'guide_setup', exigirLocale: false });
+            continue;
+          }
           if (r.view) views[r.view] += 1;
           if (r.membCriados !== undefined) membCriados += r.membCriados;
           if (p.tipo === 'memb_staff' && !r.fimModulo) {

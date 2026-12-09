@@ -1,4 +1,5 @@
 import { CHANNEL_KEYS, type ChannelKey } from './ae-engine-keys';
+import { CALCULATOR_TRAINING_MODULE_KEYS, type CalculatorTrainingLevel } from './training-tiers';
 import { DEFAULT_AE_CONFIG, DEFAULT_AE_NUMBERS, FIXED_QTY_FORMULAS, QUANTITY_FORMULAS, fixedQtyKey, quantityEvaluationOrder, type AEConfig } from './ae-config';
 import { runFormula } from './formula';
 
@@ -161,6 +162,13 @@ export interface AEInputData {
   hasSSO: boolean;
   hasTeamsSideConv: boolean;
   hasSlackSideConv: boolean;
+
+  /**
+   * Nível de treinamento (Sem treinamento, Handover, Enablement, Ownership).
+   * Obrigatório na tela; ausente só nas estimativas salvas antes dos níveis,
+   * que continuam com o treinamento antigo (Números › treinamentos).
+   */
+  trainingLevel?: CalculatorTrainingLevel;
 }
 
 // ---------------------------------------------------------------------------
@@ -728,9 +736,32 @@ export function calculateAEEstimate(
   const generalConfigHoras = generalConfigLines.reduce((acc, l) => acc + l.hours, 0);
 
   // --- Training [row 53] ---------------------------------------------------
-  // Analytics entra pelo treinamento de Suite. A linha adicional de
-  // "Analytics avançado" (+6 h) foi removida da Calculadora AE.
-  const trainingLines: AEDetailLine[] = [
+  // Com nível (estimativas novas): Sem treinamento = nada; Handover = duas
+  // linhas fixas (admin e agente); Enablement/Ownership = uma linha por módulo
+  // selecionado, com a soma dos itens dele no nível (vinculada aos níveis de
+  // treinamento da estimativa, Números › treinamentos_niveis).
+  // Sem nível (estimativas antigas): o cálculo de antes, em que Analytics
+  // entrava pelo treinamento de Suite.
+  const TRL = N.treinamentos_niveis;
+  const levelTrainingLines = (level: CalculatorTrainingLevel): AEDetailLine[] => {
+    if (level === 'none') return [];
+    if (level === 'handover') {
+      return (['admin', 'agent'] as const).map((audience) => {
+        const hours = Number(TRL?.handover?.[audience]) || 0;
+        return { key: `handover_${audience}`, qty: 1, unitHours: hours, hours };
+      });
+    }
+    const perModule = (TRL?.[level] || {}) as Record<string, number>;
+    return (Object.keys(CALCULATOR_TRAINING_MODULE_KEYS) as Array<keyof typeof CALCULATOR_TRAINING_MODULE_KEYS>)
+      .filter((mod) => modules.has(mod))
+      .map((mod) => {
+        const key = CALCULATOR_TRAINING_MODULE_KEYS[mod] as string;
+        const hours = Number(perModule[key]) || 0;
+        return { key, qty: 1, unitHours: hours, hours };
+      })
+      .filter((l) => l.hours > 0);
+  };
+  const trainingLines: AEDetailLine[] = inputs.trainingLevel ? levelTrainingLines(inputs.trainingLevel) : [
     ['suite', hasSupport || hasKnowledge || hasAnalytics, TR.suite],
     ['community', hasCommunity, TR.community],
     ['voice', hasVoice, TR.voice],

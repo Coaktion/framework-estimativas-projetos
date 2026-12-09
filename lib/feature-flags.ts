@@ -8,7 +8,17 @@
  *
  * Para liberar em produção, troque LIBERAR_EM_PRODUCAO para true.
  */
-const LIBERAR_EM_PRODUCAO = false;
+const LIBERAR_EM_PRODUCAO = true;
 
 export const relatosEChangelogLigados: boolean =
   LIBERAR_EM_PRODUCAO || process.env.RELATOS_CHANGELOG === '1';
+
+/**
+ * Scoping (/scoping): mesmo esquema. Ligado no design, nos previews e no
+ * local; desligado em produção até a liberação. Para liberar, troque
+ * LIBERAR_SCOPING_EM_PRODUCAO para true.
+ */
+const LIBERAR_SCOPING_EM_PRODUCAO = false;
+
+export const scopingLigado: boolean =
+  LIBERAR_SCOPING_EM_PRODUCAO || process.env.SCOPING === '1';

@@ -28,6 +28,12 @@ import {
   DEFAULT_PLAN, DEFAULT_SKU, type ZendeskPlanTier, type ZendeskSku,
 } from '@/lib/zendesk-plans';
 import type { FrameworkCatalog } from '@/lib/framework-catalog';
+import { regionBufferPctOfData } from '@/lib/project-region';
+import {
+  TRAINING_AUDIENCES, handoverHours, handoverLabel, handoverLineId, handoverLineTemplate, isHiddenByTier,
+  normalizeTrainingTiers, resolveCatalogTrainingTiers, tierHoursOf, trainingCategoriesOf, trainingTierOf,
+  type TrainingTiersConfig,
+} from '@/lib/training-tiers';
 
 /** Itens cadastrados direto na categoria raiz (sem subcategoria no Admin). */
 export const ROOT_SUBCATEGORY = '';
@@ -45,6 +51,8 @@ export type PriceSnapshot = {
   drnPct?: number;
   /** h = horas unitárias, s = skill, x = tags de não incidência, n = nome, c = categoria raiz. */
   items: Record<string, { h: number; s?: string; x?: string[]; n?: string; c?: string }>;
+  /** Níveis de treinamento em vigor quando a versão foi salva (só versões com nível). */
+  tr?: TrainingTiersConfig;
 };
 
 export interface CustomPackage {
@@ -59,6 +67,8 @@ export interface CustomPackage {
   scopeOut?: string;
   overrideCheck: boolean;
   overrideVal?: string | number;
+  /** Fase de entrega (1…N), quando o projeto tem faseamento. Ver lib/delivery-phases.ts. */
+  phase?: string | number;
 }
 
 export function safeJsonParse<T>(value: string | null | undefined, fallback: T): T {
@@ -112,6 +122,7 @@ export function parseCustomPackages(data: Record<string, any>): CustomPackage[] 
       scopeOut: data[customPackageKey(category, index, 'scopeOut')],
       overrideCheck: data[customPackageKey(category, index, 'overrideCheck')] === 'on',
       overrideVal: data[customPackageKey(category, index, 'overrideVal')],
+      phase: data[customPackageKey(category, index, 'phase')],
     });
   });
   return out;
@@ -137,12 +148,18 @@ const qtyOf = (data: Record<string, any>, id: string | number) =>
 export function frameworkRules(
   catalog: FrameworkCatalog,
   data: Record<string, any>,
-  opts: { sku?: ZendeskSku; plan?: ZendeskPlanTier; hiddenIds?: number[] } = {},
+  opts: { sku?: ZendeskSku; plan?: ZendeskPlanTier; hiddenIds?: number[]; trainingTiers?: TrainingTiersConfig | null } = {},
 ) {
   const sku = opts.sku ?? normalizeSkuType(data?.__skuType ?? DEFAULT_SKU);
   const plan = opts.plan ?? normalizePlanTier(data?.__planTier ?? DEFAULT_PLAN);
   const hiddenSet = new Set((opts.hiddenIds || []).map(Number));
   const { categories, categoryRecords, packagesByCategory } = catalog;
+  // Níveis de treinamento: com nível na versão, o item de treinamento sem
+  // hora no nível (ou fora da configuração) não aparece e não conta.
+  const trainingTier = trainingTierOf(data);
+  const trainingConfig = opts.trainingTiers || resolveCatalogTrainingTiers(catalog);
+  const trainingCategories = new Set(trainingCategoriesOf(catalog));
+  const isTrainingCategory = (cat: string) => trainingCategories.has(cat);
 
   const packageById: Record<string, any> = {};
   const packageRootCategoryById: Record<string, string> = {};
@@ -179,6 +196,7 @@ export function frameworkRules(
       if (!p || depth > 20) return false;
       if (!isAvailable(p)) return false;
       if (hiddenSet.has(Number(p.id))) return false;
+      if (trainingTier && isTrainingCategory(packageRootCategoryById[String(p.id)]) && isHiddenByTier(trainingConfig, p.id, trainingTier)) return false;
       if (p.dependsOnItemId) {
         const dep = packageById[String(p.dependsOnItemId)];
         if (!dep) return false;
@@ -196,6 +214,7 @@ export function frameworkRules(
   return {
     sku, plan, packageById, packageRootCategoryById,
     isCategoryOnPlan, isAvailable, isCategoryActive, isPackageVisible, phaseOf,
+    trainingTier, trainingConfig, isTrainingCategory,
   };
 }
 
@@ -225,10 +244,11 @@ export function buildCalcLines(
   data: Record<string, any>,
   opts: EstimateOptions = {},
 ): { lines: CalcLine[]; drnPct: number; priceMode: 'original' | 'current' } {
-  const rules = frameworkRules(catalog, data, { hiddenIds: opts.hiddenIds });
-  const { categories, packagesByCategory, variables } = catalog;
   const snapshot = parsePriceSnapshot(data?.__priceSnapshot);
   const priceMode = opts.priceMode === 'current' || !snapshot ? 'current' : 'original';
+  const trainingTiers = effectiveTrainingTiers(catalog, snapshot, priceMode);
+  const rules = frameworkRules(catalog, data, { hiddenIds: opts.hiddenIds, trainingTiers });
+  const { categories, packagesByCategory, variables } = catalog;
 
   const currentPriceOf = (pkg: any) => ({
     hours: Number(pkg?.hours) || 0,
@@ -237,14 +257,17 @@ export function buildCalcLines(
   });
   const priceOf = (pkg: any) => {
     const cur = currentPriceOf(pkg);
-    if (priceMode !== 'original' || !snapshot) return cur;
-    const snap = snapshot.items?.[String(pkg?.id)];
-    if (!snap) return cur;
-    return {
+    const snap = priceMode === 'original' && snapshot ? snapshot.items?.[String(pkg?.id)] : undefined;
+    const price = !snap ? cur : {
       hours: Number(snap.h) || 0,
       skill: snap.s !== undefined ? String(snap.s || '') : cur.skill,
       excluded: snap.x !== undefined ? (snap.x || []).map(String) : cur.excluded,
     };
+    // Item de treinamento numa versão com nível: a hora é a do nível.
+    if (rules.trainingTier && rules.isTrainingCategory(rules.packageRootCategoryById[String(pkg?.id)])) {
+      return { ...price, hours: tierHoursOf(trainingTiers, pkg?.id, rules.trainingTier) ?? 0 };
+    }
+    return price;
   };
 
   const currentDrnPct = getVariableNumber(variables, [VARIABLE_KEYS.drn], 15);
@@ -325,6 +348,8 @@ export function buildCalcLines(
     });
   }
 
+  out.push(...handoverCalcLines(catalog, data, trainingTiers, rules));
+
   // Itens que só existem no retrato da versão (removidos da biblioteca, ou sem
   // categoria ativa) contam com os valores salvos, como no editor.
   if (priceMode === 'original' && snapshot) {
@@ -332,6 +357,8 @@ export function buildCalcLines(
       if (rules.packageById[id]) return;
       const qty = qtyOf(data, id);
       if (qty <= 0) return;
+      // Com nível, item de treinamento que saiu da biblioteca não conta mais.
+      if (rules.trainingTier && snap.c && rules.isTrainingCategory(snap.c)) return;
       let hours = qty * (Number(snap.h) || 0);
       if (data[`item_override_check_${id}`] === 'on') {
         const overrideVal = parseFloat(data[`item_override_val_${id}`]);
@@ -356,6 +383,53 @@ export function buildCalcLines(
   }
 
   return { lines: out, drnPct, priceMode };
+}
+
+/**
+ * Níveis de treinamento que valem para o cálculo: os do retrato da versão com
+ * valores originais (se a versão foi salva com nível), senão os atuais.
+ */
+export function effectiveTrainingTiers(
+  catalog: FrameworkCatalog,
+  snapshot: PriceSnapshot | null,
+  priceMode: 'original' | 'current',
+): TrainingTiersConfig {
+  const saved = priceMode === 'original' && snapshot?.tr ? normalizeTrainingTiers(snapshot.tr) : null;
+  return saved || resolveCatalogTrainingTiers(catalog);
+}
+
+/**
+ * Linhas fixas do Handover (admin e agente), na primeira categoria de
+ * treinamento — só com o nível Handover e a categoria marcada. Mesmas linhas
+ * no editor (que importa esta função) e no servidor.
+ */
+export function handoverCalcLines(
+  catalog: FrameworkCatalog,
+  data: Record<string, any>,
+  trainingTiers: TrainingTiersConfig,
+  rules: Pick<ReturnType<typeof frameworkRules>, 'trainingTier' | 'isCategoryActive' | 'phaseOf'>,
+): CalcLine[] {
+  if (rules.trainingTier !== 'handover') return [];
+  const category = trainingCategoriesOf(catalog).find((c) => rules.isCategoryActive(c));
+  if (!category) return [];
+  const trainingPackages = catalog.packagesByCategory?.[category] || [];
+  return TRAINING_AUDIENCES.map((audience) => {
+    const { hours, standard } = handoverHours(trainingTiers, data, audience);
+    const template = handoverLineTemplate(trainingTiers, trainingPackages, audience);
+    return {
+      key: `training:${handoverLineId(audience)}`,
+      kind: 'training' as const,
+      category,
+      subcategory: ROOT_SUBCATEGORY,
+      label: handoverLabel(audience, 'pt'),
+      quantity: 1,
+      unitHours: standard,
+      hours,
+      skill: template.skill,
+      phase: rules.phaseOf(category),
+      excluded: template.excluded,
+    };
+  });
 }
 
 /** Percentuais padrão de uma versão nova (variáveis do Admin), como no editor. */
@@ -397,6 +471,8 @@ export function estimateVersion(
       validation: defOf(VARIABLE_KEYS.validation),
       gp: defOf(VARIABLE_KEYS.gp),
     },
+    // Buffer de região (Brasil): % gravado na versão, ou o do Admin.
+    bufferPct: regionBufferPctOfData(data, catalog.variables),
   });
   return { ...totals, priceMode };
 }
@@ -423,5 +499,6 @@ export function buildPriceSnapshot(catalog: FrameworkCatalog, data: Record<strin
     savedAt: new Date().toISOString(),
     drnPct: getVariableNumber(catalog.variables, [VARIABLE_KEYS.drn], 15),
     items,
+    ...(rules.trainingTier ? { tr: rules.trainingConfig } : {}),
   };
 }

@@ -23,6 +23,16 @@ import {
 import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
+import { deliveryPhaseAssignmentOfLine, describePhaseAssignment, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
+import { normalizeRegion, type ProjectRegion } from './project-region';
+
+/** Nome de cada região do projeto, no idioma do bloco. */
+const REGION_LABELS: Record<ScopeExportLocale, Record<ProjectRegion, string>> = {
+  pt: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
+  en: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
+  es: { BR: 'LATAM BR', SSAC: 'SSAC', AMER: 'AMER', EMEA: 'EMEA' },
+};
+import { handoverLabel, isHiddenByTier, trainingCategoriesOf, trainingLevelText, trainingTierOf } from './training-tiers';
 import {
   FRAMEWORK_NUMBERS, formatScopeNumber, normalizeScopeLocale, scopeDict,
   type ScopeExportChannel, type ScopeExportInput, type ScopeExportIntegration, type ScopeExportItem,
@@ -58,6 +68,9 @@ const TEXT: Record<ScopeExportLocale, {
   facts: { agents: string; brands: string; groups: string; sso: string; slack: string; teams: string };
   reasons: { notSelected: string; categoryPlan: string; plan: string; dependency: (name: string) => string; hidden: string };
   yes: string; no: string;
+  deliveryPhase: (n: number) => string;
+  deliveryPhaseSplit: string;
+  deliveryPhasePart: (n: number, qty: string) => string;
 }> = {
   pt: {
     skills: { [SKILL_IMPL]: 'Implantação', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Projeto', [SKILL_DEV]: 'Desenvolvimento', [SKILL_DESIGN]: 'Design' },
@@ -77,6 +90,9 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'item acima do plano Zendesk escolhido', dependency: (name) => `depende de "${name}", que está sem quantidade`, hidden: 'item oculto',
     },
     yes: 'sim', no: 'não',
+    deliveryPhase: (n) => `Fase ${n}`,
+    deliveryPhaseSplit: 'dividido entre todas as fases',
+    deliveryPhasePart: (n, qty) => `Fase ${n}: ${qty}`,
   },
   en: {
     skills: { [SKILL_IMPL]: 'Implementation', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Project Manager', [SKILL_DEV]: 'Development', [SKILL_DESIGN]: 'Design' },
@@ -96,6 +112,9 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'item above the selected Zendesk plan', dependency: (name) => `depends on "${name}", which has no quantity`, hidden: 'hidden item',
     },
     yes: 'yes', no: 'no',
+    deliveryPhase: (n) => `Phase ${n}`,
+    deliveryPhaseSplit: 'split across all phases',
+    deliveryPhasePart: (n, qty) => `Phase ${n}: ${qty}`,
   },
   es: {
     skills: { [SKILL_IMPL]: 'Implementación', [SKILL_SD]: 'Solution Design', [SKILL_GP]: 'Gerente de Proyecto', [SKILL_DEV]: 'Desarrollo', [SKILL_DESIGN]: 'Diseño' },
@@ -115,12 +134,15 @@ const TEXT: Record<ScopeExportLocale, {
       plan: 'ítem por encima del plan de Zendesk elegido', dependency: (name) => `depende de "${name}", que no tiene cantidad`, hidden: 'ítem oculto',
     },
     yes: 'sí', no: 'no',
+    deliveryPhase: (n) => `Fase ${n}`,
+    deliveryPhaseSplit: 'dividido entre todas las fases',
+    deliveryPhasePart: (n, qty) => `Fase ${n}: ${qty}`,
   },
 };
 
 export interface FrameworkScopeArgs {
   locale?: string | null;
-  catalog: Pick<FrameworkCatalog, 'categories' | 'categoryRecords' | 'packagesByCategory'>;
+  catalog: Pick<FrameworkCatalog, 'categories' | 'categoryRecords' | 'packagesByCategory'> & Partial<Pick<FrameworkCatalog, 'trainingTiers'>>;
   /** Dados da versão (o mesmo objeto que o editor grava). */
   data: Record<string, any>;
   /** Resultado do cálculo (com as linhas que contam). */
@@ -136,6 +158,10 @@ export interface FrameworkScopeArgs {
   planTier: ZendeskPlanTier;
   sku: ZendeskSku;
   deploymentType?: 'new' | 'optimization' | null;
+  /** Região do projeto (Brasil leva buffer; já calculado em `totals`). */
+  region?: ProjectRegion | string | null;
+  /** Número de fases de entrega (ausente ou 1 = sem faseamento). Ver lib/delivery-phases.ts. */
+  phaseCount?: number | null;
   project: { id: number; name: string; ownerName?: string | null };
   version: {
     id: number;
@@ -259,9 +285,15 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
 
   // ---- Itens (as linhas que contam) --------------------------------------
   const lines: CalcLine[] = (totals.lines || []).filter((l) => Number(l.hours) > 0);
+  // Faseamento: com 2 ou mais fases, cada linha diz em que fase entra.
+  const phaseCount = normalizePhaseCount(args.phaseCount);
+  const phaseOfLine = (line: CalcLine) => deliveryPhaseAssignmentOfLine(line, {
+    data, customPackages: args.customPackages, marketplaceApps: args.marketplaceApps, phaseCount,
+  });
   const lineLabel = (line: CalcLine) => {
     if (line.kind === 'marketplace') return String(line.label || '').trim() || T.unnamedApp;
     if (line.kind === 'custom') return String(line.label || '').trim() || T.unnamedCustom;
+    if (line.kind === 'training') return handoverLabel(String(line.key).endsWith('agent') ? 'agent' : 'admin', locale);
     const pkg = line.packageId != null ? packageById[String(line.packageId)] : null;
     return (pkg ? packageName(pkg, language) : String(line.label || '')).trim();
   };
@@ -287,6 +319,9 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
       includes: pkg ? pkg.scopeIncluded : custom ? custom.scopeIn : null,
       excludes: pkg ? pkg.scopeExcluded : custom ? custom.scopeOut : null,
       link: app ? app.link : pkg?.link || null,
+      deliveryPhase: phaseCount > 1
+        ? describePhaseAssignment(phaseOfLine(line), { phase: T.deliveryPhase, all: T.deliveryPhaseSplit, part: T.deliveryPhasePart, separator: ', ' })
+        : null,
     };
   });
   items.sort((a, b) =>
@@ -422,6 +457,15 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     subcategories: row.subs.map((s) => ({ label: subLabel(row.cat, s.sub) || T.categoryItems, hours: s.hours })),
   }));
 
+  // ---- Faseamento: categorias de cada fase, com o mesmo rateio do detalhamento ----
+  const deliveryPhases = phaseCount > 1
+    ? phaseBreakdownOf(totals, phaseOfLine, phaseCount, catLabel).phases.map((p) => ({
+        label: T.deliveryPhase(p.phase),
+        hours: p.totalWithVariables,
+        categories: p.rows.map((r) => ({ label: groupCategory(r.cat), hours: r.totalWithVariables })),
+      }))
+    : null;
+
   // ---- Dados informados (das quantidades dos itens) --------------------------
   const qtyOf = (id: number) => Number(byId(id)?.quantity) || 0;
   const facts = [
@@ -443,6 +487,8 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     const qty = parseFloat(data?.[`item_${id}_qty`] || 0) || 0;
     if (qty <= 0 || counted.has(id)) return;
     const root = rootOfPackage[String(id)];
+    // Item de treinamento fora do nível escolhido: não é "preenchido e não conta", é do outro nível.
+    if (rules.trainingTier && rules.isTrainingCategory(root) && isHiddenByTier(rules.trainingConfig, id, rules.trainingTier)) return;
     let reason: string;
     if (hidden.has(id)) reason = T.reasons.hidden;
     else if (!rules.isCategoryOnPlan(root)) reason = T.reasons.categoryPlan;
@@ -485,6 +531,20 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     zohoLink: version?.zohoLink || null,
     preSalesName: args.project.ownerName || null,
     deploymentType: args.deploymentType || null,
+    projectRegion: (() => {
+      const region = normalizeRegion(args.region);
+      return region ? REGION_LABELS[locale][region] : null;
+    })(),
+    regionBuffer: Number(totals.bufferVal) > 0
+      ? { pct: Number(totals.bufferPct) || 0, hours: Number(totals.bufferVal), totalBeforeBuffer: Number(totals.totalBeforeBuffer) || 0 }
+      : null,
+    trainingLevel: (() => {
+      // Nível de treinamento da versão (versões anteriores aos níveis não têm a linha).
+      const tier = trainingTierOf(data);
+      if (!tier) return null;
+      const trainingOn = trainingCategoriesOf(catalog).some((c) => data?.[`check_area_${c}`] === 'on');
+      return trainingLevelText(trainingOn ? tier : 'none', locale);
+    })(),
     totalHours: totals.grandTotal,
     skillHours: totals.skillTotals,
     skillLabels: T.skills,
@@ -500,6 +560,7 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     integrations,
     flags,
     categories,
+    deliveryPhases,
     items,
     facts,
     otherVersions,

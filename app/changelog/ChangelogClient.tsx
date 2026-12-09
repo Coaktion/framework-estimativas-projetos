@@ -55,7 +55,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
   const { language, dateLocale } = useLanguage();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('feed');
-  const [editing, setEditing] = useState<{ id: number | null; data: ChangelogEntryData } | null>(null);
+  const [editing, setEditing] = useState<{ id: number | null; published: boolean; data: ChangelogEntryData } | null>(null);
   const [editLang, setEditLang] = useState<(typeof LANGS)[number]>('pt');
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(false);
@@ -71,7 +71,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
     setBusy(true);
     const res = await saveChangelogEntryAction(editing.id, editing.data, publish);
     setBusy(false);
-    if (!res.ok) { alert(res.error === 'title_required' ? t('changelog.titleRequired') : res.error); return; }
+    if (!res.ok) { alert(res.error === 'title_required' ? t('changelog.titleRequired') : res.error === 'published_no_draft' ? t('changelog.publishedNoDraft') : res.error); return; }
     setEditing(null);
     router.refresh();
   };
@@ -95,6 +95,12 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
 
   const renderEntry = (entry: Entry, mode: 'feed' | 'draft') => {
     const grouped = CHANGELOG_KINDS.map((kind) => ({ kind, items: entry.items.filter((i) => i.kind === kind) })).filter((g) => g.items.length);
+    // Publicação com datas nos itens (ex.: o changelog de uma subida grande): agrupa por dia, mais recente primeiro.
+    const byDate = entry.items.some((i) => i.date)
+      ? Array.from(new Set(entry.items.map((i) => i.date || ''))).sort((a, b) => (a === '' ? 1 : b === '' ? -1 : b.localeCompare(a)))
+        .map((day) => ({ day, items: entry.items.filter((i) => (i.date || '') === day) }))
+      : null;
+    const dayLabel = (day: string) => (day ? new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale, { day: '2-digit', month: 'long', timeZone: 'UTC' }) : t('changelog.noDate'));
     const date = entry.publishedAt || entry.createdAt;
     return (
       <article key={entry.id} className="bg-white dark:bg-[color:var(--bg-card)] border border-slate-200 dark:border-[color:var(--border-main)] rounded-3xl p-6 md:p-8 space-y-5">
@@ -112,7 +118,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
           </div>
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: entry.id, data: { release: entry.release, title: entry.title, summary: entry.summary, items: entry.items } }); }} className="h-9 px-3 rounded-full border border-slate-300 text-label font-medium inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" />{t('changelog.edit')}</button>
+              <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: entry.id, published: entry.status === 'published', data: { release: entry.release, title: entry.title, summary: entry.summary, items: entry.items } }); }} className="h-9 px-3 rounded-full border border-slate-300 text-label font-medium inline-flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" />{t('changelog.edit')}</button>
               {mode === 'draft' ? (
                 <>
                   <button type="button" onClick={() => void setStatus(entry.id, 'published')} className="h-9 px-3 rounded-full brand-bg-primary text-label font-medium inline-flex items-center gap-1.5"><Send className="w-3.5 h-3.5" />{t('changelog.publish')}</button>
@@ -124,7 +130,26 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
             </div>
           )}
         </header>
-        {grouped.map(({ kind, items }) => {
+        {byDate && byDate.map(({ day, items }) => (
+          <section key={day || 'sem-data'} className="space-y-2">
+            <h3 suppressHydrationWarning className="text-label font-bold text-brand-dark">{dayLabel(day)}</h3>
+            <ul className="space-y-2">
+              {items.map((item, i) => {
+                const Icon = KIND_ICON[item.kind];
+                return (
+                  <li key={i} className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+                    <span className="shrink-0 flex items-center gap-2">
+                      <span title={t(`changelog.kind_${item.kind}`)} className={`inline-flex items-center gap-1 text-caption font-medium ${KIND_TONE[item.kind]}`}><Icon className="w-3.5 h-3.5" />{t(`changelog.kind_${item.kind}`)}</span>
+                      <span className="text-caption font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 w-fit">{t(featureLabelKey(item.feature))}</span>
+                    </span>
+                    <span className="text-body text-brand-dark whitespace-pre-line">{pickText(item.text, language)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        {!byDate && grouped.map(({ kind, items }) => {
           const Icon = KIND_ICON[kind];
           return (
             <section key={kind} className="space-y-2">
@@ -152,7 +177,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
           <p className="text-slate-500 text-[18px] font-light mt-2">{t('changelog.subtitle')}</p>
         </div>
         {canEdit && (
-          <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: null, data: emptyEntry() }); }} className="h-11 px-5 rounded-full brand-bg-primary text-body font-medium inline-flex items-center gap-2 self-start md:self-auto">
+          <button type="button" onClick={() => { setEditLang('pt'); setEditing({ id: null, published: false, data: emptyEntry() }); }} className="h-11 px-5 rounded-full brand-bg-primary text-body font-medium inline-flex items-center gap-2 self-start md:self-auto">
             <Plus className="w-5 h-5" />{t('changelog.new')}
           </button>
         )}
@@ -271,6 +296,7 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
                       <select value={item.feature} onChange={(e) => updateItem(i, { feature: e.target.value })} className={`${INPUT} w-56`}>
                         {TOOL_FEATURES.map((f) => <option key={f.key} value={f.key}>{t(f.labelKey)}</option>)}
                       </select>
+                      <input type="date" value={item.date || ''} onChange={(e) => updateItem(i, { date: e.target.value || undefined })} aria-label={t('changelog.itemDate')} title={t('changelog.itemDate')} className={`${INPUT} w-44`} />
                       <button type="button" onClick={() => setEditing({ ...editing, data: { ...editing.data, items: editing.data.items.filter((_, j) => j !== i) } })} className="ml-auto p-2 text-slate-400 hover:text-red-600" aria-label={t('changelog.removeItem')}><Trash2 className="w-4 h-4" /></button>
                     </div>
                     <textarea rows={2} className={INPUT} value={item.text[editLang]} placeholder={t('changelog.itemPlaceholder')} onChange={(e) => updateItem(i, { text: { ...item.text, [editLang]: e.target.value } })} />
@@ -279,9 +305,11 @@ export default function ChangelogClient({ canEdit, entries, adminChanges }: { ca
               </div>
             </div>
             <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-200">
-              <button type="button" onClick={() => void save(false)} disabled={busy} className="h-10 px-4 rounded-full border border-slate-300 text-label font-medium disabled:opacity-50">{t('changelog.saveDraft')}</button>
+              {!editing.published && (
+                <button type="button" onClick={() => void save(false)} disabled={busy} className="h-10 px-4 rounded-full border border-slate-300 text-label font-medium disabled:opacity-50">{t('changelog.saveDraft')}</button>
+              )}
               <button type="button" onClick={() => void save(true)} disabled={busy} className="h-10 px-5 rounded-full brand-bg-primary text-label font-medium inline-flex items-center gap-2 disabled:opacity-50">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{t('changelog.publish')}
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{editing.published ? t('changelog.saveChanges') : t('changelog.publish')}
               </button>
             </div>
           </div>

@@ -155,10 +155,19 @@ export default function ReportsClient({ reports: initial }: { reports: Report[] 
                         </td>
                       </tr>
                       {open && (r.attachments.length > 0 || r.pageUrl) && (
-                        <tr className="border-b border-slate-200 bg-slate-50/60">
+                        <tr className="border-b border-slate-200 bg-slate-50/60 dark:bg-[color:var(--bg-input)]">
                           <td />
                           <td colSpan={5} className="px-4 py-3 space-y-3">
-                            {r.pageUrl && <p className="text-caption text-slate-500 break-all">{t('reports.sentFrom')}: {r.pageUrl}</p>}
+                            {r.pageUrl && (
+                              <p className="text-label text-[color:var(--text-muted)] break-all">
+                                {t('reports.sentFrom')}:{' '}
+                                {/^https?:\/\//i.test(r.pageUrl) ? (
+                                  <a href={r.pageUrl} target="_blank" rel="noreferrer" className="text-brand-dark underline underline-offset-2 hover:text-brand-primary">{r.pageUrl}</a>
+                                ) : (
+                                  <span className="text-brand-dark">{r.pageUrl}</span>
+                                )}
+                              </p>
+                            )}
                             {r.attachments.length > 0 && (
                               <div className="flex flex-wrap gap-3">
                                 {r.attachments.map((a) => (

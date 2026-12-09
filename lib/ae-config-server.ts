@@ -1,5 +1,20 @@
 import prisma from './prisma';
 import { DEFAULT_AE_CONFIG, normalizeAEConfig, type AEConfig, type AELibraryItem } from './ae-config';
+import { loadFrameworkCatalog } from './framework-catalog';
+import type { TrainingTiersConfig } from './training-tiers';
+
+/**
+ * Níveis de treinamento da estimativa (Admin › Biblioteca › Treinamentos): a
+ * Calculadora soma os itens de cada módulo por nível (ver resolveAEConfig).
+ */
+export async function getAeTrainingTiers(): Promise<TrainingTiersConfig | null> {
+  try {
+    return (await loadFrameworkCatalog()).trainingTiers || null;
+  } catch (error) {
+    console.error('[ae-config] níveis de treinamento indisponíveis:', error);
+    return null;
+  }
+}
 
 export interface StoredAEConfig {
   /** null = padrão de fábrica (nenhuma configuração salva, ou estimativa antiga). */

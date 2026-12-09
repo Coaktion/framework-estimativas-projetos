@@ -14,6 +14,7 @@ import type { AEEstimateResult, AEInputData } from './ae-engine';
 import { AE_DATABASE } from './ae-engine';
 import { buildAEResultTable } from './ae-result-table';
 import { resolveAEFlags } from './scope-flags';
+import { normalizeCalculatorTrainingLevel, trainingLevelText } from './training-tiers';
 import {
   AE_NUMBERS, buildScopePrompt, normalizeScopeLocale,
   type ScopeExportChannel, type ScopeExportIntegration, type ScopeExportItem,
@@ -471,6 +472,8 @@ export function buildAEScopePrompt(input: AEScopePromptInput): string {
 
   const planKey = String(inputs.zendeskPlan || 'professional').toLowerCase();
   const base = String(input.baseUrl || '').replace(/\/+$/, '');
+  // Nível de treinamento escolhido (estimativas anteriores aos níveis: sem linha).
+  const trainingLevel = normalizeCalculatorTrainingLevel(inputs.trainingLevel);
 
   return buildScopePrompt({
     origin: 'calculadora-ae',
@@ -503,6 +506,7 @@ export function buildAEScopePrompt(input: AEScopePromptInput): string {
     skuLabel: input.skuLabel,
     deploymentType: input.deploymentType || null,
     modules,
+    trainingLevel: trainingLevel ? trainingLevelText(trainingLevel, locale) : null,
     channels,
     integrations,
     flags,

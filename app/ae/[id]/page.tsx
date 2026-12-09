@@ -1,6 +1,6 @@
 import { canViewAEEstimate } from "@/lib/ae-access";
 import prisma from "@/lib/prisma";
-import { getActiveAeConfig, getAeConfigById, getAeLibrary } from "@/lib/ae-config-server";
+import { getActiveAeConfig, getAeConfigById, getAeLibrary, getAeTrainingTiers } from "@/lib/ae-config-server";
 import { normalizeAEConfig, resolveAEConfig, type AEConfig } from "@/lib/ae-config";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -119,7 +119,7 @@ export default async function AEViewPage({ params }: { params: { id: string } })
   const activeConfig = await getActiveAeConfig();
   let valuesChanged = false;
   if (snapshot?.numbers && activeConfig.id === usedConfig.id) {
-    const current = resolveAEConfig(activeConfig.config, await getAeLibrary());
+    const current = resolveAEConfig(activeConfig.config, await getAeLibrary(), await getAeTrainingTiers());
     const selectedNative: string[] = Array.isArray(data?.selectedNativeConnections) ? data.selectedNativeConnections : [];
     const nativeOf = (cfg: AEConfig) => selectedNative.map((name) => cfg.nativeIntegrationHours?.[name] ?? null);
     valuesChanged =

@@ -9,6 +9,7 @@
 
 import prisma from '@/lib/prisma';
 import { buildCategoryOrderBy, sortCategories } from '@/lib/category-utils';
+import { normalizeTrainingTiers, resolveCatalogTrainingTiers, TRAINING_TIERS_SETTING_KEY, type TrainingTiersConfig } from '@/lib/training-tiers';
 
 export interface CategoryRecord {
   name: string;
@@ -42,6 +43,11 @@ export interface FrameworkCatalog {
   /** Itens ativos sem categoria ativa no Admin (não aparecem no editor). */
   orphanPackages: OrphanPackage[];
   variables: any[];
+  /**
+   * Níveis de treinamento em vigor (Admin › Biblioteca › Treinamentos; sem
+   * nada salvo, os de fábrica casados pelos nomes). Ver lib/training-tiers.ts.
+   */
+  trainingTiers?: TrainingTiersConfig;
 }
 
 export async function loadFrameworkCatalog(): Promise<FrameworkCatalog> {
@@ -140,5 +146,11 @@ export async function loadFrameworkCatalog(): Promise<FrameworkCatalog> {
     packagesByCategory[chain[0]].push({ ...p, __subcategory: chain[1] || '' });
   });
 
-  return { categories, categoryLabels, categoryRecords, subcategoriesByCategory, packagesByCategory, orphanPackages, variables };
+  const savedTiers = await prisma.appSetting
+    .findUnique({ where: { key: TRAINING_TIERS_SETTING_KEY } })
+    .then((row) => normalizeTrainingTiers(row?.value))
+    .catch(() => null);
+  const trainingTiers = resolveCatalogTrainingTiers({ categories, categoryRecords, packagesByCategory, trainingTiers: savedTiers });
+
+  return { categories, categoryLabels, categoryRecords, subcategoriesByCategory, packagesByCategory, orphanPackages, variables, trainingTiers };
 }

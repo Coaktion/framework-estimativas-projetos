@@ -28,6 +28,8 @@ export interface PsOpsUser {
   admin: boolean;
   /** Comanda a operação do Radar: admin ou e-mail em PSOPS_GESTORES. */
   gestor: boolean;
+  /** Permissões da matriz do Admin (Usuários › Permissões por segmento), da sessão. */
+  permissoes?: readonly string[] | null;
 }
 
 /** Usuário da sessão do portal, ou null. Nunca inventa usuário. */
@@ -49,6 +51,7 @@ export async function usuarioAtual(): Promise<PsOpsUser | null> {
     email,
     papel: u.role ?? null,
     admin,
+    permissoes: Array.isArray(u.permissions) ? u.permissions : null,
     // Lido direto (e não por env()): a validação de TODAS as variáveis do módulo
     // não pode derrubar as telas só porque outra variável está mal configurada.
     gestor: ehGestorPor({ admin, email }, parseGestores(process.env.PSOPS_GESTORES)),
@@ -59,7 +62,7 @@ export async function usuarioAtual(): Promise<PsOpsUser | null> {
 export async function exigirUsuario(): Promise<PsOpsUser> {
   const u = await usuarioAtual();
   if (!u) throw new NaoAutenticado();
-  if (!canAccessPreSalesOps({ isAdmin: u.admin, role: u.papel })) {
+  if (!canAccessPreSalesOps({ isAdmin: u.admin, role: u.papel, permissions: u.permissoes })) {
     throw new SemPermissao('usar o Pre-Sales Ops');
   }
   return u;

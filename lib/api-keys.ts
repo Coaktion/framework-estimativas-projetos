@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { normalizeSegment, syncIsAdmin } from '@/lib/segments';
+import { permissionsForUser } from '@/lib/segment-permissions-server';
 
 export const API_KEY_PREFIX = 'tc_';
 /** Quantos caracteres do início ficam visíveis na lista do Perfil. */
@@ -37,6 +38,8 @@ export interface ApiKeyUser {
   role: string;
   isAdmin: boolean;
   apiKeyId: number;
+  /** Permissões da matriz do Admin, como na sessão. */
+  permissions?: string[];
 }
 
 /** Extrai a chave do header Authorization (Bearer) ou de x-api-key. */
@@ -62,12 +65,14 @@ export async function authenticateApiKey(req: Request): Promise<ApiKeyUser | nul
   }
 
   const segment = normalizeSegment(key.user.role);
+  const isAdmin = key.user.isAdmin || syncIsAdmin(segment);
   return {
     id: String(key.user.id),
     email: key.user.email,
     name: key.user.name,
     role: segment,
-    isAdmin: key.user.isAdmin || syncIsAdmin(segment),
+    isAdmin,
     apiKeyId: key.id,
+    permissions: await permissionsForUser(segment, isAdmin),
   };
 }

@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
-import { DEFAULT_AE_CONFIG, normalizeAEConfig, suggestBindings, syncBoundNumbers, validateAEConfig, type AEConfigIssue } from "@/lib/ae-config";
-import { getAeLibrary } from "@/lib/ae-config-server";
+import { DEFAULT_AE_CONFIG, applyTrainingTiers, normalizeAEConfig, suggestBindings, syncBoundNumbers, validateAEConfig, type AEConfigIssue } from "@/lib/ae-config";
+import { getAeLibrary, getAeTrainingTiers } from "@/lib/ae-config-server";
 import { recordAdminChange } from "@/lib/admin-audit";
 
 type SaveResult =
@@ -28,7 +28,8 @@ export async function saveAeConfigAction(raw: any, note?: string, resetToFactory
   const source = resetToFactory ? { ...DEFAULT_AE_CONFIG, bindings: suggestBindings(library) } : raw;
   // As horas vinculadas são gravadas com o valor atual da biblioteca (reserva
   // em dia caso o item deixe de existir).
-  const config = syncBoundNumbers(normalizeAEConfig(source), library);
+  // Treinamento por nível: valores dos níveis da estimativa no momento (reserva).
+  const config = syncBoundNumbers(applyTrainingTiers(normalizeAEConfig(source), library, await getAeTrainingTiers()), library);
   const issues = validateAEConfig(config);
   if (issues.length) {
     return { success: false, error: getServerT()('aeConfig.invalidConfig'), issues };

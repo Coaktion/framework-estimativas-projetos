@@ -13,7 +13,7 @@ import prisma from '@/lib/prisma';
 
 export type AdminArea =
   | 'library' | 'categories' | 'skills' | 'variables' | 'users' | 'snapshots'
-  | 'aeCalculator' | 'zoho' | 'shortcuts' | 'deletedEstimates';
+  | 'aeCalculator' | 'zoho' | 'shortcuts' | 'deletedEstimates' | 'trainingTiers' | 'permissions';
 
 export async function recordAdminChange(entry: {
   userId: number | null;
