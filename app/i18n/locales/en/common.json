@@ -1116,17 +1116,30 @@
     "libNextHint": "Check the language and code in the \"Demo setup\" box, alongside, to continue.",
     "tutorialTitle": "How to use",
     "tutorial": {
-      "origem": "Choose the source: a standard library demo or your own custom spreadsheet (zd_auto_template v5).",
+      "origem": "Choose the source: a standard library demo or your custom spreadsheet generated with the Claude skill aktienow-zd-demo-cfg.",
       "card": "In the library, click the segment card. The preview shows what will be created, and the side panel shows the manual steps, Copilot and AI Agents.",
       "config": "In the \"Demo setup\" box, choose the language and check the code. The code goes in front of every name; use one that does not exist in the environment yet. Then click \"Continue to environment selection\".",
-      "ambiente": "Choose the Zendesk environment, or add a new one with its API credentials.",
+      "ambiente": "Choose the Zendesk environment, or add a new one with the OAuth setup.",
       "selecao": "Select what to provision. Everything starts selected; uncheck what you do not want.",
       "simular": "Run the simulation first (with \"Run for real\" unchecked) and read the progress. Warnings about an existing demo or the Help Center language show up there.",
       "executar": "Check \"Run for real\" and click Provision. If asked, activate the brand's Help Center and click continue.",
       "depois": "At the end, follow the manual steps and copy the Copilot and AI Agents from the side panel. To remove the demo, use the \"Delete demo\" tab with the same code."
     },
     "tutorialTip": "First time using Auto Config? Click here",
-    "close": "Close"
+    "close": "Close",
+    "oauthGuideTitle": "OAuth setup",
+    "oauthGuideIntro": "Do it once per Zendesk account. After that, the environment stays saved in Tool Center.",
+    "oauthGuideLink": "How to set up OAuth in Zendesk",
+    "oauthGuide": {
+      "admin": "In Zendesk, sign in as an administrator and open Admin Center > Apps and integrations > APIs > Zendesk API, \"OAuth Clients\" tab.",
+      "adicionar": "Click \"Add OAuth client\" and fill in the name (e.g. Tool Center - Auto Config), the description and the company.",
+      "tipo": "Under \"Client kind\", choose \"Confidential\". Under \"Redirect URLs\", enter any https address, for example https://localhost: the field is required, but Auto Config does not use it.",
+      "identificador": "The \"Identifier\" field is the Client ID: write it down. When you save, Zendesk shows the \"Secret\" only once: copy it right away. It is the Client Secret.",
+      "ambiente": "In Tool Center, under \"Zendesk environment\", click + (New environment). Fill in the name and the subdomain (only the part before .zendesk.com), and choose \"OAuth — Client Credentials\" under Authentication.",
+      "credenciais": "Paste the Client ID and the Client Secret. Check \"Share with the team\" if other people will use the environment. Save.",
+      "permissoes": "Access uses read and write and acts with administrator permissions: the demo creates a brand, groups, fields, triggers, macros and a Help Center.",
+      "segredo": "Lost or leaked the secret? Generate a new one in the same Zendesk OAuth client and edit the environment in Tool Center with the new secret."
+    }
   },
   "psops": {
     "subtitulo": "Zendesk announcements turned into backlog for demo, estimates and scope",

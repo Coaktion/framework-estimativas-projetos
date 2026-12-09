@@ -19,6 +19,7 @@ import {
 } from './ui';
 import ExcluirDemo from './ExcluirDemo';
 import BibliotecaDemos from './BibliotecaDemos';
+import GuiaOAuth from './GuiaOAuth';
 
 /** sha256 do arquivo enviado (para o registro da origem). */
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
@@ -30,10 +31,10 @@ async function sha256Hex(buf: ArrayBuffer): Promise<string> {
 
 /** Tutorial da lateral: chave i18n (zdcfg.tutorial.*) e texto padrão em português. */
 const TUTORIAL: [string, string][] = [
-  ['origem', 'Escolha a origem: uma demo padrão da biblioteca ou a sua planilha personalizada (zd_auto_template v5).'],
+  ['origem', 'Escolha a origem: uma demo padrão da biblioteca ou a sua planilha personalizada gerada via skill do Claude aktienow-zd-demo-cfg.'],
   ['card', 'Na biblioteca, clique no card do segmento. A prévia mostra o que será criado, e a lateral mostra os passos manuais, o Copilot e os AI Agents.'],
   ['config', 'Na caixa "Configuração da demo", escolha o idioma e confira o código. O código vai na frente de todos os nomes; use um que ainda não exista no ambiente. Depois clique em "Seguir para seleção do ambiente".'],
-  ['ambiente', 'Escolha o ambiente Zendesk, ou cadastre um novo com as credenciais de API.'],
+  ['ambiente', 'Escolha o ambiente Zendesk, ou cadastre um novo com a configuração do OAuth.'],
   ['selecao', 'Marque o que provisionar. Tudo vem marcado; desmarque o que não quiser.'],
   ['simular', 'Rode primeiro a simulação (com "Executar de verdade" desmarcado) e leia o progresso. Avisos de demo já existente e de idioma do Help Center aparecem ali.'],
   ['executar', 'Marque "Executar de verdade" e clique em Provisionar. Se pedir, ative o Help Center da marca e clique em continuar.'],
@@ -181,6 +182,12 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   /** Lugar na lateral onde a biblioteca desenha a caixa de idioma e código. */
   const [slotLateral, setSlotLateral] = useState<HTMLDivElement | null>(null);
   const ambienteRef = useRef<HTMLElement>(null);
+  const guiaOAuthRef = useRef<HTMLElement>(null);
+  const [guiaOAuthAberto, setGuiaOAuthAberto] = useState(false);
+  const abrirGuiaOAuth = () => {
+    setGuiaOAuthAberto(true);
+    setTimeout(() => guiaOAuthRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
   /** Demo confirmada na lateral: carrega e rola a tela até a escolha do ambiente. */
   const usarDaBiblioteca = (b: Blueprint, o: Origem) => {
     setAnalyzeErr(null);
@@ -579,6 +586,12 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                       <option value="token">{t('zdcfg.apiToken', 'Token de API (legado, até 2027)')}</option>
                     </select>
                   </div>
+                  {form.auth === 'oauth' && (
+                    <button type="button" className="text-label font-bold text-brand-primary dark:text-[color:var(--primary)] underline underline-offset-2"
+                      onClick={abrirGuiaOAuth}>
+                      {t('zdcfg.oauthGuideLink', 'Como configurar o OAuth no Zendesk')}
+                    </button>
+                  )}
                   {form.auth === 'oauth' ? (
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
@@ -709,7 +722,8 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           {/* caixa "Configuração da demo" (desenhada pela biblioteca ao clicar num card) */}
           <div ref={setSlotLateral} className="empty:hidden" />
 
-          <TutorialAcordeao />
+          <TutorialAcordeao onGuiaOAuth={abrirGuiaOAuth} />
+          <GuiaOAuth ref={guiaOAuthRef} aberto={guiaOAuthAberto} onAlternar={() => setGuiaOAuthAberto((v) => !v)} />
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
             empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
             {lateral?.lembretes?.map((l, i) => (
@@ -774,7 +788,7 @@ function SideCard({ icon, title, empty, emptyText, children }: {
 const DICA_FECHADA = 'zdcfg.tutorialDicaFechada';
 
 /** "Como usar": acordeão fechado por padrão, com um balão fechável que convida a abrir. */
-function TutorialAcordeao() {
+function TutorialAcordeao({ onGuiaOAuth }: { onGuiaOAuth: () => void }) {
   const { t } = useTranslation();
   const [aberto, setAberto] = useState(false);
   const [dica, setDica] = useState(false);
@@ -815,7 +829,18 @@ function TutorialAcordeao() {
               {TUTORIAL.map(([k, padrao], n) => (
                 <li key={k} className="flex gap-3">
                   <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
-                  <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
+                  <span className={detail}>
+                    {t(`zdcfg.tutorial.${k}`, padrao)}
+                    {k === 'ambiente' && (
+                      <>
+                        {' '}
+                        <button type="button" onClick={onGuiaOAuth}
+                          className="font-bold text-brand-primary dark:text-[color:var(--primary)] underline underline-offset-2">
+                          {t('zdcfg.oauthGuideLink', 'Como configurar o OAuth no Zendesk')}
+                        </button>
+                      </>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>

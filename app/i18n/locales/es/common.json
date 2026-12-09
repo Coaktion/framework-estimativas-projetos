@@ -1111,22 +1111,35 @@
     "libSetupTitle": "Configuración de la demo",
     "libSetupRequired": "Paso obligatorio: revise el idioma y el código de la demo antes de seguir. El código va delante de todos los nombres creados en Zendesk.",
     "libCodeExample": "Ejemplo de nombre: {{nome}}",
-    "libConfirmed": "Demo confirmada. Ahora elija el ambiente.",
-    "libProceed": "Seguir a la selección del ambiente",
+    "libConfirmed": "Demo confirmada. Ahora elija el entorno.",
+    "libProceed": "Seguir a la selección del entorno",
     "libNextHint": "Revise el idioma y el código en el cuadro \"Configuración de la demo\", al lado, para seguir.",
     "tutorialTitle": "Cómo usar",
     "tutorial": {
-      "origem": "Elija el origen: una demo estándar de la biblioteca o su planilla personalizada (zd_auto_template v5).",
+      "origem": "Elija el origen: una demo estándar de la biblioteca o su planilla personalizada generada con la skill de Claude aktienow-zd-demo-cfg.",
       "card": "En la biblioteca, haga clic en la tarjeta del segmento. La vista previa muestra lo que se creará, y el panel lateral muestra los pasos manuales, el Copilot y los AI Agents.",
-      "config": "En el cuadro \"Configuración de la demo\", elija el idioma y revise el código. El código va delante de todos los nombres; use uno que aún no exista en el ambiente. Luego haga clic en \"Seguir a la selección del ambiente\".",
-      "ambiente": "Elija el ambiente Zendesk, o registre uno nuevo con sus credenciales de API.",
+      "config": "En el cuadro \"Configuración de la demo\", elija el idioma y revise el código. El código va delante de todos los nombres; use uno que aún no exista en el entorno. Luego haga clic en \"Seguir a la selección del entorno\".",
+      "ambiente": "Elija el entorno de Zendesk, o registre uno nuevo con la configuración de OAuth.",
       "selecao": "Marque qué aprovisionar. Todo viene marcado; desmarque lo que no quiera.",
       "simular": "Ejecute primero la simulación (con \"Ejecutar de verdad\" desmarcado) y lea el progreso. Allí aparecen los avisos de demo ya existente y de idioma del Help Center.",
       "executar": "Marque \"Ejecutar de verdad\" y haga clic en Aprovisionar. Si se lo pide, active el Help Center de la marca y haga clic en continuar.",
       "depois": "Al final, siga los pasos manuales y copie el Copilot y los AI Agents del panel lateral. Para eliminar la demo, use la pestaña \"Eliminar demo\" con el mismo código."
     },
     "tutorialTip": "¿Primera vez usando Auto Config? Haga clic aquí",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "oauthGuideTitle": "Configuración de OAuth",
+    "oauthGuideIntro": "Hágalo una vez por cuenta de Zendesk. Después el entorno queda guardado en Tool Center.",
+    "oauthGuideLink": "Cómo configurar OAuth en Zendesk",
+    "oauthGuide": {
+      "admin": "En Zendesk, inicie sesión con un usuario administrador y abra el Centro de administración > Aplicaciones e integraciones > API > API de Zendesk, pestaña \"Clientes OAuth\".",
+      "adicionar": "Haga clic en \"Agregar cliente OAuth\" y complete el nombre (ej.: Tool Center - Auto Config), la descripción y la empresa.",
+      "tipo": "En \"Tipo de cliente\", elija \"Confidencial\". En \"URL de redireccionamiento\", ingrese cualquier dirección https, por ejemplo https://localhost: el campo es obligatorio, pero Auto Config no lo usa.",
+      "identificador": "El campo \"Identificador\" es el Client ID: anótelo. Al guardar, Zendesk muestra el \"Secreto\" una sola vez: cópielo en ese momento. Es el Client Secret.",
+      "ambiente": "En Tool Center, en \"Entorno de Zendesk\", haga clic en + (Nuevo entorno). Complete el nombre y el subdominio (solo la parte antes de .zendesk.com) y elija \"OAuth — Client Credentials\" en Autenticación.",
+      "credenciais": "Pegue el Client ID y el Client Secret. Marque \"Compartir con el equipo\" si otras personas van a usar el entorno. Guarde.",
+      "permissoes": "El acceso usa lectura y escritura y actúa con permisos de administrador: la demo crea marca, grupos, campos, disparadores, macros y Help Center.",
+      "segredo": "¿Perdió o se filtró el secreto? Genere uno nuevo en el mismo cliente OAuth de Zendesk y edite el entorno en Tool Center con el secreto nuevo."
+    }
   },
   "psops": {
     "subtitulo": "Las novedades de Zendesk se convierten en backlog de demo, estimación y alcance",
