@@ -2875,6 +2875,58 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   : projectRegion === '' ? t('editor.regionNotSetHint') : t('editor.regionNoBufferHint')}
               </p>
             </div>
+            {/* Os links do escopo e do Zoho ficam na barra fixa do rodapé, junto do Salvar. */}
+            <div className="max-w-md space-y-2 md:col-start-2">
+              <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.versionIdentification')}</label>
+              {/* O número da versão é automático; a descrição pode ser editada (clique no lápis). */}
+              <div className="w-full bg-slate-50 dark:bg-[color:var(--bg-input)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-xl px-5 py-3 text-label">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-bold text-brand-dark dark:text-[color:var(--text-main)]">
+                    {versionName || t('editor.versionNotSaved', { name: nextVersionLabel })}
+                  </span>
+                  {currentVersion && !isEditingDescription && (
+                    <button
+                      type="button"
+                      onClick={() => { setDescriptionDraft(versionDescription); setIsEditingDescription(true); }}
+                      disabled={isSavingDescription}
+                      title={t('editor.editVersionDescription')}
+                      aria-label={t('editor.editVersionDescription')}
+                      className="shrink-0 p-1 rounded-md text-slate-400 hover:text-brand-primary hover:bg-slate-100 dark:hover:bg-[color:var(--bg-hover)] transition-colors disabled:opacity-50"
+                    >
+                      {isSavingDescription ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Pencil className="w-3.5 h-3.5" />}
+                    </button>
+                  )}
+                </div>
+                {isEditingDescription ? (
+                  <div className="mt-2 space-y-2">
+                    <textarea
+                      autoFocus
+                      rows={3}
+                      value={descriptionDraft}
+                      maxLength={2000}
+                      onChange={(e) => setDescriptionDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setIsEditingDescription(false);
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commitVersionDescription();
+                      }}
+                      className="w-full bg-white dark:bg-[color:var(--bg-input)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-3 py-2 text-label text-brand-dark dark:text-[color:var(--text-main)] outline-none focus:border-brand-primary"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setIsEditingDescription(false)} className="h-8 px-3 rounded-full border border-slate-300 dark:border-[color:var(--border-main)] text-caption font-medium text-slate-600 dark:text-[color:var(--text-muted)]">
+                        {t('common.cancel')}
+                      </button>
+                      <button type="button" onClick={commitVersionDescription} disabled={!descriptionDraft.trim()} className="h-8 px-3 rounded-full brand-bg-primary text-caption font-medium disabled:opacity-50">
+                        {t('common.save')}
+                      </button>
+                    </div>
+                  </div>
+                ) : versionDescription ? (
+                  <span className="block text-caption text-slate-500 dark:text-[color:var(--text-muted)] mt-0.5 whitespace-pre-line">
+                    {versionDescription}
+                  </span>
+                ) : null}
+              </div>
+            </div>
             <div className="md:col-span-2 flex flex-wrap items-center gap-3">
               <p className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
                 {t('plans.filterHint')}
@@ -2895,59 +2947,6 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   })}
                 </span>
               )}
-            </div>
-          </div>
-
-          {/* Os links do escopo e do Zoho ficam na barra fixa do rodapé, junto do Salvar. */}
-          <div className="max-w-md space-y-2">
-            <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.versionIdentification')}</label>
-            {/* O número da versão é automático; a descrição pode ser editada (clique no lápis). */}
-            <div className="w-full bg-slate-50 dark:bg-[color:var(--bg-input)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-xl px-5 py-3 text-label">
-              <div className="flex items-start justify-between gap-3">
-                <span className="font-bold text-brand-dark dark:text-[color:var(--text-main)]">
-                  {versionName || t('editor.versionNotSaved', { name: nextVersionLabel })}
-                </span>
-                {currentVersion && !isEditingDescription && (
-                  <button
-                    type="button"
-                    onClick={() => { setDescriptionDraft(versionDescription); setIsEditingDescription(true); }}
-                    disabled={isSavingDescription}
-                    title={t('editor.editVersionDescription')}
-                    aria-label={t('editor.editVersionDescription')}
-                    className="shrink-0 p-1 rounded-md text-slate-400 hover:text-brand-primary hover:bg-slate-100 dark:hover:bg-[color:var(--bg-hover)] transition-colors disabled:opacity-50"
-                  >
-                    {isSavingDescription ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Pencil className="w-3.5 h-3.5" />}
-                  </button>
-                )}
-              </div>
-              {isEditingDescription ? (
-                <div className="mt-2 space-y-2">
-                  <textarea
-                    autoFocus
-                    rows={3}
-                    value={descriptionDraft}
-                    maxLength={2000}
-                    onChange={(e) => setDescriptionDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setIsEditingDescription(false);
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commitVersionDescription();
-                    }}
-                    className="w-full bg-white dark:bg-[color:var(--bg-input)] border border-slate-300 dark:border-[color:var(--border-main)] rounded-lg px-3 py-2 text-label text-brand-dark dark:text-[color:var(--text-main)] outline-none focus:border-brand-primary"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setIsEditingDescription(false)} className="h-8 px-3 rounded-full border border-slate-300 dark:border-[color:var(--border-main)] text-caption font-medium text-slate-600 dark:text-[color:var(--text-muted)]">
-                      {t('common.cancel')}
-                    </button>
-                    <button type="button" onClick={commitVersionDescription} disabled={!descriptionDraft.trim()} className="h-8 px-3 rounded-full brand-bg-primary text-caption font-medium disabled:opacity-50">
-                      {t('common.save')}
-                    </button>
-                  </div>
-                </div>
-              ) : versionDescription ? (
-                <span className="block text-caption text-slate-500 dark:text-[color:var(--text-muted)] mt-0.5 whitespace-pre-line">
-                  {versionDescription}
-                </span>
-              ) : null}
             </div>
           </div>
         </div>
