@@ -1107,7 +1107,24 @@
     "libInvalid": "{{n}} planilla(s) fuera del selector",
     "libCode": "Código de la demo",
     "libCodeHint": "Sugerido: {{id}}. Cualquier número de 1 a 9999.",
-    "libCodeInvalid": "Use un número de 1 a 9999."
+    "libCodeInvalid": "Use un número de 1 a 9999.",
+    "libSetupTitle": "Configuración de la demo",
+    "libSetupRequired": "Paso obligatorio: revise el idioma y el código de la demo antes de seguir. El código va delante de todos los nombres creados en Zendesk.",
+    "libCodeExample": "Ejemplo de nombre: {{nome}}",
+    "libConfirmed": "Demo confirmada. Ahora elija el ambiente.",
+    "libProceed": "Seguir a la selección del ambiente",
+    "libNextHint": "Revise el idioma y el código en el cuadro \"Configuración de la demo\", al lado, para seguir.",
+    "tutorialTitle": "Cómo usar",
+    "tutorial": {
+      "origem": "Elija el origen: una demo estándar de la biblioteca o su planilla personalizada (zd_auto_template v5).",
+      "card": "En la biblioteca, haga clic en la tarjeta del segmento. La vista previa muestra lo que se creará, y el panel lateral muestra los pasos manuales, el Copilot y los AI Agents.",
+      "config": "En el cuadro \"Configuración de la demo\", elija el idioma y revise el código. El código va delante de todos los nombres; use uno que aún no exista en el ambiente. Luego haga clic en \"Seguir a la selección del ambiente\".",
+      "ambiente": "Elija el ambiente Zendesk, o registre uno nuevo con sus credenciales de API.",
+      "selecao": "Marque qué aprovisionar. Todo viene marcado; desmarque lo que no quiera.",
+      "simular": "Ejecute primero la simulación (con \"Ejecutar de verdad\" desmarcado) y lea el progreso. Allí aparecen los avisos de demo ya existente y de idioma del Help Center.",
+      "executar": "Marque \"Ejecutar de verdad\" y haga clic en Aprovisionar. Si se lo pide, active el Help Center de la marca y haga clic en continuar.",
+      "depois": "Al final, siga los pasos manuales y copie el Copilot y los AI Agents del panel lateral. Para eliminar la demo, use la pestaña \"Eliminar demo\" con el mismo código."
+    }
   },
   "psops": {
     "subtitulo": "Las novedades de Zendesk se convierten en backlog de demo, estimación y alcance",

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FileSpreadsheet, Server, Activity, ListChecks, Bot, Sparkles, Loader2, Plus, Pencil,
-  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload,
+  Trash2, Copy, Check, Play, Square, Undo2, ExternalLink, AlertTriangle, Users, Lock, Library, Upload, GraduationCap,
 } from 'lucide-react';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
@@ -27,6 +27,18 @@ async function sha256Hex(buf: ArrayBuffer): Promise<string> {
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   } catch { return ''; }
 }
+
+/** Tutorial da lateral: chave i18n (zdcfg.tutorial.*) e texto padrão em português. */
+const TUTORIAL: [string, string][] = [
+  ['origem', 'Escolha a origem: uma demo padrão da biblioteca ou a sua planilha personalizada (zd_auto_template v5).'],
+  ['card', 'Na biblioteca, clique no card do segmento. A prévia mostra o que será criado, e a lateral mostra os passos manuais, o Copilot e os AI Agents.'],
+  ['config', 'Na caixa "Configuração da demo", escolha o idioma e confira o código. O código vai na frente de todos os nomes; use um que ainda não exista no ambiente. Depois clique em "Seguir para seleção do ambiente".'],
+  ['ambiente', 'Escolha o ambiente Zendesk, ou cadastre um novo com as credenciais de API.'],
+  ['selecao', 'Marque o que provisionar. Tudo vem marcado; desmarque o que não quiser.'],
+  ['simular', 'Rode primeiro a simulação (com "Executar de verdade" desmarcado) e leia o progresso. Avisos de demo já existente e de idioma do Help Center aparecem ali.'],
+  ['executar', 'Marque "Executar de verdade" e clique em Provisionar. Se pedir, ative o Help Center da marca e clique em continuar.'],
+  ['depois', 'No fim, siga os passos manuais e copie o Copilot e os AI Agents da lateral. Para remover a demo, use a aba "Excluir demo" com o mesmo código.'],
+];
 
 /** Decisão pedida no meio da execução (coexistência ou idioma do Help Center). */
 type Decisao = {
@@ -166,6 +178,15 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
   const [origem, setOrigem] = useState<Origem | null>(null);
   /** Demo da biblioteca selecionada, antes de "Usar esta demo": já alimenta a lateral. */
   const [previaLateral, setPreviaLateral] = useState<Blueprint | null>(null);
+  /** Lugar na lateral onde a biblioteca desenha a caixa de idioma e código. */
+  const [slotLateral, setSlotLateral] = useState<HTMLDivElement | null>(null);
+  const ambienteRef = useRef<HTMLElement>(null);
+  /** Demo confirmada na lateral: carrega e rola a tela até a escolha do ambiente. */
+  const usarDaBiblioteca = (b: Blueprint, o: Origem) => {
+    setAnalyzeErr(null);
+    carregar(b, o);
+    setTimeout(() => ambienteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
 
   /** Mesmo fluxo para as duas origens: a seleção, o dry-run e a execução não mudam. */
   const carregar = (b: Blueprint, o: Origem) => {
@@ -402,16 +423,15 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
                 ))}
               </div>
 
-              {fonte === 'biblioteca' && !resumo && (
-                <BibliotecaDemos disabled={running} onPrevia={setPreviaLateral} onUsar={(b, o) => { setAnalyzeErr(null); carregar(b, o); }} />
-              )}
-              {fonte === 'biblioteca' && resumo && origem?.tipo === 'library' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className={muted}>{origem.arquivo}</span>
-                  <button type="button" className={btnGhost} disabled={running} onClick={() => { setBp(null); setResumo(null); setOrigem(null); }}>
-                    {t('zdcfg.libChangeDemo', 'Trocar demo')}
-                  </button>
-                </div>
+              {fonte === 'biblioteca' && (
+                <BibliotecaDemos
+                  disabled={running}
+                  slotLateral={slotLateral}
+                  confirmada={Boolean(resumo && origem?.tipo === 'library')}
+                  onPrevia={setPreviaLateral}
+                  onUsar={usarDaBiblioteca}
+                  onTrocar={() => { setBp(null); setResumo(null); setOrigem(null); }}
+                />
               )}
 
               {fonte === 'upload' && (
@@ -504,7 +524,7 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
           </section>
 
           {/* 2. Ambiente */}
-          <section className={card}>
+          <section ref={ambienteRef} className={`${card} scroll-mt-6`}>
             <div className={cardHead}>
               <div className={iconBox}><Server className="w-5 h-5" /></div>
               <div>
@@ -686,6 +706,19 @@ export default function ZdAutoConfigClient({ email }: { email?: string | null })
 
         {/* Lateral */}
         <aside className="xl:col-span-2 space-y-8">
+          {/* caixa "Configuração da demo" (desenhada pela biblioteca ao clicar num card) */}
+          <div ref={setSlotLateral} className="empty:hidden" />
+
+          <SideCard icon={<GraduationCap className="w-5 h-5" />} title={t('zdcfg.tutorialTitle', 'Como usar')} empty={false} emptyText="">
+            <ol className="space-y-3">
+              {TUTORIAL.map(([k, padrao], n) => (
+                <li key={k} className="flex gap-3">
+                  <span className="w-6 h-6 shrink-0 rounded-full brand-bg-primary text-brand-ink text-caption font-bold flex items-center justify-center">{n + 1}</span>
+                  <span className={detail}>{t(`zdcfg.tutorial.${k}`, padrao)}</span>
+                </li>
+              ))}
+            </ol>
+          </SideCard>
           <SideCard icon={<ListChecks className="w-5 h-5" />} title={t('zdcfg.manualSteps', 'Passos manuais')}
             empty={!lateral?.lembretes?.length} emptyText={t('zdcfg.runAnalysis', 'Rode a análise para ver.')}>
             {lateral?.lembretes?.map((l, i) => (

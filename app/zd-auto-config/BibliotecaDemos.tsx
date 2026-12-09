@@ -2,12 +2,14 @@
 
 /**
  * Origem A: demo padrão da biblioteca (library/ + manifest.json). Grade de
- * segmentos, busca nos três idiomas, idioma da demo independente do idioma da
- * interface e prévia lida da PRÓPRIA planilha (não do manifest).
+ * segmentos, busca nos três idiomas e prévia lida da PRÓPRIA planilha (não do
+ * manifest). Idioma e código da demo ficam numa caixa na lateral da tela
+ * (portal em `slotLateral`), com o botão que segue para a escolha do ambiente.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Download, Loader2, Play, Search } from 'lucide-react';
+import { AlertTriangle, ArrowDown, CheckCircle2, Download, Loader2, Search, Settings2 } from 'lucide-react';
 import {
   type DemoBiblioteca, type EstadoBiblioteca, type IdiomaDemo, IDIOMAS, aplicarCodigo, aplicarRenomeacao, porSegmento,
 } from '@/lib/zdcfg/biblioteca';
@@ -16,16 +18,26 @@ import type { Blueprint } from '@/lib/zdcfg/blueprint';
 import type { Origem } from '@/lib/zdcfg/plano';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
 import { lerXlsx } from '@/lib/zdcfg/xlsx';
-import { btnGhost, btnPrimary, input, label, muted, pill } from './ui';
+import { btnGhost, btnPrimary, card, cardHead, h2, iconBox, input, label, muted, pill, sub } from './ui';
 
 const IDIOMA_UI: Record<string, IdiomaDemo> = { pt: 'pt-br', en: 'en-us', es: 'es' };
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const ACENTOS = new RegExp('[\\u0300-\\u036f]', 'g');
+const semAcento = (s: string) => s.normalize('NFD').replace(ACENTOS, '').toLowerCase();
+const soDigitos = (s: string) => s.replace(new RegExp('[^0-9]', 'g'), '').slice(0, 4);
 const urlArquivo = (d: DemoBiblioteca) => `/api/zd-auto-config/biblioteca/arquivo?id=${encodeURIComponent(d.id)}&idioma=${encodeURIComponent(d.idioma)}`;
+const FONTE_EMOJI = { fontFamily: '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif' };
 
-export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
+export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada, slotLateral, disabled }: {
+  /** "Seguir para seleção do ambiente": carrega a demo no fluxo atual. */
   onUsar: (bp: Blueprint, origem: Origem) => void;
-  /** Prévia da demo selecionada (ou null), para a tela mostrar Copilot, AI Agents e passos manuais na lateral. */
+  /** Prévia da demo selecionada (ou null), para a lateral mostrar Copilot, AI Agents e passos manuais. */
   onPrevia?: (bp: Blueprint | null) => void;
+  /** Volta para a escolha da demo depois de confirmada. */
+  onTrocar: () => void;
+  /** A demo já foi carregada (a grade some; a caixa da lateral mostra o resumo). */
+  confirmada: boolean;
+  /** Onde a caixa de idioma e código é desenhada (lateral da tela). */
+  slotLateral: HTMLElement | null;
   disabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -96,11 +108,96 @@ export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
 
   useEffect(() => { onPrevia?.(final ?? null); }, [final]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const seguir = () => {
+    if (!final || !demo || !codigoOk) return;
+    onUsar(final, { tipo: 'library', id: demo.id, idioma: demo.idioma, sha256: demo.sha256, arquivo: demo.arquivo, codigo: String(codigoOk) });
+  };
+
+  // ------------------------------------------------------------ caixa da lateral
+  const caixa = seg && (
+    <section className={card}>
+      <div className={cardHead}>
+        <div className={iconBox}><Settings2 className="w-5 h-5" /></div>
+        <div className="min-w-0">
+          <h2 className={h2}>{t('zdcfg.libSetupTitle', 'Configuração da demo')}</h2>
+          <p className={`${sub} truncate`}>
+            <span style={FONTE_EMOJI}>{seg.emoji}</span> {seg.segmento[ui] || seg.segmento['pt-br']}
+          </p>
+        </div>
+      </div>
+      <div className="p-6 space-y-5">
+        {!confirmada && (
+          <div role="alert" className="flex gap-3 rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-4">
+            <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-300" />
+            <p className="text-label font-medium text-amber-800 dark:text-amber-100">
+              {t('zdcfg.libSetupRequired', 'Passo obrigatório: confira o idioma e o código da demo antes de seguir. O código vai na frente de todos os nomes criados no Zendesk.')}
+            </p>
+          </div>
+        )}
+
+        <div>
+          <span className={label}>{t('zdcfg.libDemoLang', 'Idioma da demo')}</span>
+          <div className="flex flex-wrap gap-2">
+            {IDIOMAS.map((l) => {
+              const ok = seg.idiomas.some((d) => d.idioma === l);
+              return (
+                <button key={l} type="button" disabled={!ok || disabled || confirmada} onClick={() => setIdioma(l)}
+                  title={ok ? '' : t('zdcfg.libLangMissing', 'Sem planilha válida neste idioma')}
+                  className={idioma === l ? btnPrimary : `${btnGhost} disabled:opacity-40`}>{l}</button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className={label}>{t('zdcfg.libCode', 'Código da demo')}</span>
+          <input className={`${input} !w-32`} value={codigo} inputMode="numeric" maxLength={4} disabled={disabled || confirmada}
+            onChange={(e) => setCodigo(soDigitos(e.target.value))} />
+          <p className={`mt-2 ${codigoOk ? muted : 'text-label font-bold text-red-500'}`}>
+            {codigoOk
+              ? t('zdcfg.libCodeHint', 'Sugerido: {{id}}. Qualquer número de 1 a 9999.', { id: seg.id })
+              : t('zdcfg.libCodeInvalid', 'Use um número de 1 a 9999.')}
+          </p>
+          {final && codigoOk && <p className={`${muted} mt-1`}>{t('zdcfg.libCodeExample', 'Exemplo de nome: {{nome}}', { nome: `${final.identificador} ${final.grupos[0]?.nome ?? ''}`.trim() })}</p>}
+        </div>
+
+        {confirmada ? (
+          <div className="space-y-3">
+            <p className="text-label font-bold text-emerald-600 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" /> {t('zdcfg.libConfirmed', 'Demo confirmada. Agora escolha o ambiente.')}
+            </p>
+            <button type="button" className={btnGhost} disabled={disabled} onClick={onTrocar}>{t('zdcfg.libChangeDemo', 'Trocar demo')}</button>
+          </div>
+        ) : (
+          <button type="button" className={`${btnPrimary} w-full justify-center`} disabled={disabled || !codigoOk || !final || carregando} onClick={seguir}>
+            {carregando ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowDown className="w-4 h-4" />}
+            {t('zdcfg.libProceed', 'Seguir para seleção do ambiente')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+  const portal = slotLateral && caixa ? createPortal(caixa, slotLateral) : null;
+
   if (erro) return <p className="text-label font-bold text-red-500">{t('zdcfg.libError', 'Não foi possível carregar a biblioteca')}: {erro}</p>;
   if (!est) return <p className={`${muted} flex items-center gap-2`}><Loader2 className="w-4 h-4 animate-spin" /> {t('zdcfg.libLoading', 'Carregando a biblioteca...')}</p>;
 
+  if (confirmada) {
+    return (
+      <>
+        {portal}
+        <div className="flex flex-wrap items-center gap-3">
+          {seg && <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)]"><span style={FONTE_EMOJI}>{seg.emoji}</span> {seg.segmento[ui] || seg.segmento['pt-br']}</span>}
+          {demo && <span className={muted}>{demo.arquivo}</span>}
+          <button type="button" className={btnGhost} disabled={disabled} onClick={onTrocar}>{t('zdcfg.libChangeDemo', 'Trocar demo')}</button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {portal}
       <div className="relative">
         <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
         <input className={`${input} !pl-11`} value={busca} onChange={(e) => setBusca(e.target.value)}
@@ -116,7 +213,7 @@ export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
               ? 'border-brand-primary bg-brand-primary/5 dark:border-[color:var(--primary)]'
               : 'border-slate-200 dark:border-[color:var(--border-main)] hover:border-brand-primary/60'}`}>
             <div className="flex items-center gap-2">
-              <span className="text-2xl leading-none" style={{ fontFamily: '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif' }}>{s.emoji}</span>
+              <span className="text-2xl leading-none" style={FONTE_EMOJI}>{s.emoji}</span>
               <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)]">{s.segmento[ui] || s.segmento['pt-br']}</span>
               <span className={`${muted} ml-auto`}>{s.id}</span>
             </div>
@@ -128,31 +225,6 @@ export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
 
       {seg && (
         <div className="rounded-2xl border border-slate-200 dark:border-[color:var(--border-main)] p-5 space-y-4">
-          <div>
-            <span className={label}>{t('zdcfg.libDemoLang', 'Idioma da demo')}</span>
-            <div className="flex flex-wrap gap-2">
-              {IDIOMAS.map((l) => {
-                const ok = seg.idiomas.some((d) => d.idioma === l);
-                return (
-                  <button key={l} type="button" disabled={!ok || disabled} onClick={() => setIdioma(l)}
-                    title={ok ? '' : t('zdcfg.libLangMissing', 'Sem planilha válida neste idioma')}
-                    className={idioma === l ? btnPrimary : `${btnGhost} disabled:opacity-40`}>{l}</button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <span className={label}>{t('zdcfg.libCode', 'Código da demo')}</span>
-            <div className="flex flex-wrap items-center gap-3">
-              <input className={`${input} !w-32`} value={codigo} inputMode="numeric" maxLength={4} disabled={disabled}
-                onChange={(e) => setCodigo(e.target.value.replace(/D/g, '').slice(0, 4))} />
-              {codigoOk
-                ? <span className={muted}>{t('zdcfg.libCodeHint', 'Sugerido: {{id}}. Qualquer número de 1 a 9999.', { id: seg.id })}</span>
-                : <span className="text-label font-bold text-red-500">{t('zdcfg.libCodeInvalid', 'Use um número de 1 a 9999.')}</span>}
-            </div>
-          </div>
-
           {carregando && <p className={`${muted} flex items-center gap-2`}><Loader2 className="w-4 h-4 animate-spin" /> {t('zdcfg.libPreviewLoading', 'Lendo a planilha...')}</p>}
           {erroPrevia && <p className="text-label font-bold text-red-500">{erroPrevia}</p>}
 
@@ -162,28 +234,19 @@ export default function BibliotecaDemos({ onUsar, onPrevia, disabled }: {
                 <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)] mr-2">{final.marca?.nome ?? final.cliente}</span>
                 {[
                   `id ${final.identificador}`, final.tag_prefix,
-                  `${previa.grupos.length} ${t('zdcfg.groups', 'grupos')}`,
-                  `${previa.campos_ticket.length} ${t('zdcfg.fields', 'campos')}`,
-                  `${previa.condicionais.length} ${t('zdcfg.conditionals', 'condicionais')}`,
-                  `${previa.macros.length} macros`,
-                  `${previa.guide_artigos.length} ${t('zdcfg.articles', 'artigos')}`,
-                  `${previa.views_caso_uso.length} ${t('zdcfg.useCaseViews', 'views de caso de uso')}`,
+                  `${final.grupos.length} ${t('zdcfg.groups', 'grupos')}`,
+                  `${final.campos_ticket.length} ${t('zdcfg.fields', 'campos')}`,
+                  `${final.condicionais.length} ${t('zdcfg.conditionals', 'condicionais')}`,
+                  `${final.macros.length} macros`,
+                  `${final.guide_artigos.length} ${t('zdcfg.articles', 'artigos')}`,
+                  `${final.views_caso_uso.length} ${t('zdcfg.useCaseViews', 'views de caso de uso')}`,
                 ].map((x) => <span key={x} className={pill}>{x}</span>)}
               </div>
-              <Lista titulo={t('zdcfg.triggers', 'gatilhos')} itens={previa.gatilhos_padrao.map((g) => `${g.nome} (${g.canal})`)} />
-              <Lista titulo="Copilot" itens={previa.copilots.map((c) => c.titulo)} />
-              <Lista titulo="AI Agents" itens={previa.ai_agents.map((a) => a.nome)} />
-              <div className="flex flex-wrap gap-3 pt-1">
-                <a className={btnGhost} href={urlArquivo(demo)} download={demo.arquivo}>
-                  <Download className="w-4 h-4" /> {t('zdcfg.libDownload', 'Baixar planilha')}
-                </a>
-                <button type="button" className={btnPrimary} disabled={disabled || !codigoOk}
-                  onClick={() => onUsar(final, {
-                    tipo: 'library', id: demo.id, idioma: demo.idioma, sha256: demo.sha256, arquivo: demo.arquivo, codigo: String(codigoOk),
-                  })}>
-                  <Play className="w-4 h-4" /> {t('zdcfg.libUse', 'Usar esta demo')}
-                </button>
-              </div>
+              <Lista titulo={t('zdcfg.triggers', 'gatilhos')} itens={final.gatilhos_padrao.map((g) => `${g.nome} (${g.canal})`)} />
+              <p className={muted}>{t('zdcfg.libNextHint', 'Confira o idioma e o código na caixa "Configuração da demo", ao lado, para seguir.')}</p>
+              <a className={btnGhost} href={urlArquivo(demo)} download={demo.arquivo}>
+                <Download className="w-4 h-4" /> {t('zdcfg.libDownload', 'Baixar planilha')}
+              </a>
             </div>
           )}
         </div>
