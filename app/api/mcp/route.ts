@@ -92,6 +92,10 @@ const ESTIMATE_PROPERTIES: Record<string, unknown> = {
     properties: { admin: { type: 'number', minimum: 0 }, agent: { type: 'number', minimum: 0 } },
     additionalProperties: false,
   },
+  region: {
+    type: 'string', enum: ['BR', 'LATAM', 'NA', 'EU', 'OTHER'],
+    description: 'Região do projeto. Padrão BR. Brasil acrescenta o buffer de região (% do Admin, padrão 10%) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já incluída em grandTotal.',
+  },
   phaseCount: {
     type: 'integer', minimum: 1, maximum: 8,
     description: 'Projeto entregue em fases (Fase 1, Fase 2…): número de fases. Padrão: a maior fase informada, ou 1 (sem faseamento). As fases não mudam o total; o resultado traz byPhase com as horas de cada fase por módulo. Go-Live é dividido igualmente entre as fases.',

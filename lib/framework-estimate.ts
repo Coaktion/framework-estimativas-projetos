@@ -28,6 +28,7 @@ import {
   DEFAULT_PLAN, DEFAULT_SKU, type ZendeskPlanTier, type ZendeskSku,
 } from '@/lib/zendesk-plans';
 import type { FrameworkCatalog } from '@/lib/framework-catalog';
+import { regionBufferPctOfData } from '@/lib/project-region';
 import {
   TRAINING_AUDIENCES, handoverHours, handoverLabel, handoverLineId, handoverLineTemplate, isHiddenByTier,
   normalizeTrainingTiers, resolveCatalogTrainingTiers, tierHoursOf, trainingCategoriesOf, trainingTierOf,
@@ -470,6 +471,8 @@ export function estimateVersion(
       validation: defOf(VARIABLE_KEYS.validation),
       gp: defOf(VARIABLE_KEYS.gp),
     },
+    // Buffer de região (Brasil): % gravado na versão, ou o do Admin.
+    bufferPct: regionBufferPctOfData(data, catalog.variables),
   });
   return { ...totals, priceMode };
 }

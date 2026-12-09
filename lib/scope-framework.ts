@@ -24,6 +24,14 @@ import type { FrameworkCatalog } from './framework-catalog';
 import { categoryName, packageName, packageTooltip } from './localized-names';
 import { resolveFrameworkFlags, foldKey, type FrameworkFlagLine } from './scope-flags';
 import { deliveryPhaseOfLine, isSplitAcrossPhases, normalizePhaseCount, phaseBreakdownOf } from './delivery-phases';
+import { normalizeRegion, type ProjectRegion } from './project-region';
+
+/** Nome de cada região do projeto, no idioma do bloco. */
+const REGION_LABELS: Record<ScopeExportLocale, Record<ProjectRegion, string>> = {
+  pt: { BR: 'Brasil', LATAM: 'América Latina (fora do Brasil)', NA: 'América do Norte', EU: 'Europa', OTHER: 'Outra' },
+  en: { BR: 'Brazil', LATAM: 'Latin America (outside Brazil)', NA: 'North America', EU: 'Europe', OTHER: 'Other' },
+  es: { BR: 'Brasil', LATAM: 'América Latina (fuera de Brasil)', NA: 'América del Norte', EU: 'Europa', OTHER: 'Otra' },
+};
 import { handoverLabel, isHiddenByTier, trainingCategoriesOf, trainingLevelText, trainingTierOf } from './training-tiers';
 import {
   FRAMEWORK_NUMBERS, formatScopeNumber, normalizeScopeLocale, scopeDict,
@@ -146,6 +154,8 @@ export interface FrameworkScopeArgs {
   planTier: ZendeskPlanTier;
   sku: ZendeskSku;
   deploymentType?: 'new' | 'optimization' | null;
+  /** Região do projeto (Brasil leva buffer; já calculado em `totals`). */
+  region?: ProjectRegion | string | null;
   /** Número de fases de entrega (ausente ou 1 = sem faseamento). Ver lib/delivery-phases.ts. */
   phaseCount?: number | null;
   project: { id: number; name: string; ownerName?: string | null };
@@ -517,6 +527,13 @@ export function buildFrameworkScopeInput(args: FrameworkScopeArgs): ScopeExportI
     zohoLink: version?.zohoLink || null,
     preSalesName: args.project.ownerName || null,
     deploymentType: args.deploymentType || null,
+    projectRegion: (() => {
+      const region = normalizeRegion(args.region);
+      return region ? REGION_LABELS[locale][region] : null;
+    })(),
+    regionBuffer: Number(totals.bufferVal) > 0
+      ? { pct: Number(totals.bufferPct) || 0, hours: Number(totals.bufferVal), totalBeforeBuffer: Number(totals.totalBeforeBuffer) || 0 }
+      : null,
     trainingLevel: (() => {
       // Nível de treinamento da versão (versões anteriores aos níveis não têm a linha).
       const tier = trainingTierOf(data);

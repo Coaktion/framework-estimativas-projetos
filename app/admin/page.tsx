@@ -1,3 +1,4 @@
+import { DEFAULT_REGION_BUFFER_PCT, REGION_BUFFER_VARIABLE } from '@/lib/project-region';
 import prisma from "@/lib/prisma";
 import AdminClient from "./AdminClient";
 import { getServerSession } from "next-auth";
@@ -40,6 +41,28 @@ export default async function AdminPage() {
     });
   } catch {
     /* se não der certo, seguimos de qualquer forma — o editor usa fallback hardcoded. */
+  }
+
+  // Buffer de região Brasil (% sobre o total do projeto inteiro), usado pelo
+  // editor de estimativas quando a região do projeto é Brasil. Criada com 10%;
+  // se já existir, mantém o valor ajustado aqui no Admin. Ver lib/project-region.ts.
+  try {
+    await prisma.variable.upsert({
+      where: { key: REGION_BUFFER_VARIABLE },
+      update: { isActive: true },
+      create: {
+        key: REGION_BUFFER_VARIABLE,
+        label: 'Buffer Brasil - % sobre o total do projeto',
+        labelEn: 'Brazil buffer - % over the project total',
+        labelEs: 'Buffer Brasil - % sobre el total del proyecto',
+        value: String(DEFAULT_REGION_BUFFER_PCT),
+        type: 'PERCENT',
+        category: 'Região',
+        isActive: true,
+      },
+    });
+  } catch {
+    /* o editor usa o padrão de 10% se a variável não existir. */
   }
 
   const packages = await prisma.package.findMany({

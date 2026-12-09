@@ -25,6 +25,10 @@ import {
   type CalcLine, type ShareKey,
 } from '@/lib/framework-calc';
 import { useUnsavedChangesGuard } from '@/lib/use-unsaved-changes';
+import {
+  DEFAULT_NEW_REGION, PROJECT_REGIONS, REGION_BUFFER_PCT_KEY, REGION_KEY, normalizeRegion, regionBufferPct,
+  type ProjectRegion,
+} from '@/lib/project-region';
 import NumericInput from '@/components/NumericInput';
 import ExportPreview from '@/components/ExportPreview';
 import { EDITOR_VIEW_COOKIE, serializeEditorView, type EditorView } from '@/lib/editor-view';
@@ -652,6 +656,33 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
    * sobre um Zendesk já em produção. Fica no JSON `data`, como SKU e plano, e
    * portanto não exige coluna nova.
    */
+  /**
+   * Região do projeto. Brasil leva o buffer de região (% do Admin, variável
+   * REGION_BUFFER_BR) sobre o total do projeto inteiro. Estimativa nova
+   * começa em Brasil; versão antiga sem região abre como "não informada" (sem
+   * buffer, total igual ao salvo). Ver lib/project-region.ts.
+   */
+  const [projectRegion, setProjectRegion] = useState<ProjectRegion | ''>(() => {
+    try {
+      const saved = currentVersion?.data ? JSON.parse(currentVersion.data) : {};
+      const region = normalizeRegion(saved[REGION_KEY]);
+      if (region) return region;
+      return currentVersion ? '' : DEFAULT_NEW_REGION;
+    } catch {
+      return currentVersion ? '' : DEFAULT_NEW_REGION;
+    }
+  });
+  /** % de buffer gravado na versão (mudanças no Admin não alteram versões salvas). */
+  const savedRegionBufferPct = useMemo(() => {
+    try {
+      const saved = currentVersion?.data ? JSON.parse(currentVersion.data) : {};
+      return saved[REGION_BUFFER_PCT_KEY];
+    } catch {
+      return undefined;
+    }
+  }, [currentVersion]);
+  const bufferPct = regionBufferPct(projectRegion || null, savedRegionBufferPct, variables);
+  const fmtPct = (value: unknown) => String(Math.round((Number(value) || 0) * 100) / 100).replace('.', language === 'en' ? '.' : ',');
   const [deploymentType, setDeploymentType] = useState<'new' | 'optimization'>(() => {
     try {
       const saved = currentVersion?.data ? JSON.parse(currentVersion.data) : {};
@@ -1398,8 +1429,9 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         validation: defOf(VARIABLE_KEYS.validation),
         gp: defOf(VARIABLE_KEYS.gp),
       },
+      bufferPct,
     });
-  }, [calcLines, percents, effectiveDrnPct, overrides, variables]);
+  }, [calcLines, percents, effectiveDrnPct, overrides, variables, bufferPct]);
 
   /** Skills além das cinco padrão (cadastradas no Admin, ou item sem skill). */
   const extraSkills = useMemo(
@@ -1819,6 +1851,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       sku: skuType,
       deploymentType,
       phaseCount,
+      region: projectRegion || null,
       project: { id: Number(project?.id), name: projectName, ownerName: project?.owner?.name || null },
       version: currentVersion
         ? {
@@ -1841,7 +1874,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     });
   }, [
     language, categories, categoryRecords, packagesByCategory, formData, totals, percents, overrides,
-    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType, phaseCount, effectiveTrainingTiers,
+    variables, customPackages, marketplaceApps, hiddenItems, planTier, skuType, deploymentType, phaseCount, projectRegion, effectiveTrainingTiers,
     project, projectName, currentVersion, versionName, versionDescription, techLink, zohoLink, allVersions,
   ]);
 
@@ -1886,8 +1919,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   /** Tudo o que o salvar grava, num texto comparável. */
   const serializedState = useMemo(() => JSON.stringify({
     formData, customPackages, marketplaceApps, percents, overrides,
-    techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount,
-  }), [formData, customPackages, marketplaceApps, percents, overrides, techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount]);
+    techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount, projectRegion,
+  }), [formData, customPackages, marketplaceApps, percents, overrides, techLink, zohoLink, skuType, planTier, deploymentType, priceMode, phaseCount, projectRegion]);
   const savedStateRef = useRef<string | null>(null);
   if (savedStateRef.current === null) savedStateRef.current = serializedState;
   const isDirty = serializedState !== savedStateRef.current;
@@ -1930,6 +1963,10 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       out.push({ label: skillLabel(t, skill), hours: totals.skillTotals[skill] || 0, level: 0 });
     });
     out.push({ label: `${skillLabel(t, SKILL_GP)} (${percents.gp}%)`, hours: totals.skillTotals[SKILL_GP] || 0, level: 0 });
+    // Buffer de região (Brasil): linha própria, já incluída no total geral.
+    if (totals.bufferVal > 0) {
+      out.push({ label: t('editor.regionBufferLine', { pct: fmtPct(totals.bufferPct) }), hours: totals.bufferVal, level: 0 });
+    }
     // Faseamento: total de cada fase, já com as horas proporcionais rateadas.
     if (phaseBreakdown) {
       out.push({ label: t('editor.phaseExportTitle'), hours: null, note: t('editor.phaseExportNote'), level: 0 });
@@ -1938,7 +1975,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       });
     }
     return out;
-  }, [totals, extraSkills, percents.gp, phaseBreakdown, t]);
+  }, [totals, extraSkills, percents.gp, phaseBreakdown, t, language]);
 
   const exportDocument = useMemo<ExportDocument>(() => {
     const versionLabel = versionName
@@ -1947,6 +1984,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     const meta = [
       { label: t('export.version'), value: isDirty ? `${versionLabel} (${t('export.unsavedChanges')})` : versionLabel },
       { label: t('plans.tier'), value: `${PLAN_LABEL[planTier]} · ${skuType === 'ES' ? t('plans.employeeService') : t('plans.customerService')}` },
+      ...(projectRegion ? [{ label: t('editor.projectRegion'), value: t(`editor.region${projectRegion}`) }] : []),
       { label: t('export.generatedAt'), value: new Date().toLocaleString(dateLocale) },
     ];
     if (priceMode === 'original' && hasPriceChanges) {
@@ -1994,7 +2032,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       grandTotal: totals.grandTotal,
       hoursUnit: t('common.hours'),
     };
-  }, [totals, summaryLines, versionName, currentVersion, nextVersionLabel, isDirty, planTier, skuType, language, dateLocale, priceMode, hasPriceChanges, projectName, catLabelOf, subLabelOf, packageById, isPhased, lineDeliveryPhase, t]);
+  }, [totals, summaryLines, versionName, currentVersion, nextVersionLabel, isDirty, planTier, skuType, language, dateLocale, priceMode, hasPriceChanges, projectName, catLabelOf, subLabelOf, packageById, isPhased, lineDeliveryPhase, projectRegion, t]);
 
   const handleExport = async (format: ExportFormat) => {
     setIsExportMenuOpen(false);
@@ -2149,6 +2187,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             __planTier: planTier,
             __deploymentType: deploymentType,
             [PHASE_COUNT_KEY]: phaseCount,
+            [REGION_KEY]: projectRegion || null,
+            [REGION_BUFFER_PCT_KEY]: projectRegion === 'BR' ? bufferPct : null,
             __priceSnapshot: buildPriceSnapshot(mergedFormData),
           }
         };
@@ -2815,6 +2855,25 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                 ))}
               </select>
               <p className="text-caption text-slate-400 dark:text-[color:var(--text-muted)] ml-1">{t('editor.phaseCountHint')}</p>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="editor-project-region" className="block text-caption font-medium text-slate-400 ml-1">{t('editor.projectRegion')}</label>
+              <select
+                id="editor-project-region"
+                value={projectRegion}
+                onChange={(e) => setProjectRegion(normalizeRegion(e.target.value) || '')}
+                className="w-full max-w-md bg-white border border-slate-300 rounded-xl px-5 py-3 text-label font-medium tracking-tight focus:ring-2 focus:ring-brand-primary outline-none transition-all"
+              >
+                {projectRegion === '' && <option value="">{t('editor.regionNotSet')}</option>}
+                {PROJECT_REGIONS.map((r) => (
+                  <option key={r} value={r}>{t(`editor.region${r}`)}</option>
+                ))}
+              </select>
+              <p className={`text-caption ml-1 ${projectRegion === 'BR' ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-slate-400 dark:text-[color:var(--text-muted)]'}`}>
+                {projectRegion === 'BR'
+                  ? t('editor.regionBufferHint', { pct: fmtPct(bufferPct) })
+                  : projectRegion === '' ? t('editor.regionNotSetHint') : t('editor.regionNoBufferHint')}
+              </p>
             </div>
             <div className="md:col-span-2 flex flex-wrap items-center gap-3">
               <p className="text-caption font-bold text-slate-400 dark:text-[color:var(--text-muted)]">
@@ -4069,6 +4128,19 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
 
           {/* Total Geral · alinhado conforme wireframe */}
           <div className="flex items-end justify-end gap-4 flex-wrap">
+            {/* Buffer de região (Brasil): discriminado antes do total, que já o inclui. */}
+            {totals.bufferVal > 0 && (
+              <div className="w-full md:w-auto md:min-w-[340px] rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-6 py-4 space-y-1.5 tabular-nums">
+                <div className="flex items-baseline justify-between gap-6 text-label text-slate-600 dark:text-[color:var(--text-muted)]">
+                  <span>{t('editor.totalBeforeBuffer')}</span>
+                  <span className="font-medium">{Math.round(totals.totalBeforeBuffer)}h</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-6 text-label font-bold text-amber-700 dark:text-amber-300">
+                  <span>{t('editor.regionBufferLine', { pct: fmtPct(totals.bufferPct) })}</span>
+                  <span>+{Number(totals.bufferVal).toFixed(1)}h</span>
+                </div>
+              </div>
+            )}
             <div className="w-full md:w-auto md:min-w-[340px]">
               <div className={`
                 rounded-2xl border-2 border-brand-primary
@@ -4369,6 +4441,12 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                     {breakdownGrand.toFixed(1)}h
                   </span>
                 </div>
+                {totals.bufferVal > 0 && (
+                  <div className="hidden md:flex items-center justify-between gap-4 px-4 pt-2 text-caption font-medium text-amber-700 dark:text-amber-300 tabular-nums">
+                    <span>{t('editor.regionBufferLine', { pct: fmtPct(totals.bufferPct) })} · {t('editor.regionBufferBreakdownNote')}</span>
+                    <span>+{Number(totals.bufferVal).toFixed(1)}h · {t('editor.totalWithBuffer')} {(categoryBreakdown.grandWithVariables + Number(totals.bufferVal)).toFixed(1)}h</span>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -4623,6 +4701,18 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                         {breakdownGrand.toFixed(1)}h
                       </td>
                     </tr>
+                    {/* Buffer de região: rateado na proporção do total de cada fase. */}
+                    {totals.bufferVal > 0 && breakdownWithVariables && (
+                      <tr className="text-amber-700 dark:text-amber-300">
+                        <td className="pt-2 pr-4 text-caption font-medium">{t('editor.regionBufferLine', { pct: fmtPct(totals.bufferPct) })}</td>
+                        {phaseBreakdown.phases.map((p) => (
+                          <td key={p.phase} className="pt-2 px-3 text-right text-label font-medium">
+                            +{(phaseBreakdown.grandWithVariables > 0 ? Number(totals.bufferVal) * (p.totalWithVariables / phaseBreakdown.grandWithVariables) : 0).toFixed(1)}h
+                          </td>
+                        ))}
+                        <td className="pt-2 pl-3 text-right text-label font-bold">+{Number(totals.bufferVal).toFixed(1)}h</td>
+                      </tr>
+                    )}
                   </tfoot>
                 </table>
               </div>
@@ -4660,6 +4750,12 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                 <span className="text-body font-medium text-brand-dark">{fmtLiveHours(totals.skillTotals?.[skill])}</span>
               </li>
             ))}
+            {totals.bufferVal > 0 && (
+              <li className="flex items-baseline justify-between gap-3 py-2 border-b border-slate-200 last:border-b-0">
+                <span className="text-body text-amber-700">{t('editor.regionBufferLine', { pct: fmtPct(totals.bufferPct) })}</span>
+                <span className="text-body font-medium text-amber-700">{fmtLiveHours(totals.bufferVal)}</span>
+              </li>
+            )}
           </ul>
           {liveSummaryModules.length > 0 && (
             <div>

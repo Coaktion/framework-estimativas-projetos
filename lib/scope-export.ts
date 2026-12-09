@@ -144,6 +144,9 @@ const PT = {
     techLink: 'Link do escopo técnico',
     dealLink: 'Link do negócio',
     projectType: 'Tipo de projeto',
+    projectRegion: 'Região do projeto',
+    regionBuffer: (pct: string) => `Buffer de região Brasil (${pct}) — já incluído no total`,
+    totalBeforeBuffer: 'Total antes do buffer',
     trainingLevel: 'Nível de treinamento',
     typeNew: 'Nova implantação',
     typeOpt: 'Otimização',
@@ -273,6 +276,9 @@ const EN: Dict = {
     techLink: 'Technical scope link',
     dealLink: 'Deal link',
     projectType: 'Project type',
+    projectRegion: 'Project region',
+    regionBuffer: (pct: string) => `Brazil region buffer (${pct}) — already included in the total`,
+    totalBeforeBuffer: 'Total before buffer',
     trainingLevel: 'Training level',
     typeNew: 'New implementation',
     typeOpt: 'Optimization',
@@ -399,6 +405,9 @@ const ES: Dict = {
     techLink: 'Enlace del alcance técnico',
     dealLink: 'Enlace del negocio',
     projectType: 'Tipo de proyecto',
+    projectRegion: 'Región del proyecto',
+    regionBuffer: (pct: string) => `Buffer de región Brasil (${pct}) — ya incluido en el total`,
+    totalBeforeBuffer: 'Total antes del buffer',
     trainingLevel: 'Nivel de capacitación',
     typeNew: 'Nueva implementación',
     typeOpt: 'Optimización',
@@ -584,6 +593,10 @@ export interface ScopeExportInput {
   deploymentType?: 'new' | 'optimization' | null;
   /** Nível de treinamento (Handover, Enablement, Ownership ou nenhum) e o que ele inclui. Ausente = linha omitida. */
   trainingLevel?: { label: string; description: string } | null;
+  /** Região do projeto, já no idioma do bloco (ex.: "Brasil"). */
+  projectRegion?: string | null;
+  /** Buffer de região (Brasil): percentual e horas, já somadas em totalHours. */
+  regionBuffer?: { pct: number; hours: number; totalBeforeBuffer: number } | null;
 
   /** Total consolidado exibido na tela. */
   totalHours: number;
@@ -690,6 +703,7 @@ export function buildScopePrompt(input: ScopeExportInput): string {
   if (input.deploymentType) {
     push(`${L.lbl.projectType}: ${input.deploymentType === 'optimization' ? L.lbl.typeOpt : L.lbl.typeNew}`);
   }
+  if (input.projectRegion) push(`${L.lbl.projectRegion}: ${input.projectRegion}`);
   if (input.projectId != null) push(`${L.lbl.projectId}: ${input.projectId}`);
   if (input.versionId != null) push(`${L.lbl.versionId}: ${input.versionId}`);
   if (input.estimateId != null) push(`${L.lbl.estimateId}: ${input.estimateId}`);
@@ -737,6 +751,10 @@ export function buildScopePrompt(input: ScopeExportInput): string {
   push(`[${L.sec.sizing}]`);
   push(L.note.sizing);
   push(`${L.lbl.totalHours}: ${hrs(input.totalHours)}`);
+  if (input.regionBuffer && input.regionBuffer.hours > 0) {
+    push(`${L.lbl.totalBeforeBuffer}: ${hrs(input.regionBuffer.totalBeforeBuffer)}`);
+    push(`${L.lbl.regionBuffer(pct(input.regionBuffer.pct))}: ${hrs(input.regionBuffer.hours)}`);
+  }
   const skills = input.skillHours || {};
   const skillOrder = ['Implantação', 'Solution Design', 'GP', 'Desenvolvimento', 'Design'];
   const skillLabel = (skill: string) => input.skillLabels?.[skill] || skill;

@@ -30,6 +30,10 @@ import {
   MAX_DELIVERY_PHASES, PHASE_COUNT_KEY, deliveryPhaseOfLine, isSplitAcrossPhases, itemPhaseKey, normalizePhaseCount,
   phaseBreakdownOf,
 } from '@/lib/delivery-phases';
+import {
+  DEFAULT_NEW_REGION, PROJECT_REGIONS, REGION_BUFFER_PCT_KEY, REGION_BUFFER_VARIABLE, REGION_KEY,
+  adminRegionBufferPct, normalizeRegion,
+} from '@/lib/project-region';
 import { ZENDESK_PLANS } from '@/lib/zendesk-plans';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
 import type { ApiKeyUser } from '@/lib/api-keys';
@@ -150,6 +154,7 @@ export async function getCatalog(ctx: ToolCenterContext, input: z.infer<typeof c
       'Discovery, Validação e GP são percentuais calculados sobre as horas (defaultPercents); com qualquer hora de Solution Design o Discovery percentual vale 0.',
       `Treinamento tem nível (trainingTier: ${TRAINING_TIERS.join(' | ')}; padrão ${DEFAULT_TRAINING_TIER}). Handover: nenhum item de treinamento conta; entram duas linhas fixas, admin (${trainingTiers.handover.admin} h) e agente (${trainingTiers.handover.agent} h), ajustáveis em handoverHours. Enablement e Ownership: só contam os itens de treinamento com hora no nível (trainingTierHours), e a hora unitária é a do nível, não unitHours.`,
       'Projeto em fases (Fase 1, Fase 2…): informe phaseCount e a fase de cada item (phase), ou de um módulo/subcategoria inteiro (phaseDefaults). Item sem fase fica na Fase 1. As fases não mudam o total: só agrupam as linhas. Go-Live não recebe fase: as horas dele são divididas igualmente entre todas as fases.',
+      `Região do projeto (region: ${PROJECT_REGIONS.join(' | ')}; padrão ${DEFAULT_NEW_REGION}). Brasil acrescenta um buffer de ${adminRegionBufferPct(catalog.variables)}% (variável ${REGION_BUFFER_VARIABLE} do Admin) sobre o total de horas do projeto inteiro, numa linha própria (regionBuffer) já somada em grandTotal.`,
     ],
     modules,
     items,
@@ -262,6 +267,8 @@ const estimateFields = {
   plan: z.enum(ZENDESK_PLANS).optional(),
   sku: z.enum(['CS', 'ES']).optional(),
   deploymentType: z.enum(['new', 'optimization']).optional(),
+  /** Região do projeto (lib/project-region.ts). Ausente = BR, como no editor. Brasil leva o buffer. */
+  region: z.enum(PROJECT_REGIONS).optional(),
   /** Nível de treinamento (lib/training-tiers.ts). Ausente = enablement. */
   trainingTier: z.enum(['handover', 'enablement', 'ownership']).optional(),
   /** Horas das duas linhas do Handover, quando diferentes do padrão. */
@@ -341,6 +348,10 @@ export function buildVersionData(catalog: FrameworkCatalog, input: EstimateConte
     __deploymentType: input.deploymentType ?? 'new',
     [TRAINING_TIER_KEY]: input.trainingTier ?? DEFAULT_TRAINING_TIER,
   };
+  // Região: Brasil grava o % de buffer do Admin, como o editor faz ao salvar.
+  const region = input.region ?? DEFAULT_NEW_REGION;
+  data[REGION_KEY] = region;
+  data[REGION_BUFFER_PCT_KEY] = region === 'BR' ? adminRegionBufferPct(catalog.variables) : null;
   (['admin', 'agent'] as const).forEach((audience) => {
     const hours = input.handoverHours?.[audience];
     if (hours === undefined) return;
@@ -549,6 +560,11 @@ function summarize(catalog: FrameworkCatalog, totals: ReturnType<typeof estimate
   return {
     phaseCount,
     ...(byPhase ? { byPhase } : {}),
+    region: normalizeRegion(data[REGION_KEY]),
+    // Buffer de região (Brasil): % sobre o total do projeto inteiro, já somado em grandTotal.
+    ...(totals.bufferVal > 0
+      ? { regionBuffer: { percent: totals.bufferPct, hours: totals.bufferVal }, totalBeforeBuffer: totals.totalBeforeBuffer }
+      : {}),
     grandTotal: totals.grandTotal,
     bySkill: Object.fromEntries(Object.entries(totals.skillTotals).filter(([, v]) => v > 0)),
     byModule: Object.entries(totals.catTotals)
@@ -677,6 +693,7 @@ export async function getVersion(ctx: ToolCenterContext, input: z.infer<typeof g
       deploymentType: data.__deploymentType ?? null,
       trainingTier: trainingTierOf(data),
       phaseCount: normalizePhaseCount(data[PHASE_COUNT_KEY]),
+      region: normalizeRegion(data[REGION_KEY]),
       technicalScopeLink: version.technicalScopeLink,
       zohoLink: version.zohoLink,
       createdAt: version.createdAt.toISOString(),
