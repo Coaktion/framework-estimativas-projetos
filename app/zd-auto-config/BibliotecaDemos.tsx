@@ -143,7 +143,9 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
               return (
                 <button key={l} type="button" disabled={!ok || disabled || confirmada} onClick={() => setIdioma(l)}
                   title={ok ? '' : t('zdcfg.libLangMissing', 'Sem planilha válida neste idioma')}
-                  className={idioma === l ? btnPrimary : `${btnGhost} disabled:opacity-40`}>{l}</button>
+                  className={idioma === l ? btnPrimary : `${btnGhost} disabled:opacity-40`}>
+                  <Bandeira idioma={l} /> {l.toUpperCase()}
+                </button>
               );
             })}
           </div>
@@ -264,6 +266,42 @@ export default function BibliotecaDemos({ onUsar, onPrevia, onTrocar, confirmada
         </details>
       )}
     </div>
+  );
+}
+
+/**
+ * Bandeira do idioma em SVG: o Windows não desenha bandeiras em emoji
+ * (mostraria "BR", "US"). Simplificadas para o tamanho de ícone.
+ */
+function Bandeira({ idioma }: { idioma: IdiomaDemo }) {
+  const comum = { width: 20, height: 14, viewBox: '0 0 20 14', className: 'rounded-[3px] shrink-0 ring-1 ring-black/10', 'aria-hidden': true } as const;
+  if (idioma === 'pt-br') {
+    return (
+      <svg {...comum}>
+        <rect width="20" height="14" fill="#009C3B" />
+        <path d="M10 1.6 18.2 7 10 12.4 1.8 7z" fill="#FFDF00" />
+        <circle cx="10" cy="7" r="3.1" fill="#002776" />
+        <path d="M7 6.3c2-.6 4.2-.4 6 .7" stroke="#fff" strokeWidth=".7" fill="none" />
+      </svg>
+    );
+  }
+  if (idioma === 'en-us') {
+    return (
+      <svg {...comum}>
+        <rect width="20" height="14" fill="#fff" />
+        {[0, 2, 4, 6, 8, 10, 12].map((y) => <rect key={y} y={y} width="20" height="1.08" fill="#B22234" />)}
+        <rect width="9" height="7.5" fill="#3C3B6E" />
+        {[[1.5, 1.5], [4.5, 1.5], [7.5, 1.5], [3, 3.75], [6, 3.75], [1.5, 6], [4.5, 6], [7.5, 6]].map(([x, y]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r=".5" fill="#fff" />
+        ))}
+      </svg>
+    );
+  }
+  return (
+    <svg {...comum}>
+      <rect width="20" height="14" fill="#AA151B" />
+      <rect y="3.5" width="20" height="7" fill="#F1BF00" />
+    </svg>
   );
 }
 
