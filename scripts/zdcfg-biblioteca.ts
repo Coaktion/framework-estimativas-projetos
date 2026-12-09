@@ -2,7 +2,7 @@
  * CLI da biblioteca de demos do ZD Auto Config.
  *
  *   npm run zdcfg:library -- --list-library
- *   npm run zdcfg:library -- --library 109 --lang es          (carrega e mostra a prévia)
+ *   npm run zdcfg:library -- --library 109 --lang es [--code 209]  (carrega e mostra a prévia)
  *   npm run zdcfg:library -- --export-library 109 --lang es --out ./saida
  *   npm run zdcfg:library -- --verify-library                 (CI: sai com 1 se houver erro)
  *   npm run zdcfg:library -- --file "minha planilha.xlsx"     (prévia de uma planilha personalizada)
@@ -15,9 +15,10 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join, resolve } from 'path';
 import type { Blueprint } from '../lib/zdcfg/blueprint';
 import {
-  type DemoBiblioteca, IDIOMAS, abasFaltando, aplicarRenomeacao, porSegmento, totalRenomeados,
+  type DemoBiblioteca, IDIOMAS, abasFaltando, aplicarCodigo, aplicarRenomeacao, porSegmento, totalRenomeados,
 } from '../lib/zdcfg/biblioteca';
 import { PASTA_BIBLIOTECA, atualizarManifest, caminhoDemo, carregarBiblioteca, sha256 } from '../lib/zdcfg/biblioteca-fs';
+import { validarCodigo } from '../lib/zdcfg/excluir';
 import { planilhaParaBlueprint } from '../lib/zdcfg/planilha';
 import { lerXlsx } from '../lib/zdcfg/xlsx';
 
@@ -89,7 +90,12 @@ function main(): number {
   if (tem('--library')) {
     const d = acharDemo(est.demos, val('--library'), val('--lang'));
     const c = caminhoDemo(dir, d)!;
-    const bp = aplicarRenomeacao(planilhaParaBlueprint(lerXlsx(new Uint8Array(readFileSync(c)))), d.renomear);
+    let bp = aplicarRenomeacao(planilhaParaBlueprint(lerXlsx(new Uint8Array(readFileSync(c)))), d.renomear);
+    if (tem('--code')) {
+      const cod = validarCodigo(val('--code'));
+      if (!cod) { console.error('--code: use um número de 1 a 9999.'); return 2; }
+      bp = aplicarCodigo(bp, d.id, cod);
+    }
     console.log(`${d.arquivo} (origem library, id ${d.id}, idioma ${d.idioma}, sha256 ${d.sha256})`);
     previa(bp);
     return 0;

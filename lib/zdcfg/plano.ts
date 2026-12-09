@@ -50,7 +50,7 @@ export type Ctx = {
 export type TipoExistente = 'trigger' | 'view' | 'macro' | 'sla' | 'schedule';
 
 /** Origem da planilha usada na execução (vai para o log e para a auditoria do servidor). */
-export type Origem = { tipo: 'library' | 'upload'; id?: string; idioma?: string; sha256?: string; arquivo?: string };
+export type Origem = { tipo: 'library' | 'upload'; id?: string; idioma?: string; sha256?: string; arquivo?: string; codigo?: string };
 
 export const ctxInicial = (): Ctx => ({
   fakeId: 1000, brandId: null, guideSub: null, groups: {}, fields: {}, fieldOptions: {},

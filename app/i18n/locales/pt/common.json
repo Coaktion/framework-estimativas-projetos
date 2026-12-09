@@ -1104,7 +1104,10 @@
     "libPreviewLoading": "Lendo a planilha...",
     "libDownload": "Baixar planilha",
     "libUse": "Usar esta demo",
-    "libInvalid": "{{n}} planilha(s) fora do seletor"
+    "libInvalid": "{{n}} planilha(s) fora do seletor",
+    "libCode": "Código da demo",
+    "libCodeHint": "Sugerido: {{id}}. Qualquer número de 1 a 9999.",
+    "libCodeInvalid": "Use um número de 1 a 9999."
   },
   "psops": {
     "subtitulo": "Novidades do Zendesk viram backlog de demo, estimativa e escopo",

@@ -47,7 +47,7 @@ export type Opcoes = {
 };
 
 export const textoOrigem = (o: Origem) => (o.tipo === 'library'
-  ? `origem: library ${o.id ?? '?'} ${o.idioma ?? '?'} (${o.arquivo ?? ''}) sha256 ${o.sha256 ?? '?'}`
+  ? `origem: library ${o.id ?? '?'} ${o.idioma ?? '?'}${o.codigo && o.codigo !== o.id ? ` com código ${o.codigo}` : ''} (${o.arquivo ?? ''}) sha256 ${o.sha256 ?? '?'}`
   : `origem: upload${o.arquivo ? ` (${o.arquivo})` : ''} sha256 ${o.sha256 ?? '?'}`);
 
 class Interrompido extends Error {}

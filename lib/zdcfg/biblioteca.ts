@@ -134,3 +134,27 @@ export function porSegmento(demos: DemoBiblioteca[]) {
   }
   return Array.from(m.values()).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 }
+
+/**
+ * Código da demo escolhido por quem executa (a biblioteca só SUGERE 101..115).
+ * Troca o número do identificador (o emoji fica), o número do subdomínio da
+ * marca (zddemo<código><nnn>) e, se o código for diferente do sugerido, o
+ * tag_prefix (varejo_pt -> varejo201_pt), para duas cópias da mesma demo no
+ * mesmo ambiente não dividirem tags nem campos. Devolve uma CÓPIA.
+ */
+export function aplicarCodigo(bp: Blueprint, idSugerido: string, codigo: number): Blueprint {
+  const b: Blueprint = JSON.parse(JSON.stringify(bp));
+  const novo = String(codigo);
+  if (novo === String(parseInt(idSugerido, 10))) return b;
+  const emoji = b.identificador.startsWith(idSugerido) ? b.identificador.slice(idSugerido.length) : b.identificador.replace(/^\d+/, '');
+  b.identificador = `${novo}${emoji}`;
+  if (b.marca?.subdominio) {
+    const antigo = `zddemo${idSugerido}`;
+    b.marca.subdominio = b.marca.subdominio.startsWith(antigo)
+      ? `zddemo${novo}${b.marca.subdominio.slice(antigo.length)}`
+      : b.marca.subdominio;
+  }
+  const m = /^(.*?)(_(?:pt|en|es))$/.exec(b.tag_prefix);
+  b.tag_prefix = m ? `${m[1]}${novo}${m[2]}` : `${b.tag_prefix}${novo}`;
+  return b;
+}

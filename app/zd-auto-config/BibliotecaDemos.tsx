@@ -9,8 +9,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Download, Loader2, Play, Search } from 'lucide-react';
 import {
-  type DemoBiblioteca, type EstadoBiblioteca, type IdiomaDemo, IDIOMAS, aplicarRenomeacao, porSegmento,
+  type DemoBiblioteca, type EstadoBiblioteca, type IdiomaDemo, IDIOMAS, aplicarCodigo, aplicarRenomeacao, porSegmento,
 } from '@/lib/zdcfg/biblioteca';
+import { validarCodigo } from '@/lib/zdcfg/excluir';
 import type { Blueprint } from '@/lib/zdcfg/blueprint';
 import type { Origem } from '@/lib/zdcfg/plano';
 import { planilhaParaBlueprint } from '@/lib/zdcfg/planilha';
@@ -32,6 +33,7 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
   const [busca, setBusca] = useState('');
   const [segId, setSegId] = useState<string | null>(null);
   const [idioma, setIdioma] = useState<IdiomaDemo | null>(null);
+  const [codigo, setCodigo] = useState('');
   const [previa, setPrevia] = useState<Blueprint | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erroPrevia, setErroPrevia] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
   const escolherSegmento = (id: string) => {
     const s = segmentos.find((x) => x.id === id);
     setSegId(id);
+    setCodigo(id);
     setPrevia(null);
     // começa pelo idioma da interface, se houver planilha válida nele
     const prefer = s?.idiomas.find((d) => d.idioma === ui) ?? s?.idiomas[0];
@@ -82,6 +85,12 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [demo]);
+
+  const codigoOk = validarCodigo(codigo);
+  const final = useMemo(
+    () => (previa && seg && codigoOk ? aplicarCodigo(previa, seg.id, codigoOk) : previa),
+    [previa, seg, codigoOk],
+  );
 
   if (erro) return <p className="text-label font-bold text-red-500">{t('zdcfg.libError', 'Não foi possível carregar a biblioteca')}: {erro}</p>;
   if (!est) return <p className={`${muted} flex items-center gap-2`}><Loader2 className="w-4 h-4 animate-spin" /> {t('zdcfg.libLoading', 'Carregando a biblioteca...')}</p>;
@@ -129,15 +138,26 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
             </div>
           </div>
 
+          <div>
+            <span className={label}>{t('zdcfg.libCode', 'Código da demo')}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <input className={`${input} !w-32`} value={codigo} inputMode="numeric" maxLength={4} disabled={disabled}
+                onChange={(e) => setCodigo(e.target.value.replace(/D/g, '').slice(0, 4))} />
+              {codigoOk
+                ? <span className={muted}>{t('zdcfg.libCodeHint', 'Sugerido: {{id}}. Qualquer número de 1 a 9999.', { id: seg.id })}</span>
+                : <span className="text-label font-bold text-red-500">{t('zdcfg.libCodeInvalid', 'Use um número de 1 a 9999.')}</span>}
+            </div>
+          </div>
+
           {carregando && <p className={`${muted} flex items-center gap-2`}><Loader2 className="w-4 h-4 animate-spin" /> {t('zdcfg.libPreviewLoading', 'Lendo a planilha...')}</p>}
           {erroPrevia && <p className="text-label font-bold text-red-500">{erroPrevia}</p>}
 
-          {previa && demo && (
+          {final && demo && (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2 items-center">
-                <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)] mr-2">{previa.marca?.nome ?? previa.cliente}</span>
+                <span className="text-body font-bold text-brand-dark dark:text-[color:var(--text-main)] mr-2">{final.marca?.nome ?? final.cliente}</span>
                 {[
-                  `id ${previa.identificador}`, previa.tag_prefix,
+                  `id ${final.identificador}`, final.tag_prefix,
                   `${previa.grupos.length} ${t('zdcfg.groups', 'grupos')}`,
                   `${previa.campos_ticket.length} ${t('zdcfg.fields', 'campos')}`,
                   `${previa.condicionais.length} ${t('zdcfg.conditionals', 'condicionais')}`,
@@ -153,8 +173,10 @@ export default function BibliotecaDemos({ onUsar, disabled }: {
                 <a className={btnGhost} href={urlArquivo(demo)} download={demo.arquivo}>
                   <Download className="w-4 h-4" /> {t('zdcfg.libDownload', 'Baixar planilha')}
                 </a>
-                <button type="button" className={btnPrimary} disabled={disabled}
-                  onClick={() => onUsar(previa, { tipo: 'library', id: demo.id, idioma: demo.idioma, sha256: demo.sha256, arquivo: demo.arquivo })}>
+                <button type="button" className={btnPrimary} disabled={disabled || !codigoOk}
+                  onClick={() => onUsar(final, {
+                    tipo: 'library', id: demo.id, idioma: demo.idioma, sha256: demo.sha256, arquivo: demo.arquivo, codigo: String(codigoOk),
+                  })}>
                   <Play className="w-4 h-4" /> {t('zdcfg.libUse', 'Usar esta demo')}
                 </button>
               </div>

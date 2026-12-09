@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { aplicarRenomeacao, porSegmento } from '../zdcfg/biblioteca';
+import { aplicarCodigo, aplicarRenomeacao, porSegmento } from '../zdcfg/biblioteca';
+import { casaCodigo } from '../zdcfg/excluir';
+import { optionTag } from '../zdcfg/blueprint';
 import { PASTA_BIBLIOTECA, atualizarManifest, caminhoDemo, carregarBiblioteca } from '../zdcfg/biblioteca-fs';
 import { planilhaParaBlueprint } from '../zdcfg/planilha';
 import { lerXlsx } from '../zdcfg/xlsx';
@@ -250,4 +252,22 @@ test('idioma não ativo no Help Center: dry-run avisa e oferece pular', async ()
     assert.ok(!logs.some((l) => l.startsWith('seção:')));
     assert.deepEqual(fake.escritas, []);
   } finally { fake.desinstalar(); }
+});
+
+test('código escolhido por quem executa: identificador, subdomínio e tag_prefix', () => {
+  const { bp } = lerDemo('114', 'en-us');
+  // código sugerido: nada muda
+  assert.deepEqual(aplicarCodigo(bp, '114', 114), bp);
+  const b = aplicarCodigo(bp, '114', 7);
+  assert.equal(b.identificador, '7🏛️');
+  assert.deepEqual(Array.from(b.identificador).map((c) => c.codePointAt(0)), [0x37, 0x1f3db, 0xfe0f]);
+  assert.equal(b.marca!.subdominio, bp.marca!.subdominio.replace(/^zddemo114/, 'zddemo7'));
+  assert.equal(b.tag_prefix, 'publico7_en');
+  const f = b.campos_ticket.find((x) => x.opcoes.length)!;
+  assert.ok(optionTag(b, f.chave_ref, f.opcoes[0]).startsWith('publico7_en_'));
+  // a exclusão por código acha a demo pelo número novo, e não pelo sugerido
+  assert.ok(casaCodigo(`${b.identificador} ${b.grupos[0].nome}`, 7));
+  assert.ok(!casaCodigo(`${b.identificador} ${b.grupos[0].nome}`, 114));
+  // o original não é alterado
+  assert.equal(bp.identificador, '114🏛️');
 });

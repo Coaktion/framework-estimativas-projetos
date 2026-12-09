@@ -1104,7 +1104,10 @@
     "libPreviewLoading": "Reading the spreadsheet...",
     "libDownload": "Download spreadsheet",
     "libUse": "Use this demo",
-    "libInvalid": "{{n}} spreadsheet(s) left out of the picker"
+    "libInvalid": "{{n}} spreadsheet(s) left out of the picker",
+    "libCode": "Demo code",
+    "libCodeHint": "Suggested: {{id}}. Any number from 1 to 9999.",
+    "libCodeInvalid": "Use a number from 1 to 9999."
   },
   "psops": {
     "subtitulo": "Zendesk announcements turned into backlog for demo, estimates and scope",
