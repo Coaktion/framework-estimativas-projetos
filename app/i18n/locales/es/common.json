@@ -2573,6 +2573,8 @@
     "itemPlaceholder": "Qué cambió, en una o dos frases.",
     "langHint": "Escribe cada idioma con los botones PT / EN / ES. Quien lee ve su propio idioma; si falta, aparece el portugués.",
     "saveDraft": "Guardar borrador",
+    "noDate": "Sin fecha",
+    "itemDate": "Fecha del cambio (opcional)",
     "saveChanges": "Guardar cambios",
     "publishedNoDraft": "Esta publicación ya está en línea. Guarda los cambios o, antes, vuelve a ponerla como borrador.",
     "adminHint": "Todo cambio hecho en el panel Admin aparece aquí. Marca \"publicado\" cuando ya se haya comunicado: la fila pasa al archivo.",

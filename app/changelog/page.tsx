@@ -4,8 +4,8 @@ import { relatosEChangelogLigados } from '@/lib/feature-flags';
 import prisma from '@/lib/prisma';
 import { authOptions } from '@/lib/auth';
 import { canUseSeTools } from '@/lib/segments';
-import { normalizeEntryData } from '@/lib/changelog';
-import { CODE_CHANGELOG_DRAFTS } from '@/lib/changelog-drafts';
+import { normalizeEntryData, planCodeDraftImport } from '@/lib/changelog';
+import { CODE_CHANGELOG_DRAFTS, CODE_CHANGELOG_SUPERSEDED } from '@/lib/changelog-drafts';
 import ChangelogClient from './ChangelogClient';
 
 export const dynamic = 'force-dynamic';
@@ -20,20 +20,28 @@ export default async function ChangelogPage() {
   const session: any = await getServerSession(authOptions);
   const editor = canUseSeTools(session?.user);
 
-  if (editor) {
-    // Rascunhos novos do código entram como rascunho (nunca publicados sozinhos).
-    const known = await prisma.changelogEntry.findMany({
-      where: { sourceKey: { in: CODE_CHANGELOG_DRAFTS.map((d) => d.key) } },
-      select: { sourceKey: true },
-    });
-    const have = new Set(known.map((k) => k.sourceKey));
-    for (const draft of CODE_CHANGELOG_DRAFTS) {
-      if (have.has(draft.key)) continue;
-      const data = normalizeEntryData(draft);
-      await prisma.changelogEntry.create({
-        data: { source: 'code', sourceKey: draft.key, status: 'draft', release: data.release, title: data.title as any, summary: data.summary as any, items: data.items as any },
-      }).catch(() => null); // outra aba importou ao mesmo tempo: a chave única barra
-    }
+  // Rascunhos do código: novos entram como rascunho (só SE/admin importam);
+  // os marcados com publishedAt já entram publicados, para qualquer leitor.
+  // Chaves substituídas por uma publicação nova vão para descartadas.
+  const known = await prisma.changelogEntry.findMany({
+    where: { sourceKey: { in: [...CODE_CHANGELOG_DRAFTS.map((d) => d.key), ...CODE_CHANGELOG_SUPERSEDED] } },
+    select: { sourceKey: true, status: true },
+  });
+  const plan = planCodeDraftImport(CODE_CHANGELOG_DRAFTS, known.map((k) => k.sourceKey), editor, CODE_CHANGELOG_SUPERSEDED);
+  for (const c of plan.create) {
+    await prisma.changelogEntry.create({
+      data: {
+        source: 'code', sourceKey: c.key, status: c.status, publishedAt: c.publishedAt,
+        release: c.data.release, title: c.data.title as any, summary: c.data.summary as any, items: c.data.items as any,
+      },
+    }).catch(() => null); // outra aba importou ao mesmo tempo: a chave única barra
+  }
+  const toSupersede = known.filter((k) => k.sourceKey && plan.supersede.includes(k.sourceKey) && k.status !== 'discarded');
+  if (toSupersede.length) {
+    await prisma.changelogEntry.updateMany({
+      where: { sourceKey: { in: toSupersede.map((k) => String(k.sourceKey)) } },
+      data: { status: 'discarded', publishedAt: null, publishedBy: null },
+    }).catch(() => null);
   }
 
   const entries = await prisma.changelogEntry.findMany({

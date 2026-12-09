@@ -15,6 +15,8 @@ export interface ChangelogItem {
   kind: ChangelogKind;
   feature: string;
   text: LocalizedText;
+  /** Dia em que a mudança foi feita (AAAA-MM-DD), opcional: aparece ao lado do item. */
+  date?: string;
 }
 
 export interface ChangelogEntryData {
@@ -28,6 +30,53 @@ export interface ChangelogEntryData {
 export interface CodeChangelogDraft extends ChangelogEntryData {
   /** Identificador estável: o rascunho é importado uma vez só. */
   key: string;
+  /**
+   * Já publicado nesta data (AAAA-MM-DD) quando entra no banco. Só para o que
+   * já foi revisado e anunciado (ex.: o changelog que acompanha uma subida
+   * para a produção); o resto entra como rascunho, para alguém revisar.
+   */
+  publishedAt?: string;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** AAAA-MM-DD válido, ou undefined. */
+export function normalizeItemDate(raw: unknown): string | undefined {
+  const v = String(raw ?? '').trim();
+  if (!DATE_RE.test(v)) return undefined;
+  const d = new Date(`${v}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v;
+}
+
+/**
+ * O que gravar ao abrir /changelog, a partir dos rascunhos do código:
+ * - `create`: os que ainda não estão no banco. Com `publishedAt`, já entram
+ *   publicados (e para qualquer leitor); sem, só quando quem abre é SE/admin,
+ *   e entram como rascunho.
+ * - `supersede`: chaves antigas substituídas por uma publicação nova; as que
+ *   ainda estiverem no banco (rascunho ou publicadas) vão para descartadas.
+ */
+export function planCodeDraftImport(
+  drafts: CodeChangelogDraft[],
+  knownKeys: Iterable<string | null>,
+  editor: boolean,
+  superseded: string[] = [],
+): { create: Array<{ key: string; status: 'draft' | 'published'; publishedAt: Date | null; data: ChangelogEntryData }>; supersede: string[] } {
+  const known = new Set(Array.from(knownKeys).filter(Boolean) as string[]);
+  const create = drafts
+    .filter((d) => !known.has(d.key))
+    .map((d) => {
+      const day = normalizeItemDate(d.publishedAt);
+      return {
+        key: d.key,
+        status: (day ? 'published' : 'draft') as 'draft' | 'published',
+        publishedAt: day ? new Date(`${day}T12:00:00Z`) : null,
+        data: normalizeEntryData(d),
+      };
+    })
+    .filter((c) => editor || c.status === 'published');
+  const ativos = new Set(drafts.map((d) => d.key));
+  return { create, supersede: superseded.filter((k) => !ativos.has(k)) };
 }
 
 const text = (raw: any): LocalizedText => ({
@@ -46,6 +95,7 @@ export function normalizeEntryData(raw: any): ChangelogEntryData {
         kind: (CHANGELOG_KINDS as string[]).includes(i?.kind) ? i.kind : 'improved',
         feature: String(i?.feature || 'website'),
         text: text(i?.text),
+        ...(normalizeItemDate(i?.date) ? { date: normalizeItemDate(i?.date) } : {}),
       }))
       .filter((i: ChangelogItem) => i.text.pt.trim() || i.text.en.trim() || i.text.es.trim())
       .slice(0, 200),

@@ -2573,6 +2573,8 @@
     "itemPlaceholder": "O que mudou, em uma ou duas frases.",
     "langHint": "Escreva em cada idioma pelos botões PT / EN / ES. Quem lê vê o próprio idioma; se faltar, aparece o português.",
     "saveDraft": "Salvar rascunho",
+    "noDate": "Sem data",
+    "itemDate": "Data da mudança (opcional)",
     "saveChanges": "Salvar alterações",
     "publishedNoDraft": "Esta publicação já está no ar. Salve as alterações ou, antes, volte-a para rascunho.",
     "adminHint": "Toda alteração feita no painel Admin entra aqui. Marque \"publicado\" quando ela já tiver sido comunicada: a linha vai para o arquivo.",

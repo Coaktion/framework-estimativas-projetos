@@ -2573,6 +2573,8 @@
     "itemPlaceholder": "What changed, in one or two sentences.",
     "langHint": "Write each language with the PT / EN / ES buttons. Readers see their own language; when it's missing, Portuguese shows.",
     "saveDraft": "Save draft",
+    "noDate": "No date",
+    "itemDate": "Date of the change (optional)",
     "saveChanges": "Save changes",
     "publishedNoDraft": "This post is already live. Save the changes, or move it back to draft first.",
     "adminHint": "Every change made in the Admin panel lands here. Tick \"published\" once it has been communicated: the row moves to the archive.",
