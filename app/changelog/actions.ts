@@ -30,7 +30,7 @@ export async function saveChangelogEntryAction(id: number | null, raw: Changelog
     if (id && !current) return { ok: false as const, error: 'not_found' };
     // Publicada: não volta a rascunho por aqui e mantém a data de publicação.
     const plan = changelogSaveStatus(current, publish, userId);
-    if (!plan.ok) return { ok: false as const, error: plan.error };
+    if ('error' in plan) return { ok: false as const, error: plan.error };
     const fields = {
       release: data.release,
       title: data.title as any,
