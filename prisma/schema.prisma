@@ -1225,3 +1225,27 @@ model ScopingRetro {
   @@index([sessionId])
   @@map("scoping_retros")
 }
+
+/// Planejamento do time de pré-vendas (Pre Sales Ops › Planejamento): kanban
+/// simples de iniciativas internas, separado do Backlog do Radar.
+model PsOpsPlanejamentoItem {
+  id        String  @id @default(cuid())
+  titulo    String
+  descricao String?
+  /// TOOL_CENTER | ESTRUTURACAO | PROCESSOS | DOCUMENTACOES (lib/planejamento.ts)
+  categoria String
+  /// BACKLOG | DOING | DONE
+  status    String  @default("BACKLOG")
+
+  /// ids do User do portal, como texto (padrão do módulo)
+  responsavelId String?
+  criadoPor     String?
+
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+  concluidoEm  DateTime?
+
+  @@index([status])
+  @@index([responsavelId])
+  @@map("psops_planejamento")
+}

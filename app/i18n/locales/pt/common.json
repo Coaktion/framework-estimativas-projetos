@@ -885,7 +885,11 @@
     "changelog": "Changelog",
     "changelogTitle": "Novidades, melhorias e correções do Tool Center",
     "scoping": "Scoping",
-    "scopingTitle": "Discovery de requisitos com banco de perguntas, pendências e simulação de horas"
+    "scopingTitle": "Discovery de requisitos com banco de perguntas, pendências e simulação de horas",
+    "preSalesOpsMenu": "Pre Sales Ops",
+    "preSalesOpsMenuTitle": "Ferramentas do time de pré-vendas: Radar, Estudos, ZD Auto Config e Planejamento",
+    "planejamento": "Planejamento",
+    "planejamentoTitle": "Kanban das iniciativas internas do time de pré-vendas"
   },
   "plans": {
     "categoryGateHint": "Abaixo do plano mínimo a categoria inteira desaparece do framework, mesmo que algum item dentro dela não tenha restrição própria. Vazio = sem restrição.",
@@ -1544,6 +1548,44 @@
       "depois": "Agora não",
       "ok": "Estudo registrado nos Estudos.",
       "automatico": "Estudo registrado nos Estudos ({{categoria}})."
+    },
+    "planejamento": {
+      "titulo": "Planejamento",
+      "subtitulo": "As iniciativas internas do time: Tool Center, estruturação da área, processos e documentações.",
+      "novo": "Novo item",
+      "novoTitulo": "Novo item",
+      "editarTitulo": "Editar item",
+      "filtroResp": "Filtrar por responsável",
+      "filtroCategoria": "Filtrar por frente",
+      "coluna": {
+        "BACKLOG": "Backlog",
+        "DOING": "Em andamento",
+        "DONE": "Concluído"
+      },
+      "categoria": {
+        "TOOL_CENTER": "Tool Center",
+        "ESTRUTURACAO": "Estruturação da área",
+        "PROCESSOS": "Processos",
+        "DOCUMENTACOES": "Documentações"
+      },
+      "campoTitulo": "Título",
+      "tituloPlaceholder": "O que precisa ser feito",
+      "campoDescricao": "Descrição",
+      "descricaoPlaceholder": "Contexto, objetivo, links…",
+      "campoCategoria": "Relacionado a",
+      "escolhaCategoria": "Escolha uma opção",
+      "campoStatus": "Coluna",
+      "criadoEm": "Data de criação",
+      "por": "por {{nome}}",
+      "criar": "Criar item",
+      "salvar": "Salvar",
+      "cancelar": "Cancelar",
+      "apagar": "Apagar",
+      "confirmarApagar": "Apagar este item?",
+      "simApagar": "Sim, apagar",
+      "criado": "Item criado.",
+      "salvo": "Item salvo.",
+      "apagado": "Item apagado."
     }
   },
   "aeConfig": {

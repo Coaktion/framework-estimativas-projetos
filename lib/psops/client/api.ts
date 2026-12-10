@@ -45,4 +45,5 @@ export const api = {
     requisitar<T>(url, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(url: string, body: unknown) =>
     requisitar<T>(url, { method: 'PATCH', body: JSON.stringify(body) }),
+  delete: <T>(url: string) => requisitar<T>(url, { method: 'DELETE' }),
 };

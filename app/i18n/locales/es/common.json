@@ -885,7 +885,11 @@
     "changelog": "Changelog",
     "changelogTitle": "Novedades, mejoras y correcciones del Tool Center",
     "scoping": "Scoping",
-    "scopingTitle": "Discovery de requisitos con banco de preguntas, pendientes y simulación de horas"
+    "scopingTitle": "Discovery de requisitos con banco de preguntas, pendientes y simulación de horas",
+    "preSalesOpsMenu": "Pre Sales Ops",
+    "preSalesOpsMenuTitle": "Herramientas del equipo de preventa: Radar, Estudios, ZD Auto Config y Planificación",
+    "planejamento": "Planificación",
+    "planejamentoTitle": "Kanban de las iniciativas internas del equipo de preventa"
   },
   "plans": {
     "categoryGateHint": "Por debajo del plan mínimo, toda la categoría desaparece del framework, aunque algún ítem dentro de ella no tenga restricción propia. Vacío = sin restricción.",
@@ -1544,6 +1548,44 @@
       "depois": "Ahora no",
       "ok": "Estudio registrado en Estudios.",
       "automatico": "Estudio registrado en Estudios ({{categoria}})."
+    },
+    "planejamento": {
+      "titulo": "Planificación",
+      "subtitulo": "Las iniciativas internas del equipo: Tool Center, estructuración del área, procesos y documentación.",
+      "novo": "Nuevo ítem",
+      "novoTitulo": "Nuevo ítem",
+      "editarTitulo": "Editar ítem",
+      "filtroResp": "Filtrar por responsable",
+      "filtroCategoria": "Filtrar por frente",
+      "coluna": {
+        "BACKLOG": "Backlog",
+        "DOING": "En curso",
+        "DONE": "Concluido"
+      },
+      "categoria": {
+        "TOOL_CENTER": "Tool Center",
+        "ESTRUTURACAO": "Estructuración del área",
+        "PROCESSOS": "Procesos",
+        "DOCUMENTACOES": "Documentación"
+      },
+      "campoTitulo": "Título",
+      "tituloPlaceholder": "Qué hay que hacer",
+      "campoDescricao": "Descripción",
+      "descricaoPlaceholder": "Contexto, objetivo, enlaces…",
+      "campoCategoria": "Relacionado con",
+      "escolhaCategoria": "Elige una opción",
+      "campoStatus": "Columna",
+      "criadoEm": "Fecha de creación",
+      "por": "por {{nome}}",
+      "criar": "Crear ítem",
+      "salvar": "Guardar",
+      "cancelar": "Cancelar",
+      "apagar": "Eliminar",
+      "confirmarApagar": "¿Eliminar este ítem?",
+      "simApagar": "Sí, eliminar",
+      "criado": "Ítem creado.",
+      "salvo": "Ítem guardado.",
+      "apagado": "Ítem eliminado."
     }
   },
   "aeConfig": {

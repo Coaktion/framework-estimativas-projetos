@@ -885,7 +885,11 @@
     "changelog": "Changelog",
     "changelogTitle": "Tool Center news, improvements and fixes",
     "scoping": "Scoping",
-    "scopingTitle": "Requirements discovery with a question bank, open items and hour simulation"
+    "scopingTitle": "Requirements discovery with a question bank, open items and hour simulation",
+    "preSalesOpsMenu": "Pre Sales Ops",
+    "preSalesOpsMenuTitle": "Pre-sales team tools: Radar, Studies, ZD Auto Config and Planning",
+    "planejamento": "Planning",
+    "planejamentoTitle": "Kanban of the pre-sales team's internal initiatives"
   },
   "plans": {
     "categoryGateHint": "Below the minimum plan the whole category disappears from the framework, even if some item inside it has no restriction of its own. Empty = no restriction.",
@@ -1544,6 +1548,44 @@
       "depois": "Not now",
       "ok": "Study logged in Studies.",
       "automatico": "Study logged in Studies ({{categoria}})."
+    },
+    "planejamento": {
+      "titulo": "Planning",
+      "subtitulo": "The team's internal initiatives: Tool Center, team structure, processes and documentation.",
+      "novo": "New item",
+      "novoTitulo": "New item",
+      "editarTitulo": "Edit item",
+      "filtroResp": "Filter by owner",
+      "filtroCategoria": "Filter by area",
+      "coluna": {
+        "BACKLOG": "Backlog",
+        "DOING": "In progress",
+        "DONE": "Done"
+      },
+      "categoria": {
+        "TOOL_CENTER": "Tool Center",
+        "ESTRUTURACAO": "Team structure",
+        "PROCESSOS": "Processes",
+        "DOCUMENTACOES": "Documentation"
+      },
+      "campoTitulo": "Title",
+      "tituloPlaceholder": "What needs to be done",
+      "campoDescricao": "Description",
+      "descricaoPlaceholder": "Context, goal, links…",
+      "campoCategoria": "Related to",
+      "escolhaCategoria": "Choose an option",
+      "campoStatus": "Column",
+      "criadoEm": "Created on",
+      "por": "by {{nome}}",
+      "criar": "Create item",
+      "salvar": "Save",
+      "cancelar": "Cancel",
+      "apagar": "Delete",
+      "confirmarApagar": "Delete this item?",
+      "simApagar": "Yes, delete",
+      "criado": "Item created.",
+      "salvo": "Item saved.",
+      "apagado": "Item deleted."
     }
   },
   "aeConfig": {
