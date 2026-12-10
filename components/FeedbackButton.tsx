@@ -29,6 +29,7 @@ function featureFromPath(path: string): string {
   if (path.startsWith('/pre-sales-ops')) return 'radar';
   if (path.startsWith('/estudos')) return 'estudos';
   if (path.startsWith('/zd-auto-config')) return 'zdAutoConfig';
+  if (path.startsWith('/planejamento')) return 'planejamento';
   if (path.startsWith('/admin')) return 'admin';
   if (path.startsWith('/changelog')) return 'changelog';
   return '';

@@ -11,6 +11,7 @@ export const TOOL_FEATURES = [
   { key: 'radar', labelKey: 'nav.preSalesOps' },
   { key: 'estudos', labelKey: 'nav.estudos' },
   { key: 'zdAutoConfig', labelKey: 'nav.zdAutoConfig' },
+  { key: 'planejamento', labelKey: 'nav.planejamento' },
   { key: 'admin', labelKey: 'nav.admin' },
   { key: 'changelog', labelKey: 'nav.changelog' },
   { key: 'website', labelKey: 'feedback.featureWebsite' },

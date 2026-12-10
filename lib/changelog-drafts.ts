@@ -28,6 +28,31 @@ const item = (date: string, kind: ChangelogKind, feature: string, pt: string, en
 
 export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
   {
+    key: '2026-12-10-pre-sales-ops-planejamento',
+    publishedAt: '2026-12-10',
+    release: '10/12/2026',
+    title: {
+      pt: 'Menu Pre Sales Ops e o novo Planejamento',
+      en: 'Pre Sales Ops menu and the new Planning board',
+      es: 'Menú Pre Sales Ops y la nueva Planificación',
+    },
+    summary: {
+      pt: 'As ferramentas do time de pré-vendas agora ficam juntas num menu só, e chegou o Planejamento, um kanban para as iniciativas internas do time.',
+      en: "The pre-sales team's tools now live together in a single menu, and Planning is here: a kanban for the team's internal initiatives.",
+      es: 'Las herramientas del equipo de preventa ahora están juntas en un solo menú, y llegó la Planificación: un kanban para las iniciativas internas del equipo.',
+    },
+    items: [
+      item('2026-12-09', 'new', 'planejamento',
+        'Planejamento (Pre Sales Ops › Planejamento): kanban com Backlog, Em andamento e Concluído, arrastando os cards entre as colunas. Cada item tem título, descrição, data de criação, responsável e a frente a que se refere (Tool Center, Estruturação da área, Processos ou Documentações), com filtros por responsável e por frente.',
+        'Planning (Pre Sales Ops › Planning): a kanban with Backlog, In progress and Done, dragging cards between columns. Each item has a title, description, creation date, owner and the area it belongs to (Tool Center, Team structure, Processes or Documentation), with filters by owner and by area.',
+        'Planificación (Pre Sales Ops › Planificación): kanban con Backlog, En curso y Concluido, arrastrando las tarjetas entre columnas. Cada ítem tiene título, descripción, fecha de creación, responsable y el frente al que pertenece (Tool Center, Estructuración del área, Procesos o Documentación), con filtros por responsable y por frente.'),
+      item('2026-12-09', 'improved', 'website',
+        'Radar, Estudos e ZD Auto Config saíram da barra superior e ficaram juntos no menu "Pre Sales Ops", que abre ao passar o mouse (ou com um clique), com uma descrição curta de cada ferramenta.',
+        'Radar, Studies and ZD Auto Config left the top bar and now sit together in the "Pre Sales Ops" menu, which opens on hover (or with a click), with a short description of each tool.',
+        'Radar, Estudios y ZD Auto Config salieron de la barra superior y quedaron juntos en el menú "Pre Sales Ops", que se abre al pasar el mouse (o con un clic), con una descripción corta de cada herramienta.'),
+    ],
+  },
+  {
     key: '2026-12-09-master-desde-18-11',
     publishedAt: '2026-12-09',
     release: '18/11 a 09/12/2026',
