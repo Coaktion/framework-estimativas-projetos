@@ -3060,7 +3060,7 @@
   },
   "permissions": {
     "title": "Permissões por segmento",
-    "intro": "Quem vê e usa cada área do Tool Center, por segmento. ADMIN tem sempre todas as permissões. As mudanças valem na próxima página que cada pessoa abrir.",
+    "intro": "O nível de acesso de cada segmento em cada área do Tool Center, e as capacidades extras. ADMIN tem sempre acesso total. As mudanças valem na próxima página que cada pessoa abrir.",
     "defaultsNotice": "Valendo os padrões: a matriz ainda não foi salva.",
     "reset": "Restaurar padrão",
     "resetConfirm": "Restaurar as permissões padrão de todos os segmentos?",
@@ -3101,6 +3101,14 @@
     "perm_seTools": "Ferramentas do SE",
     "permHint_seTools": "Gerar estimativa do Framework a partir da Calculadora, relatos de bugs e sugestões e changelog.",
     "perm_notifications": "Sininho de notificações",
-    "permHint_notifications": "Ver o sininho sempre (sem esta permissão, ele só aparece quando há notificação)."
+    "permHint_notifications": "Ver o sininho sempre (sem esta permissão, ele só aparece quando há notificação).",
+    "level_NONE": "Nenhum",
+    "level_READ": "Só leitura",
+    "level_FULL": "Total",
+    "levelsLegend": "Nas áreas: Nenhum esconde a área e a API recusa o acesso; Só leitura deixa ver, mas bloqueia criar, editar, excluir, duplicar e mover; Total é o acesso completo."
+  },
+  "readOnly": {
+    "title": "Somente leitura",
+    "hint": "Você pode ver as estimativas, mas não criar, editar, excluir, duplicar ou mover itens."
   }
 }

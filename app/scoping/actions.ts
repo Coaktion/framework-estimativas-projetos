@@ -75,7 +75,7 @@ function validateContext(input: Partial<SessionInput>) {
 
 export async function createSessionAction(input: SessionInput): Promise<{ ok: true; id: string; error?: undefined } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const clientName = String(input.clientName || '').trim();
     if (clientName.length < 2 || clientName.length > 120) throw new Error('invalid');
     validateContext(input);
@@ -107,7 +107,7 @@ export async function updateSessionAction(
   patch: Partial<SessionInput> & { settings?: { minutesEssential?: number; minutesRecommended?: number; tier?: string } },
 ): Promise<{ ok: true; error?: undefined } | Fail> {
   try {
-    await requireScopingUser();
+    await requireScopingUser('escrita');
     const s = await openSession(id);
     validateContext(patch);
     const data: Prisma.ScopingSessionUpdateInput = {};
@@ -145,7 +145,7 @@ export async function updateSessionAction(
 
 export async function deleteSessionAction(id: string): Promise<{ ok: true; error?: undefined } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const s = await openSession(id, { allowCompleted: true });
     if (!u.isAdmin && s.createdBy !== u.id) throw new Error('forbidden');
     // Exclusão só na tela, como os projetos: a sessão continua no banco.
@@ -160,7 +160,7 @@ export async function deleteSessionAction(id: string): Promise<{ ok: true; error
 /** RF-13: concluir exige todas as essenciais tratadas. */
 export async function completeSessionAction(id: string): Promise<{ ok: true; error?: undefined } | { ok: false; error: string; open?: string[] }> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const s = await openSession(id);
     const bank = await loadBank(s.bankVersionId);
     const answers = (await prisma.scopingAnswer.findMany({ where: { sessionId: s.id } })).map((a) => toSessionAnswer(a));
@@ -176,7 +176,7 @@ export async function completeSessionAction(id: string): Promise<{ ok: true; err
 
 export async function reopenSessionAction(id: string): Promise<{ ok: true; error?: undefined } | Fail> {
   try {
-    await requireScopingUser();
+    await requireScopingUser('escrita');
     const s = await openSession(id, { allowCompleted: true });
     await prisma.scopingSession.update({ where: { id: s.id }, data: { status: 'em_andamento', completedAt: null, completedBy: null } });
     revalidatePath('/scoping');
@@ -211,7 +211,7 @@ export async function saveAnswerAction(
   sessionId: string, questionKey: string, input: AnswerInput, expectedVersion: number,
 ): Promise<SaveAnswerResult> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const s = await openSession(sessionId);
     const bank = await loadBank(s.bankVersionId);
     const q = bank.questions.find((x) => x.key === questionKey);
@@ -311,7 +311,7 @@ export async function saveNoteAction(
   sessionId: string, content: string, expectedVersion: number,
 ): Promise<{ ok: true; version: number; error?: undefined } | { ok: false; error: 'conflict'; content: string; version: number } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const s = await openSession(sessionId, { allowCompleted: true });
     const text = String(content ?? '').slice(0, 100_000);
     const current = await prisma.scopingNote.findUnique({ where: { sessionId: s.id } });
@@ -358,7 +358,7 @@ export async function listProposalsAction(sessionId: string): Promise<{ ok: true
 /** Aceitar (ou editar e aceitar, com `editedValue`): vira resposta "respondida" com a origem da gravação. */
 export async function acceptProposalAction(proposalId: string, editedValue?: unknown): Promise<{ ok: true; answer: SessionAnswer; error?: undefined } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     const saved = await acceptProposal(String(proposalId), u.id, editedValue);
     return { ok: true, answer: toSessionAnswer(saved, new Map([[u.id, u.name]])) };
   } catch (e) {
@@ -368,7 +368,7 @@ export async function acceptProposalAction(proposalId: string, editedValue?: unk
 
 export async function rejectProposalAction(proposalId: string, reason?: string): Promise<{ ok: true; error?: undefined } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     await rejectProposal(String(proposalId), u.id, reason);
     return { ok: true };
   } catch (e) {
@@ -379,7 +379,7 @@ export async function rejectProposalAction(proposalId: string, reason?: string):
 /** Aceita uma lista de propostas (seleção ou "todas de confiança alta"); devolve as respostas gravadas. */
 export async function acceptManyAction(proposalIds: string[]): Promise<{ ok: true; answers: SessionAnswer[]; failed: number; error?: undefined } | Fail> {
   try {
-    const u = await requireScopingUser();
+    const u = await requireScopingUser('escrita');
     if (!Array.isArray(proposalIds) || proposalIds.length > 200) throw new Error('invalid');
     const answers: SessionAnswer[] = [];
     let failed = 0;

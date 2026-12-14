@@ -12,7 +12,8 @@
 import { createHash, randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { normalizeSegment, syncIsAdmin } from '@/lib/segments';
-import { permissionsForUser } from '@/lib/segment-permissions-server';
+import { accessLevelsForUser, permissionsForUser } from '@/lib/segment-permissions-server';
+import type { UserAccessLevels } from '@/lib/segments';
 
 export const API_KEY_PREFIX = 'tc_';
 /** Quantos caracteres do início ficam visíveis na lista do Perfil. */
@@ -40,6 +41,8 @@ export interface ApiKeyUser {
   apiKeyId: number;
   /** Permissões da matriz do Admin, como na sessão. */
   permissions?: string[];
+  /** Nível de cada área, como na sessão (o MCP não escreve com READ). */
+  accessLevels?: UserAccessLevels;
 }
 
 /** Extrai a chave do header Authorization (Bearer) ou de x-api-key. */
@@ -74,5 +77,6 @@ export async function authenticateApiKey(req: Request): Promise<ApiKeyUser | nul
     isAdmin,
     apiKeyId: key.id,
     permissions: await permissionsForUser(segment, isAdmin),
+    accessLevels: await accessLevelsForUser(segment, isAdmin),
   };
 }

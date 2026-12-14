@@ -19,7 +19,7 @@ type Fail = { ok: false; error: string; detail?: string };
 
 export async function saveBookingRulesAction(config: BookingConfig): Promise<{ ok: true; config: BookingConfig } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const saved = await saveHostConfig(user.id, normalizeBookingConfig(config));
     revalidatePath('/booking');
     return { ok: true, config: saved };
@@ -31,7 +31,7 @@ export async function saveBookingRulesAction(config: BookingConfig): Promise<{ o
 /** Liga/desliga só a limpeza automática, sem mexer no resto das regras (nem no rascunho da tela). */
 export async function setAutoCleanupAction(on: boolean): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const config = hostConfig(await loadHost(user.id));
     config.settings.autoCleanup = Boolean(on);
     await saveHostConfig(user.id, config);
@@ -43,7 +43,7 @@ export async function setAutoCleanupAction(on: boolean): Promise<{ ok: true } | 
 
 export async function setAcceptingAction(accepting: boolean): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const row = await loadHost(user.id);
     if (row) await prisma.bookingHost.update({ where: { userId: user.id }, data: { accepting } });
     else await prisma.bookingHost.create({ data: { userId: user.id, config: hostConfig(null) as any, accepting } });
@@ -56,7 +56,7 @@ export async function setAcceptingAction(accepting: boolean): Promise<{ ok: true
 
 export async function disconnectGoogleAction(): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const row = await loadHost(user.id);
     if (row?.refreshTokenEnc) {
       try { await revokeToken(decryptToken(row.refreshTokenEnc)); } catch { /* segue */ }
@@ -145,7 +145,7 @@ export async function listHostBookingsAction(): Promise<{ ok: true; bookings: Ho
 
 export async function deleteBookingEventsAction(groups: string[], scope: 'all' | 'blocks' | 'before' | 'after'): Promise<{ ok: true; removed: number; failed: number } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const row = await loadHost(user.id);
     if (!row) throw new BookingError('calendar_not_connected');
     const safeScope = (['all', 'blocks', 'before', 'after'] as const).includes(scope) ? scope : 'blocks';
@@ -195,7 +195,7 @@ export async function getBookingLogAction() {
 
 export async function clearBookingLogAction(): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     await prisma.bookingLog.deleteMany({ where: { hostId: user.id } });
     return { ok: true };
   } catch (e) {
@@ -207,8 +207,8 @@ export async function clearBookingLogAction(): Promise<{ ok: true } | Fail> {
 /*                    Quem agenda: horários e reserva                        */
 /* ------------------------------------------------------------------------ */
 
-async function bookableHost(hostId: number, typeId: string) {
-  const user = await requireBookingUser();
+async function bookableHost(hostId: number, typeId: string, modo: 'leitura' | 'escrita' = 'leitura') {
+  const user = await requireBookingUser(modo);
   const row = await loadHost(hostId);
   if (!row || !isConnected(row) || !row.accepting) throw new BookingError('host_unavailable');
   const config = hostConfig(row);
@@ -309,7 +309,7 @@ export async function bookAction(input: BookInput): Promise<BookSuccess | Fail> 
   const requestId = String(input.requestId || '').slice(0, 60) || null;
   let flushLog: (() => Promise<void>) | null = null;
   try {
-    const { user, row } = await bookableHost(hostId, String(input.typeId));
+    const { user, row } = await bookableHost(hostId, String(input.typeId), 'escrita');
     // Idempotência: um reenvio do mesmo pedido devolve o resultado original.
     if (requestId) {
       const prev = await prisma.bookingRecord.findUnique({ where: { hostId_requestId: { hostId, requestId } } });
@@ -350,7 +350,7 @@ export async function bookAction(input: BookInput): Promise<BookSuccess | Fail> 
 /** Quem agendou cancela: apaga a reunião (os convidados são avisados) e os bloqueios. */
 export async function cancelMyBookingAction(group: string): Promise<{ ok: true; removed: number } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingUser('escrita');
     const record = await prisma.bookingRecord.findFirst({ where: { id: String(group), requesterId: user.id } });
     if (!record) throw new BookingError('not_found');
     const row = await loadHost(record.hostId);

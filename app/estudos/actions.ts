@@ -48,7 +48,7 @@ function validarRegistro(r: RegistroInput) {
 
 export async function salvarRegistroAction(r: RegistroInput): Promise<Resultado> {
   try {
-    const u = await requireEstudosUser();
+    const u = await requireEstudosUser('escrita');
     const data = validarRegistro(r);
     if (r.id) {
       const existe = await prisma.estudoRegistro.findUnique({ where: { id: r.id } });
@@ -67,7 +67,7 @@ export async function salvarRegistroAction(r: RegistroInput): Promise<Resultado>
 
 export async function apagarRegistroAction(id: string): Promise<Resultado> {
   try {
-    await requireEstudosUser();
+    await requireEstudosUser('escrita');
     await prisma.estudoRegistro.delete({ where: { id } });
     revalidatePath('/estudos');
     return { ok: true };
@@ -79,7 +79,7 @@ export async function apagarRegistroAction(id: string): Promise<Resultado> {
 /** Nível 0–4 de uma pessoa num tópico; null apaga (célula vazia). */
 export async function definirNivelAction(topicoId: string, userId: number, nivel: number | null): Promise<Resultado> {
   try {
-    const u = await requireEstudosUser();
+    const u = await requireEstudosUser('escrita');
     if (!Number.isInteger(userId)) throw new Error('invalid');
     if (nivel === null) {
       await prisma.estudoNivel.deleteMany({ where: { topicoId, userId } });
@@ -103,7 +103,7 @@ export async function definirMetaAction(
   meta: { nivelAlvo?: number | null; prioridade?: string | null },
 ): Promise<Resultado> {
   try {
-    await requireEstudosUser();
+    await requireEstudosUser('escrita');
     const data: { nivelAlvo?: number | null; prioridade?: string | null } = {};
     if (meta.nivelAlvo !== undefined) {
       if (meta.nivelAlvo !== null && (!Number.isInteger(meta.nivelAlvo) || meta.nivelAlvo < 0 || meta.nivelAlvo > 4)) {

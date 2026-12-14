@@ -1,23 +1,28 @@
 'use client';
 
 /**
- * Admin › Usuários › Permissões por segmento: a matriz de quem vê o quê
- * (lib/segments.ts). Cada linha é uma permissão; cada coluna, um segmento.
- * ADMIN tem sempre todas as permissões: a coluna dele aparece marcada e
- * travada. Salvar vale para todo o portal na próxima página que cada pessoa
- * abrir (as permissões viajam na sessão).
+ * Admin › Usuários › Permissões por segmento (lib/segments.ts). Cada linha é
+ * uma permissão; cada coluna, um segmento. Nas ÁREAS, cada célula é um nível:
+ * Nenhum (some e a API recusa), Só leitura (vê, sem escrita) ou Total. As
+ * capacidades seguem marcar/desmarcar. ADMIN tem sempre tudo: a coluna dele
+ * aparece travada. Salvar vale para todo o portal na próxima página que cada
+ * pessoa abrir (as permissões viajam na sessão).
  */
 import { Fragment, useMemo, useState, useTransition } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Lock, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { saveSegmentPermissionsAction } from '@/app/admin/permissions_actions';
 import {
-  CONFIGURABLE_SEGMENTS, DEFAULT_SEGMENT_PERMISSIONS, SEGMENT_LABEL_KEYS, SEGMENT_SHORT,
+  ACCESS_AREAS, ACCESS_LEVELS, CONFIGURABLE_SEGMENTS, DEFAULT_SEGMENT_PERMISSIONS, SEGMENT_LABEL_KEYS, SEGMENT_SHORT,
+  defaultAccessLevels, isAccessArea,
+  type AccessArea, type AccessLevel, type AccessLevelMatrix, type ConfigurableSegment,
   type Segment, type SegmentPermission, type SegmentPermissionMatrix,
 } from '@/lib/segments';
 
 type Props = {
   initialMatrix: SegmentPermissionMatrix;
+  /** Nível de cada segmento nas áreas. */
+  initialLevels: AccessLevelMatrix;
   /** Já existe matriz salva (senão, valem os padrões). */
   saved: boolean;
 };
@@ -32,18 +37,39 @@ const GROUPS: Array<{ key: string; permissions: SegmentPermission[] }> = [
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
 
-export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialSaved }: Props) {
+const DEFAULT_LEVELS = defaultAccessLevels();
+
+const sameLevels = (a: AccessLevelMatrix, b: AccessLevelMatrix, area: AccessArea) =>
+  CONFIGURABLE_SEGMENTS.every((seg) => a[area][seg] === b[area][seg]);
+
+/** Cor do dropdown por nível: dá para ler a grade de longe. */
+const LEVEL_CLASS: Record<AccessLevel, string> = {
+  NONE: 'border-slate-200 text-slate-400 bg-transparent',
+  READ: 'border-amber-300 text-amber-800 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-200',
+  FULL: 'border-emerald-300 text-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-200',
+};
+
+export default function SegmentPermissionsAdmin({ initialMatrix, initialLevels, saved: initialSaved }: Props) {
   const { t } = useTranslation();
   const [savedMatrix, setSavedMatrix] = useState<SegmentPermissionMatrix>(initialMatrix);
   const [matrix, setMatrix] = useState<SegmentPermissionMatrix>(initialMatrix);
+  const [savedLevels, setSavedLevels] = useState<AccessLevelMatrix>(initialLevels);
+  const [levels, setLevels] = useState<AccessLevelMatrix>(initialLevels);
   const [saved, setSaved] = useState(initialSaved);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const dirty = useMemo(
-    () => (Object.keys(matrix) as SegmentPermission[]).some((key) => !sameSet(matrix[key], savedMatrix[key])),
-    [matrix, savedMatrix],
+    () =>
+      (Object.keys(matrix) as SegmentPermission[]).some((key) => !isAccessArea(key) && !sameSet(matrix[key], savedMatrix[key])) ||
+      ACCESS_AREAS.some((area) => !sameLevels(levels, savedLevels, area)),
+    [matrix, savedMatrix, levels, savedLevels],
   );
+
+  const setLevel = (area: AccessArea, segment: ConfigurableSegment, level: AccessLevel) => {
+    setMessage(null);
+    setLevels((prev) => ({ ...prev, [area]: { ...prev[area], [segment]: level } }));
+  };
 
   const toggle = (key: SegmentPermission, segment: Segment) => {
     setMessage(null);
@@ -59,13 +85,15 @@ export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialS
     if (reset && !window.confirm(t('permissions.resetConfirm'))) return;
     setMessage(null);
     startTransition(async () => {
-      const result = await saveSegmentPermissionsAction({ matrix, reset });
+      const result = await saveSegmentPermissionsAction({ matrix, levels, reset });
       if (!result.ok) {
         setMessage({ tone: 'error', text: t('permissions.saveError') });
         return;
       }
       setSavedMatrix(result.matrix);
       setMatrix(result.matrix);
+      setSavedLevels(result.levels);
+      setLevels(result.levels);
       setSaved(true);
       setMessage({ tone: 'ok', text: t('permissions.saved') });
     });
@@ -112,7 +140,7 @@ export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialS
       {dirty && !message && <p className="text-caption text-amber-700">{t('permissions.unsaved')}</p>}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px]">
+        <table className="w-full min-w-[1080px]">
           <thead>
             <tr className="border-b border-slate-200 dark:border-[color:var(--border-main)]">
               <th className="text-left px-3 py-2 text-caption font-medium text-slate-500">{t('permissions.colPermission')}</th>
@@ -135,7 +163,10 @@ export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialS
                   </td>
                 </tr>
                 {group.permissions.map((key) => {
-                  const changedFromDefault = !sameSet(matrix[key], DEFAULT_SEGMENT_PERMISSIONS[key]);
+                  const area = isAccessArea(key) ? key : null;
+                  const changedFromDefault = area
+                    ? !sameLevels(levels, DEFAULT_LEVELS, area)
+                    : !sameSet(matrix[key], DEFAULT_SEGMENT_PERMISSIONS[key]);
                   return (
                     <tr key={key} className="border-b border-slate-100 dark:border-[color:var(--border-main)] align-top">
                       <td className="px-3 py-3">
@@ -148,25 +179,48 @@ export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialS
                         <span className="block text-caption text-slate-500">{t(`permissions.permHint_${key}`)}</span>
                       </td>
                       <td className={cellClass}>
-                        <input
-                          type="checkbox"
-                          checked
-                          disabled
-                          aria-label={`${t(`permissions.perm_${key}`)} — ${t(SEGMENT_LABEL_KEYS.ADMIN)}`}
-                          title={t('permissions.adminLocked')}
-                          className="w-4 h-4 accent-slate-400 cursor-not-allowed"
-                        />
+                        {area ? (
+                          <span
+                            title={t('permissions.adminLocked')}
+                            className={`inline-flex items-center justify-center h-8 px-2 rounded-lg border text-caption font-medium cursor-not-allowed opacity-70 ${LEVEL_CLASS.FULL}`}
+                          >
+                            {t('permissions.level_FULL')}
+                          </span>
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked
+                            disabled
+                            aria-label={`${t(`permissions.perm_${key}`)} — ${t(SEGMENT_LABEL_KEYS.ADMIN)}`}
+                            title={t('permissions.adminLocked')}
+                            className="w-4 h-4 accent-slate-400 cursor-not-allowed"
+                          />
+                        )}
                       </td>
                       {CONFIGURABLE_SEGMENTS.map((segment) => (
                         <td key={segment} className={cellClass}>
-                          <input
-                            type="checkbox"
-                            checked={matrix[key].includes(segment)}
-                            onChange={() => toggle(key, segment)}
-                            disabled={isPending}
-                            aria-label={`${t(`permissions.perm_${key}`)} — ${t(SEGMENT_LABEL_KEYS[segment])}`}
-                            className="w-4 h-4 accent-[color:var(--primary)] cursor-pointer"
-                          />
+                          {area ? (
+                            <select
+                              value={levels[area][segment]}
+                              onChange={(e) => setLevel(area, segment, e.target.value as AccessLevel)}
+                              disabled={isPending}
+                              aria-label={`${t(`permissions.perm_${key}`)} — ${t(SEGMENT_LABEL_KEYS[segment])}`}
+                              className={`h-8 w-full min-w-[92px] rounded-lg border px-1.5 text-caption font-medium cursor-pointer outline-none focus:ring-2 focus:ring-brand-primary ${LEVEL_CLASS[levels[area][segment]]}`}
+                            >
+                              {ACCESS_LEVELS.map((level) => (
+                                <option key={level} value={level}>{t(`permissions.level_${level}`)}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="checkbox"
+                              checked={matrix[key].includes(segment)}
+                              onChange={() => toggle(key, segment)}
+                              disabled={isPending}
+                              aria-label={`${t(`permissions.perm_${key}`)} — ${t(SEGMENT_LABEL_KEYS[segment])}`}
+                              className="w-4 h-4 accent-[color:var(--primary)] cursor-pointer"
+                            />
+                          )}
                         </td>
                       ))}
                     </tr>
@@ -177,6 +231,7 @@ export default function SegmentPermissionsAdmin({ initialMatrix, saved: initialS
           </tbody>
         </table>
       </div>
+      <p className="text-caption text-slate-500">{t('permissions.levelsLegend')}</p>
       <p className="text-caption text-slate-500">{t('permissions.footnote')}</p>
     </div>
   );

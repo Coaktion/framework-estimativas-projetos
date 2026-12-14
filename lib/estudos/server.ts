@@ -7,7 +7,7 @@
 import { getServerSession } from 'next-auth';
 import type { PrismaClient } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
-import { canAccessEstudos, normalizeSegment } from '@/lib/segments';
+import { canAccessEstudos, canWriteArea, normalizeSegment } from '@/lib/segments';
 import { PESSOA_POR_NOME, REGISTROS_INICIAIS, TOPICOS_INICIAIS } from './dados-iniciais';
 
 export type EstudosUser = { id: number; nome: string; isAdmin: boolean };
@@ -19,9 +19,14 @@ export async function getEstudosUser(): Promise<EstudosUser | null> {
   return { id: Number(u.id), nome: String(u.name || u.email || ''), isAdmin: Boolean(u.isAdmin) };
 }
 
-export async function requireEstudosUser(): Promise<EstudosUser> {
+/** 'leitura' (padrão): Só leitura ou Total. 'escrita': só Total (registros, níveis, metas). */
+export async function requireEstudosUser(modo: 'leitura' | 'escrita' = 'leitura'): Promise<EstudosUser> {
   const u = await getEstudosUser();
   if (!u) throw new Error('forbidden');
+  if (modo === 'escrita') {
+    const session: any = await getServerSession(authOptions);
+    if (!canWriteArea(session?.user, 'estudos')) throw new Error('forbidden');
+  }
   return u;
 }
 

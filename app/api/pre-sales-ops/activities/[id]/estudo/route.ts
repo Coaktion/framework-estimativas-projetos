@@ -23,7 +23,7 @@ const corpo = z.object({
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   return handler(async () => {
-    const u = await exigirUsuario();
+    const u = await exigirUsuario('escrita');
     const b = await lerBody(req, corpo);
     const a = await prisma.psOpsActivity.findUnique({ where: { id: params.id }, select: { id: true, tipo: true } });
     if (!a || a.tipo !== 'ESTUDO') throw new NaoEncontrado('Atividade de estudo');

@@ -4,6 +4,8 @@ import { getActiveAeConfig, getAeConfigById, getAeLibrary, getAeTrainingTiers } 
 import { normalizeAEConfig, resolveAEConfig, type AEConfig } from "@/lib/ae-config";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { canReadArea } from "@/lib/segments";
 import AEViewClient from "./AEViewClient";
 import { getServerT } from "@/app/i18n/server";
 
@@ -12,6 +14,8 @@ export const dynamic = 'force-dynamic';
 export default async function AEViewPage({ params }: { params: { id: string } }) {
   const t = getServerT();
   const session = await getServerSession(authOptions);
+  // Calculadora: Nenhum não vê; Só leitura e Total, sim (a escrita é barrada nas ações).
+  if ((session?.user as any)?.id && !canReadArea(session?.user as any, 'ae')) redirect('/');
   if (!session?.user?.id) return (
     <div className="p-12 text-center">
       <p className="text-slate-400 font-bold ">{t('common.sessionExpired')}</p>

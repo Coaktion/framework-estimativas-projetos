@@ -228,12 +228,113 @@ export function permissionsForSegment(
   return SEGMENT_PERMISSION_KEYS.filter((key) => (matrix[key] || []).includes(segment));
 }
 
+/* -------------------------------------------------------------------------- */
+/*                     NÍVEL DE ACESSO POR ÁREA (v2)                          */
+/*                                                                            */
+/* As 8 áreas do Tool Center têm um NÍVEL por segmento, em vez de "vê ou não  */
+/* vê": NONE (some do menu e a API recusa), READ (vê, mas a API recusa toda   */
+/* escrita) e FULL (como antes). As demais permissões (capacidades) seguem    */
+/* marcar/desmarcar.                                                          */
+/*                                                                            */
+/* Gravação (app_settings, mesma chave): { v: 2, levels, matrix }. `levels` é */
+/* a fonte da verdade; `matrix` é o formato antigo, mantido para quem ainda o */
+/* lê (o main, no mesmo banco), com a área marcada só onde o nível é FULL —   */
+/* READ conta como SEM acesso no formato antigo, para nunca dar escrita a     */
+/* quem o Admin marcou como leitura.                                          */
+/* Matriz antiga (v: 1, sem `levels`): marcado = FULL, desmarcado = NONE.     */
+/* -------------------------------------------------------------------------- */
+
+export const ACCESS_AREAS = [
+  'scopes', 'ae', 'scoping', 'booking', 'folders', 'estudos', 'zdAutoConfig', 'preSalesOps',
+] as const satisfies readonly SegmentPermission[];
+
+export type AccessArea = (typeof ACCESS_AREAS)[number];
+
+export const ACCESS_LEVELS = ['NONE', 'READ', 'FULL'] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+export type ConfigurableSegment = Exclude<Segment, 'ADMIN'>;
+
+/** Nível de cada segmento (menos ADMIN, que é sempre FULL) em cada área. */
+export type AccessLevelMatrix = Record<AccessArea, Record<ConfigurableSegment, AccessLevel>>;
+
+/** Nível de cada área para UM usuário (vai na sessão e no usuário da chave de API). */
+export type UserAccessLevels = Record<AccessArea, AccessLevel>;
+
+export function isAccessArea(key: string): key is AccessArea {
+  return (ACCESS_AREAS as readonly string[]).includes(key);
+}
+
+export function isAccessLevel(value: unknown): value is AccessLevel {
+  return (ACCESS_LEVELS as readonly unknown[]).includes(value);
+}
+
+/** Níveis a partir de uma matriz de listas (formato antigo): marcado = FULL, desmarcado = NONE. */
+export function levelsFromLegacyMatrix(matrix: SegmentPermissionMatrix): AccessLevelMatrix {
+  return Object.fromEntries(
+    ACCESS_AREAS.map((area) => [
+      area,
+      Object.fromEntries(
+        CONFIGURABLE_SEGMENTS.map((seg) => [seg, (matrix[area] || []).includes(seg) ? 'FULL' : 'NONE']),
+      ),
+    ]),
+  ) as AccessLevelMatrix;
+}
+
+export function defaultAccessLevels(): AccessLevelMatrix {
+  return levelsFromLegacyMatrix(defaultSegmentPermissions());
+}
+
+/**
+ * Gravado → níveis válidos. Com `levels` (v2): usa os níveis, e o que faltar
+ * cai no formato antigo/padrão. Sem `levels` (v1 ou nunca salvo): converte a
+ * matriz de listas (marcado = FULL, desmarcado = NONE).
+ */
+export function normalizeAccessLevels(raw: unknown): AccessLevelMatrix {
+  const out = levelsFromLegacyMatrix(normalizeSegmentPermissions(raw));
+  const stored = raw && typeof raw === 'object' ? (raw as any).levels : null;
+  if (!stored || typeof stored !== 'object') return out;
+  ACCESS_AREAS.forEach((area) => {
+    const row = (stored as any)[area];
+    if (!row || typeof row !== 'object') return;
+    CONFIGURABLE_SEGMENTS.forEach((seg) => {
+      const level = String(row[seg] ?? '').trim().toUpperCase();
+      if (isAccessLevel(level)) out[area][seg] = level;
+    });
+  });
+  return out;
+}
+
+/**
+ * Formato antigo a gravar junto com os níveis: as capacidades como estão e,
+ * nas áreas, só os segmentos FULL (READ = sem acesso para quem lê o antigo).
+ */
+export function legacyMatrixFor(capabilities: SegmentPermissionMatrix, levels: AccessLevelMatrix): SegmentPermissionMatrix {
+  const out = { ...normalizeSegmentPermissions({ matrix: capabilities }) };
+  ACCESS_AREAS.forEach((area) => {
+    out[area] = CONFIGURABLE_SEGMENTS.filter((seg) => levels[area][seg] === 'FULL');
+  });
+  return out;
+}
+
+/** Níveis de um segmento (ADMIN: FULL em tudo). */
+export function accessLevelsForSegment(levels: AccessLevelMatrix, segment: Segment, isAdmin?: boolean | null): UserAccessLevels {
+  return Object.fromEntries(
+    ACCESS_AREAS.map((area) => [
+      area,
+      isAdmin || segment === 'ADMIN' ? 'FULL' : levels[area][segment as ConfigurableSegment] ?? 'NONE',
+    ]),
+  ) as UserAccessLevels;
+}
+
 /** Usuário como chega da sessão (ou da chave de API). */
 export type PermissionUser = {
   isAdmin?: boolean | null;
   role?: string | null;
   /** Permissões já resolvidas pela matriz do Admin (sessão / chave de API). */
   permissions?: readonly string[] | null;
+  /** Nível de cada área, já resolvido (sessão / chave de API). */
+  accessLevels?: Partial<Record<AccessArea, AccessLevel>> | null;
 };
 
 /** É ADMIN (pelo flag ou pelo segmento)? */
@@ -242,10 +343,36 @@ export function isAdminUser(user?: PermissionUser | null): boolean {
   return Boolean(user.isAdmin) || normalizeSegment(user.role) === 'ADMIN';
 }
 
-/** O usuário tem esta permissão? ADMIN sempre tem. */
+/**
+ * Nível do usuário numa área — o helper ÚNICO de acesso por área, usado no
+ * servidor (páginas, ações, rotas, MCP) e na tela. ADMIN: sempre FULL.
+ * Sem níveis resolvidos (sessão antiga, script, teste): cai nas permissões
+ * da sessão ou no padrão do segmento, com marcado = FULL.
+ */
+export function getAccessLevel(user: PermissionUser | null | undefined, area: AccessArea): AccessLevel {
+  if (!user) return 'NONE';
+  if (isAdminUser(user)) return 'FULL';
+  const resolved = user.accessLevels?.[area];
+  if (isAccessLevel(resolved)) return resolved;
+  if (Array.isArray(user.permissions)) return user.permissions.includes(area) ? 'FULL' : 'NONE';
+  return DEFAULT_SEGMENT_PERMISSIONS[area].includes(normalizeSegment(user.role)) ? 'FULL' : 'NONE';
+}
+
+/** Pode ver a área (READ ou FULL)? */
+export function canReadArea(user: PermissionUser | null | undefined, area: AccessArea): boolean {
+  return getAccessLevel(user, area) !== 'NONE';
+}
+
+/** Pode escrever na área (FULL)? Criar, editar, excluir, duplicar, mover. */
+export function canWriteArea(user: PermissionUser | null | undefined, area: AccessArea): boolean {
+  return getAccessLevel(user, area) === 'FULL';
+}
+
+/** O usuário tem esta permissão? ADMIN sempre tem. Numa área, "tem" = vê (READ ou FULL). */
 export function hasPermission(user: PermissionUser | null | undefined, key: SegmentPermission): boolean {
   if (!user) return false;
   if (isAdminUser(user)) return true;
+  if (isAccessArea(key)) return canReadArea(user, key);
   if (Array.isArray(user.permissions)) return user.permissions.includes(key);
   return DEFAULT_SEGMENT_PERMISSIONS[key].includes(normalizeSegment(user.role));
 }

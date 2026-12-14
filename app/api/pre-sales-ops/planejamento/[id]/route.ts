@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   return handler(async () => {
-    await exigirUsuario();
+    await exigirUsuario('escrita');
     const body = await lerBody(req, bodyEditarPlanejamento);
     return ok(await editarPlanejamento(prisma, params.id, body));
   });
@@ -19,7 +19,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
   return handler(async () => {
-    await exigirUsuario();
+    await exigirUsuario('escrita');
     return ok(await apagarPlanejamento(prisma, params.id));
   });
 }

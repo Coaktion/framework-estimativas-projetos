@@ -18,7 +18,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   return handler(async () => {
-    const u = await exigirUsuario();
+    const u = await exigirUsuario('escrita');
     const body = await lerBody(req, bodyCriarPlanejamento);
     return criado(await criarPlanejamento(prisma, body, u.id));
   });

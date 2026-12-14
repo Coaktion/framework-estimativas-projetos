@@ -15,6 +15,7 @@
 import { NextResponse } from 'next/server';
 import type { ZodTypeAny } from 'zod';
 import { authenticateApiKey } from '@/lib/api-keys';
+import { canWriteArea, type AccessArea } from '@/lib/segments';
 import {
   ToolCenterError, type ToolCenterContext,
   catalogInput, getCatalog,
@@ -462,6 +463,27 @@ const SCOPING_TOOLS: Tool[] = [
 
 const ALL_TOOLS: Tool[] = scopingToolsEnabled ? [...TOOLS, ...SCOPING_TOOLS] : TOOLS;
 
+/**
+ * Ferramentas que escrevem, e a área de cada uma: quem tem só leitura nessa
+ * área (Admin › Permissões por segmento) não as vê em tools/list, e a chamada
+ * é recusada em lib/toolcenter*.ts de qualquer forma.
+ */
+const WRITE_TOOLS: Record<string, AccessArea> = {
+  create_project: 'scopes',
+  create_estimate_version: 'scopes',
+  scoping_create_session: 'scoping',
+  scoping_propose_answers: 'scoping',
+  scoping_set_pending: 'scoping',
+  scoping_append_notes: 'scoping',
+};
+
+function toolsFor(ctx: ToolCenterContext): Tool[] {
+  return ALL_TOOLS.filter((tool) => {
+    const area = WRITE_TOOLS[tool.name];
+    return !area || canWriteArea(ctx.user as any, area);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // JSON-RPC
 // ---------------------------------------------------------------------------
@@ -517,7 +539,7 @@ async function handleMessage(ctx: ToolCenterContext, msg: JsonRpcMessage) {
       return rpcResult(msg.id, {});
     case 'tools/list':
       return rpcResult(msg.id, {
-        tools: ALL_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
+        tools: toolsFor(ctx).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
       });
     case 'tools/call': {
       const result = await callTool(ctx, msg.params);

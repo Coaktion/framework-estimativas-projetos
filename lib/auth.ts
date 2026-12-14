@@ -2,7 +2,7 @@ import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import prisma from "./prisma";
 import { normalizeSegment, syncIsAdmin } from "@/lib/segments";
-import { permissionsForUser } from "@/lib/segment-permissions-server";
+import { accessLevelsForUser, permissionsForUser } from "@/lib/segment-permissions-server";
 import { resolveNextAuthUrl } from "@/lib/auth-url";
 import { SSO_DOMAINS, isAllowedEmail } from "@/lib/sso-domains";
 
@@ -95,6 +95,8 @@ export const authOptions: NextAuthOptions = {
           // Permissões da matriz do Admin (Usuários › Permissões por segmento),
           // já resolvidas: as funções canX() de lib/segments.ts leem daqui.
           session.user.permissions = await permissionsForUser(segment, session.user.isAdmin);
+          // Nível (NONE | READ | FULL) de cada área: getAccessLevel() lê daqui.
+          session.user.accessLevels = await accessLevelsForUser(segment, session.user.isAdmin);
           session.user.name = dbUser.name;
           // Foto do perfil Google (gravada no login); os avatares caem nas iniciais sem ela.
           session.user.image = dbUser.picture || null;

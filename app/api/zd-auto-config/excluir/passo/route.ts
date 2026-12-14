@@ -13,7 +13,7 @@ export const maxDuration = 26;
  * Auditoria: uma linha estruturada por item no log de funções do Netlify.
  */
 export async function POST(req: Request) {
-  const quem = await exigirAcesso();
+  const quem = await exigirAcesso('escrita');
   if (quem instanceof NextResponse) return quem;
   const b = (await req.json().catch(() => ({}))) as {
     envId?: string; codigo?: unknown; item?: { tipo: TipoExclusao; id: number | string; nome?: string };

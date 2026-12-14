@@ -5,30 +5,37 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import { canAccessBooking, normalizeSegment } from '@/lib/segments';
+import { getAccessLevel, normalizeSegment, type AccessLevel } from '@/lib/segments';
 import { BookingError, defaultBookingConfig, normalizeBookingConfig, type BookingConfig } from './config';
 import { BookingEngine, type BlockRecord, type LogFn, type MeetingRecord, type Lang } from './engine';
 import { GoogleCalendarApi } from './google';
 
-export type BookingUser = { id: number; email: string; name: string; segment: string; isAdmin: boolean };
+export type BookingUser = { id: number; email: string; name: string; segment: string; isAdmin: boolean; level: AccessLevel };
 
 /** Usuário logado com acesso ao Agendamento (null se não tiver). */
 export async function getBookingUser(): Promise<BookingUser | null> {
   const session: any = await getServerSession(authOptions);
   const u = session?.user;
-  if (!u?.id || !canAccessBooking(u)) return null;
+  const level = getAccessLevel(u, 'booking');
+  if (!u?.id || level === 'NONE') return null;
   return {
     id: Number(u.id),
     email: String(u.email || '').toLowerCase(),
     name: String(u.name || u.email || ''),
     segment: normalizeSegment(u.role),
     isAdmin: Boolean(u.isAdmin),
+    level,
   };
 }
 
-export async function requireBookingUser(): Promise<BookingUser> {
+/**
+ * 'leitura' (padrão): Só leitura ou Total. 'escrita': só Total — salvar
+ * regras, conectar/desconectar o Google, agendar, cancelar e apagar eventos.
+ */
+export async function requireBookingUser(modo: 'leitura' | 'escrita' = 'leitura'): Promise<BookingUser> {
   const user = await getBookingUser();
   if (!user) throw new BookingError('not_authorized');
+  if (modo === 'escrita' && user.level !== 'FULL') throw new BookingError('not_authorized');
   return user;
 }
 

@@ -34,7 +34,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   return handler(async () => {
-    const u = await exigirUsuario();
+    const u = await exigirUsuario('escrita');
     const body = await lerBody(req, bodyFicha);
     const existe = await prisma.psOpsStudyNote.findUnique({ where: { id: params.id } });
     if (!existe) throw new NaoEncontrado('Ficha de estudo');

@@ -3060,7 +3060,7 @@
   },
   "permissions": {
     "title": "Segment permissions",
-    "intro": "Who can see and use each area of the Tool Center, by segment. ADMIN always has every permission. Changes apply on the next page each person opens.",
+    "intro": "Each segment's access level in each Tool Center area, plus extra capabilities. ADMIN always has full access. Changes apply on the next page each person opens.",
     "defaultsNotice": "Using the defaults: the matrix hasn't been saved yet.",
     "reset": "Restore defaults",
     "resetConfirm": "Restore the default permissions for every segment?",
@@ -3101,6 +3101,14 @@
     "perm_seTools": "SE tools",
     "permHint_seTools": "Generate a Framework estimate from the Calculator, bug and suggestion reports, and the changelog.",
     "perm_notifications": "Notification bell",
-    "permHint_notifications": "Always see the bell (without it, it only shows when there's a notification)."
+    "permHint_notifications": "Always see the bell (without it, it only shows when there's a notification).",
+    "level_NONE": "None",
+    "level_READ": "Read only",
+    "level_FULL": "Full",
+    "levelsLegend": "In the areas: None hides the area and the API refuses access; Read only lets people view but blocks creating, editing, deleting, duplicating and moving; Full is complete access."
+  },
+  "readOnly": {
+    "title": "Read only",
+    "hint": "You can view estimates, but not create, edit, delete, duplicate or move items."
   }
 }

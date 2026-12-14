@@ -2,7 +2,7 @@
 
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { canAccessFolders } from '@/lib/segments';
+import { canWriteArea } from '@/lib/segments';
 import {
   CLIENT_NAME_MAX, FolderError, createClientFolders, isFolderRegion, normalizeClientName,
   type FolderErrorCode, type FolderResult,
@@ -17,7 +17,8 @@ export async function createClientFoldersAction(
   try {
     const session: any = await getServerSession(authOptions);
     const user = session?.user;
-    if (!user || !canAccessFolders(user)) throw new FolderError('not_authorized');
+    // Criar a estrutura de pastas é escrita: só com nível Total.
+    if (!user || !canWriteArea(user, 'folders')) throw new FolderError('not_authorized');
 
     const nome = normalizeClientName(cliente);
     if (!nome || nome.length > CLIENT_NAME_MAX) throw new FolderError('invalid_name');

@@ -22,6 +22,8 @@ export async function GET(req: Request) {
   };
 
   const user = await getBookingUser();
+  // Conectar o Google Agenda é escrita: só com nível Total.
+  if (user && user.level !== 'FULL') return NextResponse.json({ ok: false, error: 'read_only' }, { status: 403 });
   if (!user) return NextResponse.redirect(new URL('/', url));
   if (url.searchParams.get('error')) return back('denied');
 

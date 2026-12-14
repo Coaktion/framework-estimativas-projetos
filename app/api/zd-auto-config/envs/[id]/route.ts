@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 type P = { params: { id: string } };
 
 export async function PUT(req: Request, { params }: P) {
-  const quem = await exigirAcesso();
+  const quem = await exigirAcesso('escrita');
   if (quem instanceof NextResponse) return quem;
   try {
     await editar(quem, params.id, await req.json());
@@ -19,7 +19,7 @@ export async function PUT(req: Request, { params }: P) {
 }
 
 export async function DELETE(_req: Request, { params }: P) {
-  const quem = await exigirAcesso();
+  const quem = await exigirAcesso('escrita');
   if (quem instanceof NextResponse) return quem;
   try {
     await excluir(quem, params.id);

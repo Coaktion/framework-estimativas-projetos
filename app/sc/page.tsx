@@ -4,7 +4,7 @@ import ProjectDashboardClient from "./ProjectDashboardClient";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { canAccessScopes } from "@/lib/segments";
+import { canAccessScopes, getAccessLevel } from "@/lib/segments";
 
 export default async function ProjectDashboard() {
   const session = await getServerSession(authOptions);
@@ -13,6 +13,7 @@ export default async function ProjectDashboard() {
     redirect('/');
   }
 
+  const readOnly = getAccessLevel(session?.user as any, 'scopes') === 'READ';
   const userId = parseInt(session.user.id);
 
   const projects = await prisma.project.findMany({
@@ -49,7 +50,8 @@ export default async function ProjectDashboard() {
    */
   const projectsWithVersions = projects.map((project: any) => ({
     ...project,
-    canManage: canManageProject(project, session!.user as any),
+    // Só leitura: ninguém renomeia nem exclui, mesmo sendo dono.
+    canManage: !readOnly && canManageProject(project, session!.user as any),
     versions: (project.versions || []).map((v: any, index: number) => ({
       id: v.id,
       ordinal: index + 1,
@@ -61,6 +63,6 @@ export default async function ProjectDashboard() {
   }));
 
   return (
-    <ProjectDashboardClient projects={projectsWithVersions} currentUserId={userId} />
+    <ProjectDashboardClient projects={projectsWithVersions} currentUserId={userId} readOnly={readOnly} />
   );
 }

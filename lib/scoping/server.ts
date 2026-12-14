@@ -9,7 +9,7 @@
 import { getServerSession } from 'next-auth';
 import prisma from '@/lib/prisma';
 import { authOptions } from '@/lib/auth';
-import { canAccessScoping } from '@/lib/segments';
+import { canAccessScoping, canWriteArea } from '@/lib/segments';
 import { scopingLigado } from '@/lib/feature-flags';
 import { loadFrameworkCatalog, type FrameworkCatalog } from '@/lib/framework-catalog';
 import { loadBank } from './bank';
@@ -28,9 +28,14 @@ export async function getScopingUser(): Promise<ScopingUser | null> {
   return { id: Number(u.id), name: String(u.name || u.email || ''), isAdmin: Boolean(u.isAdmin) };
 }
 
-export async function requireScopingUser(): Promise<ScopingUser> {
+/** 'leitura' (padrão): Só leitura ou Total. 'escrita': só Total (criar, responder, notas, propostas). */
+export async function requireScopingUser(modo: 'leitura' | 'escrita' = 'leitura'): Promise<ScopingUser> {
   const u = await getScopingUser();
   if (!u) throw new Error('forbidden');
+  if (modo === 'escrita') {
+    const session: any = await getServerSession(authOptions);
+    if (!canWriteArea(session?.user, 'scoping')) throw new Error('forbidden');
+  }
   return u;
 }
 

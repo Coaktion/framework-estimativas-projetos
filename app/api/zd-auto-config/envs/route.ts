@@ -13,7 +13,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const quem = await exigirAcesso();
+  const quem = await exigirAcesso('escrita');
   if (quem instanceof NextResponse) return quem;
   try {
     const id = await criar(quem, await req.json());
