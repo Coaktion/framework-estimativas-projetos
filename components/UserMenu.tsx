@@ -1,17 +1,29 @@
 'use client';
 
 import { useSession, signOut } from "next-auth/react";
-import { LogOut, ChevronDown, LogIn, User as UserIcon } from "lucide-react";
+import { LogOut, ChevronDown, LogIn, User as UserIcon, Eye, Check, Loader2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import UserAvatar from "@/components/UserAvatar";
 import { useTranslation } from "react-i18next";
+import { setViewAsAction } from "@/app/view-as/actions";
+import { CONFIGURABLE_SEGMENTS, SEGMENT_LABEL_KEYS, SEGMENT_SHORT } from "@/lib/segments";
 
 export default function UserMenu() {
   const { data: session, status } = useSession();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
+  const [switching, setSwitching] = useState<string | null>(null);
+
+  // "Ver como" (lib/view-as.ts): troca o segmento simulado e recarrega a
+  // página, para menu, permissões e dados virem já com o segmento novo.
+  const viewAs = async (segment: string | null) => {
+    setSwitching(segment ?? 'ADMIN');
+    const result = await setViewAsAction(segment).catch(() => null);
+    if (result?.ok) window.location.reload();
+    else setSwitching(null);
+  };
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -76,6 +88,48 @@ export default function UserMenu() {
             <UserIcon className="w-4 h-4" />
             <span className="text-body font-medium">{t('userMenu.profile')}</span>
           </Link>
+
+          {(session.user as any).realIsAdmin && (
+            <div className="mt-1 border-t border-slate-200 pt-2">
+              <p className="px-3 pb-1 text-caption font-medium text-slate-500 flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                {t('viewAs.menuTitle')}
+              </p>
+              <p className="px-3 pb-2 text-caption text-slate-400">{t('viewAs.menuHint')}</p>
+              <div className="grid grid-cols-3 gap-1 px-2 pb-2">
+                <button
+                  type="button"
+                  onClick={() => viewAs(null)}
+                  disabled={Boolean(switching)}
+                  title={t('segment.admin')}
+                  className={`h-8 rounded-lg text-caption font-medium inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60 ${
+                    !(session.user as any).viewAs ? 'brand-bg-primary text-brand-ink' : 'border border-slate-200 text-brand-dark hover:bg-slate-100'
+                  }`}
+                >
+                  {switching === 'ADMIN' ? <Loader2 className="w-3 h-3 animate-spin" /> : !(session.user as any).viewAs && <Check className="w-3 h-3" />}
+                  {SEGMENT_SHORT.ADMIN}
+                </button>
+                {CONFIGURABLE_SEGMENTS.map((segment) => {
+                  const active = (session.user as any).viewAs === segment;
+                  return (
+                    <button
+                      key={segment}
+                      type="button"
+                      onClick={() => viewAs(segment)}
+                      disabled={Boolean(switching) || active}
+                      title={t(SEGMENT_LABEL_KEYS[segment])}
+                      className={`h-8 rounded-lg text-caption font-medium inline-flex items-center justify-center gap-1 transition-colors disabled:opacity-60 ${
+                        active ? 'brand-bg-primary text-brand-ink' : 'border border-slate-200 text-brand-dark hover:bg-slate-100'
+                      }`}
+                    >
+                      {switching === segment ? <Loader2 className="w-3 h-3 animate-spin" /> : active && <Check className="w-3 h-3" />}
+                      {SEGMENT_SHORT[segment]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <button 
             onClick={async () => {

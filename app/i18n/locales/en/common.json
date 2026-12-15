@@ -3110,5 +3110,12 @@
   "readOnly": {
     "title": "Read only",
     "hint": "You can view estimates, but not create, edit, delete, duplicate or move items."
+  },
+  "viewAs": {
+    "menuTitle": "View as",
+    "menuHint": "Use Tool Center as someone in this segment to check permissions.",
+    "banner": "Viewing as {{segment}}",
+    "bannerHint": "Menu, permissions and data are this segment's. Admin is hidden.",
+    "exit": "Exit simulation"
   }
 }

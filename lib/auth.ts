@@ -4,6 +4,7 @@ import prisma from "./prisma";
 import { normalizeSegment, syncIsAdmin } from "@/lib/segments";
 import { accessLevelsForUser, permissionsForUser } from "@/lib/segment-permissions-server";
 import { resolveNextAuthUrl } from "@/lib/auth-url";
+import { readViewAsCookie } from "@/lib/view-as";
 import { SSO_DOMAINS, isAllowedEmail } from "@/lib/sso-domains";
 
 // NEXTAUTH_URL certo para este deploy (branch deploys do Netlify): ver lib/auth-url.ts.
@@ -92,11 +93,22 @@ export const authOptions: NextAuthOptions = {
           // ADMIN é o segmento que concede privilégio; respeitamos também o flag
           // gravado no banco para não rebaixar administradores existentes.
           session.user.isAdmin = dbUser.isAdmin || syncIsAdmin(segment);
+          // Admin de verdade (no banco), mesmo durante a simulação "Ver como".
+          session.user.realIsAdmin = session.user.isAdmin;
+          // "Ver como" (lib/view-as.ts): só para quem é ADMIN no banco. Durante a
+          // simulação a sessão inteira é a do segmento escolhido — sem admin.
+          const viewAs = session.user.realIsAdmin ? readViewAsCookie() : null;
+          if (viewAs) {
+            session.user.viewAs = viewAs;
+            session.user.role = viewAs;
+            session.user.isAdmin = false;
+          }
+          const effectiveSegment = viewAs || segment;
           // Permissões da matriz do Admin (Usuários › Permissões por segmento),
           // já resolvidas: as funções canX() de lib/segments.ts leem daqui.
-          session.user.permissions = await permissionsForUser(segment, session.user.isAdmin);
+          session.user.permissions = await permissionsForUser(effectiveSegment, session.user.isAdmin);
           // Nível (NONE | READ | FULL) de cada área: getAccessLevel() lê daqui.
-          session.user.accessLevels = await accessLevelsForUser(segment, session.user.isAdmin);
+          session.user.accessLevels = await accessLevelsForUser(effectiveSegment, session.user.isAdmin);
           session.user.name = dbUser.name;
           // Foto do perfil Google (gravada no login); os avatares caem nas iniciais sem ela.
           session.user.image = dbUser.picture || null;

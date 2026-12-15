@@ -3110,5 +3110,12 @@
   "readOnly": {
     "title": "Solo lectura",
     "hint": "Puedes ver las estimaciones, pero no crear, editar, eliminar, duplicar ni mover ítems."
+  },
+  "viewAs": {
+    "menuTitle": "Ver como",
+    "menuHint": "Usa Tool Center como alguien de este segmento para validar permisos.",
+    "banner": "Viendo como {{segment}}",
+    "bannerHint": "Menú, permisos y datos son los de este segmento. El Admin queda oculto.",
+    "exit": "Salir de la simulación"
   }
 }
