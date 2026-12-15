@@ -8,6 +8,7 @@ export const TOOL_FEATURES = [
   { key: 'aeCalculator', labelKey: 'nav.history' },
   { key: 'booking', labelKey: 'nav.booking' },
   { key: 'folders', labelKey: 'nav.folders' },
+  { key: 'recordings', labelKey: 'nav.recordings' },
   { key: 'radar', labelKey: 'nav.preSalesOps' },
   { key: 'estudos', labelKey: 'nav.estudos' },
   { key: 'zdAutoConfig', labelKey: 'nav.zdAutoConfig' },
