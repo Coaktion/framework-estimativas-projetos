@@ -351,3 +351,70 @@ test('demo interna: artigos só para usuários conectados, com aviso no dry-run'
     assert.ok(doCliente.every((a) => a.user_segment_id === 360));
   } finally { fake.desinstalar(); }
 });
+
+// ---------------------------------------------------------------- views de caso de uso só para os grupos da demo
+
+async function rodarDemo(bp: Blueprint, aplicar: boolean, sel: Record<string, boolean> = {}) {
+  const b = aplicarSelecao(bp, { guide: false, guide_theme: false, memberships: false, ...sel } as any);
+  const base = baseDe(b);
+  const logs: string[] = [];
+  const r = await executar({
+    bp: b, aplicar, forcar: false, temaArquivo: null,
+    origem: { tipo: 'library', id: '116', idioma: b.idioma, sha256: 'abc' },
+    log: (m) => logs.push(m), cancelado: () => false,
+    aguardarHelpCenter: async () => {}, chamarRollback: async () => ({ logs: [], resultados: [] }),
+    decidirCoexistencia: async () => 'abortar', decidirLocale: async () => 'pular',
+    chamar: async (passo, ctx) => {
+      const c = new ZendeskClient({ auth: 'token', subdomain: 'acme', email: 'e', token: 't' }, !aplicar, ctx.fakeId, ctx.guideSub || undefined);
+      try { return { ok: true, ...(await executarPasso(passo, base, ctx, c, '')) }; } catch (e) { return { ok: false, erro: String((e as Error).message) }; }
+    },
+  });
+  return { r, logs };
+}
+
+const viewsCasoUso = (fake: ZendeskFake, bp: Blueprint) => fake.posts
+  .filter((p) => p.path === '/views.json' && bp.views_caso_uso.some((v) => p.body.view.title === `${bp.identificador} ${v.nome}`))
+  .map((p) => p.body.view);
+
+test('views de caso de uso: visíveis só para os grupos criados na execução; simulação lista os grupos', async () => {
+  const { bp } = lerDemo('116', 'pt-br');
+  const fake = new ZendeskFake(estadoVazio(), 100).instalar();
+  try {
+    const seco = await rodarDemo(bp, false);
+    const linhas = seco.logs.filter((l) => l.startsWith('view de caso de uso: '));
+    assert.equal(linhas.length, bp.views_caso_uso.length, seco.logs.join('\n'));
+    const todos = bp.grupos.map((g) => `${bp.identificador} ${g.nome}`).join(', ');
+    assert.ok(linhas.every((l) => l.includes(`visível para: ${todos}]`)), linhas.join('\n'));
+
+    const real = await rodarDemo(bp, true, { views: true });
+    assert.equal(real.r.status, 'ok');
+    const gids = fake.posts.filter((p) => p.path === '/groups.json').map((p) => p.body.group.name)
+      .map((n) => fake.estado.groups.find((g: any) => g.name === n)!.id);
+    const vs = viewsCasoUso(fake, bp);
+    assert.equal(vs.length, bp.views_caso_uso.length);
+    assert.ok(vs.every((v) => v.restriction?.type === 'Group' && JSON.stringify(v.restriction.ids) === JSON.stringify(gids)));
+    // as 17 views padrão continuam sem restrição de grupo
+    const padrao = fake.posts.filter((p) => p.path === '/views.json').map((p) => p.body.view).filter((v) => !vs.includes(v));
+    assert.ok(padrao.length > 0 && padrao.every((v) => v.restriction === undefined));
+  } finally { fake.desinstalar(); }
+});
+
+test('views de caso de uso: grupo que falhou fica de fora com aviso; sem grupos, a view não é criada', async () => {
+  const { bp } = lerDemo('116', 'pt-br');
+  let fake = new ZendeskFake(estadoVazio(), 100).instalar();
+  try {
+    fake.falharApos['POST /groups.json'] = 2;
+    const real = await rodarDemo(bp, true);
+    assert.ok(real.logs.some((l) => l.startsWith(`ETAPA 'groups' FALHOU`)));
+    assert.ok(real.logs.some((l) => /^ATENÇÃO: view .* restrita a 2 de 6 grupos da demo/.test(l)), real.logs.join('\n'));
+    const vs = viewsCasoUso(fake, bp);
+    assert.ok(vs.length > 0 && vs.every((v) => v.restriction.ids.length === 2));
+  } finally { fake.desinstalar(); }
+
+  fake = new ZendeskFake(estadoVazio(), 100).instalar();
+  try {
+    const sem = await rodarDemo(bp, true, { grupos: false });
+    assert.equal(sem.logs.filter((l) => l === 'Views de caso de uso não criadas: nenhum grupo da demo disponível para restringir a visibilidade.').length, 1);
+    assert.deepEqual(viewsCasoUso(fake, bp), []);
+  } finally { fake.desinstalar(); }
+});

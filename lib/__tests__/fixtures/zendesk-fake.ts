@@ -106,6 +106,8 @@ export class ZendeskFake {
   falhas: Record<string, number> = {};
   /** Devolve 429 (com Retry-After) uma vez para estes pedidos. */
   limiteUmaVez: Record<string, number> = {};
+  /** "MÉTODO /caminho" -> quantas requisições passam antes de começar a falhar (422). */
+  falharApos: Record<string, number> = {};
   private original = globalThis.fetch;
   private proxId = 5000;
   /** Corpos dos POSTs, por caminho. */
@@ -141,6 +143,10 @@ export class ZendeskFake {
       const s = this.limiteUmaVez[chave];
       delete this.limiteUmaVez[chave];
       return this.resp(429, { error: 'rate limited' }, { 'Retry-After': String(s) });
+    }
+    if (this.falharApos[chave] !== undefined) {
+      if (this.falharApos[chave] <= 0) return this.resp(422, { error: 'RecordInvalid', description: 'falha simulada' });
+      this.falharApos[chave] -= 1;
     }
     if (this.falhas[chave]) return this.resp(this.falhas[chave], { error: 'RecordInvalid', description: 'Campo em uso em outro formulário' });
 
