@@ -166,6 +166,7 @@ export const SEGMENT_PERMISSION_KEYS = [
   'estudos',
   'notifications',
   'scoping',
+  'recordings',
 ] as const;
 
 export type SegmentPermission = (typeof SEGMENT_PERMISSION_KEYS)[number];
@@ -188,6 +189,9 @@ export const DEFAULT_SEGMENT_PERMISSIONS: Record<SegmentPermission, readonly Seg
   estudos: ['SC'],
   notifications: ['SC'],
   scoping: ['SC'],
+  // Gravações de reuniões: SC e AE assistem (Só leitura por padrão, ver
+  // READ_BY_DEFAULT); só ADMIN envia, a menos que o Admin mude a matriz.
+  recordings: ['SC', 'AE'],
 };
 
 export type SegmentPermissionMatrix = Record<SegmentPermission, Segment[]>;
@@ -245,8 +249,14 @@ export function permissionsForSegment(
 /* -------------------------------------------------------------------------- */
 
 export const ACCESS_AREAS = [
-  'scopes', 'ae', 'scoping', 'booking', 'folders', 'estudos', 'zdAutoConfig', 'preSalesOps',
+  'scopes', 'ae', 'scoping', 'booking', 'folders', 'estudos', 'zdAutoConfig', 'preSalesOps', 'recordings',
 ] as const satisfies readonly SegmentPermission[];
+
+/**
+ * Áreas em que "marcado" no formato antigo (e nos padrões) vale Só leitura,
+ * não Total. Gravações: quem tem acesso por padrão só assiste.
+ */
+const READ_BY_DEFAULT: ReadonlySet<string> = new Set(['recordings']);
 
 export type AccessArea = (typeof ACCESS_AREAS)[number];
 
@@ -275,7 +285,10 @@ export function levelsFromLegacyMatrix(matrix: SegmentPermissionMatrix): AccessL
     ACCESS_AREAS.map((area) => [
       area,
       Object.fromEntries(
-        CONFIGURABLE_SEGMENTS.map((seg) => [seg, (matrix[area] || []).includes(seg) ? 'FULL' : 'NONE']),
+        CONFIGURABLE_SEGMENTS.map((seg) => [
+          seg,
+          (matrix[area] || []).includes(seg) ? (READ_BY_DEFAULT.has(area) ? 'READ' : 'FULL') : 'NONE',
+        ]),
       ),
     ]),
   ) as AccessLevelMatrix;
@@ -312,7 +325,10 @@ export function normalizeAccessLevels(raw: unknown): AccessLevelMatrix {
 export function legacyMatrixFor(capabilities: SegmentPermissionMatrix, levels: AccessLevelMatrix): SegmentPermissionMatrix {
   const out = { ...normalizeSegmentPermissions({ matrix: capabilities }) };
   ACCESS_AREAS.forEach((area) => {
-    out[area] = CONFIGURABLE_SEGMENTS.filter((seg) => levels[area][seg] === 'FULL');
+    // Áreas "só leitura por padrão" (o main não as conhece): marcado = tem acesso.
+    out[area] = READ_BY_DEFAULT.has(area)
+      ? CONFIGURABLE_SEGMENTS.filter((seg) => levels[area][seg] !== 'NONE')
+      : CONFIGURABLE_SEGMENTS.filter((seg) => levels[area][seg] === 'FULL');
   });
   return out;
 }
@@ -354,8 +370,9 @@ export function getAccessLevel(user: PermissionUser | null | undefined, area: Ac
   if (isAdminUser(user)) return 'FULL';
   const resolved = user.accessLevels?.[area];
   if (isAccessLevel(resolved)) return resolved;
-  if (Array.isArray(user.permissions)) return user.permissions.includes(area) ? 'FULL' : 'NONE';
-  return DEFAULT_SEGMENT_PERMISSIONS[area].includes(normalizeSegment(user.role)) ? 'FULL' : 'NONE';
+  const granted = READ_BY_DEFAULT.has(area) ? 'READ' : 'FULL';
+  if (Array.isArray(user.permissions)) return user.permissions.includes(area) ? granted : 'NONE';
+  return DEFAULT_SEGMENT_PERMISSIONS[area].includes(normalizeSegment(user.role)) ? granted : 'NONE';
 }
 
 /** Pode ver a área (READ ou FULL)? */
@@ -439,6 +456,11 @@ export function canAccessEstudos(user?: PermissionUser | null): boolean {
  */
 export function canAccessNotificacoes(user?: PermissionUser | null): boolean {
   return hasPermission(user, 'notifications');
+}
+
+/** Quem enxerga as Gravações de reuniões (assistir: READ; enviar/editar: FULL). */
+export function canAccessRecordings(user?: PermissionUser | null): boolean {
+  return hasPermission(user, 'recordings');
 }
 
 /** Quem enxerga o Scoping (discovery de requisitos com banco de perguntas). */

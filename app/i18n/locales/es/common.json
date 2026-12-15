@@ -835,7 +835,8 @@
     "tplTimeMaterials": "Time & Materials",
     "unavailable": "No disponible",
     "zdAutoConfigSubtitle": "Demos",
-    "estudosSubtitle": "Equipo de preventa"
+    "estudosSubtitle": "Equipo de preventa",
+    "recordingsSubtitle": "Reuniones grabadas por cliente y producto"
   },
   "loader": {
     "brand": "Aktie Now Tool Center"
@@ -889,7 +890,9 @@
     "preSalesOpsMenu": "Pre Sales Ops",
     "preSalesOpsMenuTitle": "Herramientas del equipo de preventa: Radar, Estudios, ZD Auto Config y Planificación",
     "planejamento": "Planificación",
-    "planejamentoTitle": "Kanban de las iniciativas internas del equipo de preventa"
+    "planejamentoTitle": "Kanban de las iniciativas internas del equipo de preventa",
+    "recordings": "Grabaciones",
+    "recordingsTitle": "Videos de reuniones anteriores con clientes, para consulta"
   },
   "plans": {
     "categoryGateHint": "Por debajo del plan mínimo, toda la categoría desaparece del framework, aunque algún ítem dentro de ella no tenga restricción propia. Vacío = sin restricción.",
@@ -3105,7 +3108,9 @@
     "level_NONE": "Ninguno",
     "level_READ": "Solo lectura",
     "level_FULL": "Total",
-    "levelsLegend": "En las áreas: Ninguno oculta el área y la API rechaza el acceso; Solo lectura permite ver, pero bloquea crear, editar, eliminar, duplicar y mover; Total es el acceso completo."
+    "levelsLegend": "En las áreas: Ninguno oculta el área y la API rechaza el acceso; Solo lectura permite ver, pero bloquea crear, editar, eliminar, duplicar y mover; Total es el acceso completo.",
+    "perm_recordings": "Grabaciones de reuniones",
+    "permHint_recordings": "Ver los videos de reuniones anteriores. Total también sube, edita y elimina."
   },
   "readOnly": {
     "title": "Solo lectura",
@@ -3117,5 +3122,40 @@
     "banner": "Viendo como {{segment}}",
     "bannerHint": "Menú, permisos y datos son los de este segmento. El Admin queda oculto.",
     "exit": "Salir de la simulación"
+  },
+  "recordings": {
+    "title": "Grabaciones",
+    "titleAccent": "de reuniones",
+    "subtitle": "Videos de reuniones anteriores con clientes, para consultar cuando los necesites.",
+    "new": "Nueva grabación",
+    "edit": "Editar grabación",
+    "search": "Buscar cliente o descripción...",
+    "allProducts": "Todos los productos",
+    "empty": "Aún no hay grabaciones.",
+    "emptyFiltered": "Ninguna grabación con estos filtros.",
+    "client": "Cliente",
+    "products": "Productos de Zendesk presentados",
+    "description": "Descripción",
+    "descriptionOptional": "Descripción (opcional)",
+    "descriptionPlaceholder": "Contexto de la reunión, puntos importantes, próximos pasos...",
+    "driveUrl": "Enlace del video en Google Drive",
+    "driveUrlHint": "Sube el video a una carpeta de Drive compartida con la empresa y pega aquí el enlace para compartir.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "confirmDelete": "¿Eliminar la grabación de \"{{name}}\"? El video sigue en Google Drive.",
+    "watch": "Ver",
+    "openInDrive": "Abrir en Drive",
+    "close": "Cerrar",
+    "addedBy": "Subido por {{name}} el {{date}}",
+    "count_one": "{{count}} grabación",
+    "count_other": "{{count}} grabaciones",
+    "playerHint": "Si el video no carga, verifica que hayas iniciado sesión con la cuenta de Google de la empresa o ábrelo en Drive.",
+    "err_client_required": "Indica el nombre del cliente.",
+    "err_products_required": "Marca al menos un producto.",
+    "err_drive_url_invalid": "Pega un enlace válido de Google Drive (drive.google.com/file/d/...).",
+    "err_forbidden": "No tienes permiso para cambiar grabaciones.",
+    "err_not_found": "Grabación no encontrada.",
+    "err_generic": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

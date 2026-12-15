@@ -835,7 +835,8 @@
     "tplTimeMaterials": "Time & Materials",
     "unavailable": "Unavailable",
     "zdAutoConfigSubtitle": "Demos",
-    "estudosSubtitle": "Pre-sales team"
+    "estudosSubtitle": "Pre-sales team",
+    "recordingsSubtitle": "Recorded meetings by client and product"
   },
   "loader": {
     "brand": "Aktie Now Tool Center"
@@ -889,7 +890,9 @@
     "preSalesOpsMenu": "Pre Sales Ops",
     "preSalesOpsMenuTitle": "Pre-sales team tools: Radar, Studies, ZD Auto Config and Planning",
     "planejamento": "Planning",
-    "planejamentoTitle": "Kanban of the pre-sales team's internal initiatives"
+    "planejamentoTitle": "Kanban of the pre-sales team's internal initiatives",
+    "recordings": "Recordings",
+    "recordingsTitle": "Videos of past client meetings, for reference"
   },
   "plans": {
     "categoryGateHint": "Below the minimum plan the whole category disappears from the framework, even if some item inside it has no restriction of its own. Empty = no restriction.",
@@ -3105,7 +3108,9 @@
     "level_NONE": "None",
     "level_READ": "Read only",
     "level_FULL": "Full",
-    "levelsLegend": "In the areas: None hides the area and the API refuses access; Read only lets people view but blocks creating, editing, deleting, duplicating and moving; Full is complete access."
+    "levelsLegend": "In the areas: None hides the area and the API refuses access; Read only lets people view but blocks creating, editing, deleting, duplicating and moving; Full is complete access.",
+    "perm_recordings": "Meeting recordings",
+    "permHint_recordings": "Watch videos of past meetings. Full can also upload, edit and delete."
   },
   "readOnly": {
     "title": "Read only",
@@ -3117,5 +3122,40 @@
     "banner": "Viewing as {{segment}}",
     "bannerHint": "Menu, permissions and data are this segment's. Admin is hidden.",
     "exit": "Exit simulation"
+  },
+  "recordings": {
+    "title": "Meeting",
+    "titleAccent": "recordings",
+    "subtitle": "Videos of past client meetings, for reference whenever you need them.",
+    "new": "New recording",
+    "edit": "Edit recording",
+    "search": "Search client or description...",
+    "allProducts": "All products",
+    "empty": "No recordings yet.",
+    "emptyFiltered": "No recordings match these filters.",
+    "client": "Client",
+    "products": "Zendesk products presented",
+    "description": "Description",
+    "descriptionOptional": "Description (optional)",
+    "descriptionPlaceholder": "Meeting context, key points, next steps...",
+    "driveUrl": "Video link on Google Drive",
+    "driveUrlHint": "Upload the video to a Drive folder shared with the company and paste the sharing link here.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete the recording for \"{{name}}\"? The video stays on Google Drive.",
+    "watch": "Watch",
+    "openInDrive": "Open in Drive",
+    "close": "Close",
+    "addedBy": "Added by {{name}} on {{date}}",
+    "count_one": "{{count}} recording",
+    "count_other": "{{count}} recordings",
+    "playerHint": "If the video doesn't load, make sure you're signed in with your company Google account, or open it in Drive.",
+    "err_client_required": "Enter the client name.",
+    "err_products_required": "Select at least one product.",
+    "err_drive_url_invalid": "Paste a valid Google Drive link (drive.google.com/file/d/...).",
+    "err_forbidden": "You don't have permission to change recordings.",
+    "err_not_found": "Recording not found.",
+    "err_generic": "Couldn't save. Please try again."
   }
 }

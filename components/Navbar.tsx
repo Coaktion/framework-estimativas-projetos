@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import LanguageToggle from "./LanguageToggle";
 import { relatosEChangelogLigados, scopingLigado } from '@/lib/feature-flags';
 import { canAccessPlanejamento } from "@/lib/planejamento";
-import { canAccessScoping, canAccessScopes, canAccessAE, canAccessZdAutoConfig, canAccessPreSalesOps, canAccessBooking, canAccessFolders, canAccessEstudos, canUseSeTools } from "@/lib/segments";
+import { canAccessScoping, canAccessScopes, canAccessAE, canAccessZdAutoConfig, canAccessPreSalesOps, canAccessBooking, canAccessFolders, canAccessEstudos, canAccessRecordings, canUseSeTools } from "@/lib/segments";
 
 /** Botão de ícone do cabeçalho (densidade, tema). Mesmo visual do LanguageToggle e do FeedbackButton. */
 export const HEADER_ICON_BUTTON =
@@ -112,6 +112,7 @@ export default function Navbar() {
     { show: canAccessAE(user), href: '/ae/history', match: '/ae', label: t('nav.history'), grupo: 1 },
     { show: canAccessBooking(user), href: '/booking', match: '/booking', label: t('nav.booking'), title: t('nav.bookingTitle'), grupo: 1 },
     { show: canAccessFolders(user), href: '/folders', match: '/folders', label: t('nav.folders'), title: t('nav.foldersTitle'), grupo: 1 },
+    { show: canAccessRecordings(user), href: '/gravacoes', match: '/gravacoes', label: t('nav.recordings'), title: t('nav.recordingsTitle'), grupo: 1 },
     { show: psopsFilhos.length > 0, href: psopsFilhos[0]?.href ?? '/pre-sales-ops', match: '', label: t('nav.preSalesOpsMenu'), title: t('nav.preSalesOpsMenuTitle'), grupo: 2, filhos: psopsFilhos },
     { show: isAdmin, href: '/admin', match: '/admin', label: t('nav.admin'), grupo: 2 },
     // grupo 3: relatos de bugs/sugestões (SE e admin) e o changelog (todos)

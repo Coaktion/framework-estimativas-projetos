@@ -1249,3 +1249,27 @@ model PsOpsPlanejamentoItem {
   @@index([responsavelId])
   @@map("psops_planejamento")
 }
+
+// ---------------------------------------------------------------------------
+// Gravações de reuniões (/gravacoes): vídeos de reuniões anteriores para
+// consulta de SCs e AEs. O vídeo fica no Google Drive do Workspace; aqui só o
+// link e os dados de busca. Ids de pessoa SEM relação (o model User não muda).
+// ---------------------------------------------------------------------------
+model MeetingRecording {
+  id          String    @id @default(cuid())
+  clientName  String
+  /// Produtos Zendesk apresentados (lib/recordings.ts, RECORDING_PRODUCTS)
+  products    String[]
+  description String?
+  /// Link do vídeo no Google Drive, como o admin colou
+  driveUrl    String
+  /// Id do arquivo no Drive (extraído do link), para o player embutido
+  driveFileId String
+  createdBy   Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([deletedAt, createdAt])
+  @@map("meeting_recordings")
+}

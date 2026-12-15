@@ -29,7 +29,7 @@ type Props = {
 
 /** Ordem e agrupamento das linhas na tela. */
 const GROUPS: Array<{ key: string; permissions: SegmentPermission[] }> = [
-  { key: 'areas', permissions: ['scopes', 'ae', 'scoping', 'booking', 'folders', 'estudos', 'zdAutoConfig', 'preSalesOps'] },
+  { key: 'areas', permissions: ['scopes', 'ae', 'scoping', 'booking', 'folders', 'estudos', 'zdAutoConfig', 'preSalesOps', 'recordings'] },
   { key: 'calculator', permissions: ['aeFullTable', 'aeViewAeEstimates', 'aeViewAll', 'executiveReport'] },
   { key: 'tools', permissions: ['seTools', 'notifications'] },
 ];
