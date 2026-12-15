@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import { CARD, PageHeader } from '@/components/booking/ui';
+import MyBookings, { type MyBooking } from '../MyBookings';
 
 export type HostCard = {
   id: number;
@@ -19,7 +20,7 @@ export type HostCard = {
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export default function HostPickerClient({ hosts }: { hosts: HostCard[] }) {
+export default function HostPickerClient({ hosts, isHost = true, myBookings = null }: { hosts: HostCard[]; isHost?: boolean; myBookings?: MyBooking[] | null }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const shown = useMemo(() => {
@@ -33,12 +34,14 @@ export default function HostPickerClient({ hosts }: { hosts: HostCard[] }) {
     <div className="space-y-8">
       <PageHeader
         back={
-          <Link href="/booking" className="inline-flex items-center gap-1.5 text-label font-medium text-slate-500 hover:text-brand-dark mb-3">
-            <ArrowLeft className="w-4 h-4" /> {t('nav.booking')}
-          </Link>
+          isHost ? (
+            <Link href="/booking" className="inline-flex items-center gap-1.5 text-label font-medium text-slate-500 hover:text-brand-dark mb-3">
+              <ArrowLeft className="w-4 h-4" /> {t('nav.booking')}
+            </Link>
+          ) : undefined
         }
         title={t('booking.picker.title')}
-        accent={t('booking.picker.titleAccent')}
+        accent={t(isHost ? 'booking.picker.titleAccent' : 'booking.picker.titleAccentBooker')}
         subtitle={t('booking.picker.subtitle')}
         actions={
           <label className="relative w-full sm:w-72">
@@ -89,6 +92,7 @@ export default function HostPickerClient({ hosts }: { hosts: HostCard[] }) {
           })}
         </div>
       )}
+      {myBookings && <MyBookings bookings={myBookings} />}
     </div>
   );
 }

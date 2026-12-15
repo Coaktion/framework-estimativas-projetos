@@ -1990,7 +1990,8 @@
       },
       "subtitle": "Cada SE muestra solo los tipos de reunión que habilitó para ti.",
       "title": "Agendar con",
-      "titleAccent": "otro SE"
+      "titleAccent": "otro SE",
+      "titleAccentBooker": "un SE"
     },
     "roles": {
       "block": "horario reservado",

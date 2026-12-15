@@ -10,7 +10,31 @@ import { BookingError, defaultBookingConfig, normalizeBookingConfig, type Bookin
 import { BookingEngine, type BlockRecord, type LogFn, type MeetingRecord, type Lang } from './engine';
 import { GoogleCalendarApi } from './google';
 
-export type BookingUser = { id: number; email: string; name: string; segment: string; isAdmin: boolean; level: AccessLevel };
+export type BookingUser = {
+  id: number; email: string; name: string; segment: string; isAdmin: boolean; level: AccessLevel;
+  /** É SE (anfitrião): tem agenda própria, regras e recebe agendamentos. */
+  isHost: boolean;
+};
+
+/**
+ * Quem nunca aparece para ser agendado em /booking/book (contas genéricas e
+ * quem não atende agendamentos), mesmo sendo SC ou admin.
+ */
+export const OCULTOS_NO_AGENDAMENTO = ['admin@aktienow.com', 'tmunari@aktienow.com', 'bstuchi@coaktion.com'];
+
+/**
+ * É SE no Agendamento (anfitrião)? Segmento SC, ou admin. Os demais segmentos
+ * com acesso ao Agendamento só agendam com um SE (/booking/book).
+ * Durante o "Ver como" o admin simulado não é admin, como o segmento seria.
+ */
+export function isBookingHost(u: { role?: string | null; isAdmin?: boolean | null } | null | undefined): boolean {
+  if (!u) return false;
+  return Boolean(u.isAdmin) || normalizeSegment(u.role) === 'SC' || normalizeSegment(u.role) === 'ADMIN';
+}
+
+export function hiddenFromBooking(email: string | null | undefined): boolean {
+  return OCULTOS_NO_AGENDAMENTO.includes(String(email || '').trim().toLowerCase());
+}
 
 /** Usuário logado com acesso ao Agendamento (null se não tiver). */
 export async function getBookingUser(): Promise<BookingUser | null> {
@@ -25,6 +49,7 @@ export async function getBookingUser(): Promise<BookingUser | null> {
     segment: normalizeSegment(u.role),
     isAdmin: Boolean(u.isAdmin),
     level,
+    isHost: isBookingHost(u),
   };
 }
 
@@ -37,6 +62,39 @@ export async function requireBookingUser(modo: 'leitura' | 'escrita' = 'leitura'
   if (!user) throw new BookingError('not_authorized');
   if (modo === 'escrita' && user.level !== 'FULL') throw new BookingError('not_authorized');
   return user;
+}
+
+/** Ações de anfitrião (regras, Google, eventos recebidos): só SE. */
+export async function requireBookingHost(modo: 'leitura' | 'escrita' = 'leitura'): Promise<BookingUser> {
+  const user = await requireBookingUser(modo);
+  if (!user.isHost) throw new BookingError('not_authorized');
+  return user;
+}
+
+/** Agendamentos que a pessoa fez com um SE (últimos 30 dias e próximos), para "Meus agendamentos". */
+export async function loadMyBookings(userId: number) {
+  const mine = await prisma.bookingRecord.findMany({
+    where: { requesterId: userId, lastEnd: { gte: new Date(Date.now() - 30 * 86400000) } },
+    orderBy: { firstStart: 'asc' },
+    take: 100,
+  });
+  const hostIds = Array.from(new Set(mine.map((r) => r.hostId)));
+  const hosts = hostIds.length ? await prisma.user.findMany({ where: { id: { in: hostIds } }, select: { id: true, name: true, email: true } }) : [];
+  const hostName = new Map(hosts.map((h) => [h.id, h.name || h.email]));
+  return mine.map((r) => {
+    const result = (r.result || {}) as any;
+    return {
+      group: r.id,
+      title: r.title,
+      typeName: r.typeName,
+      hostName: hostName.get(r.hostId) || '',
+      multi: r.multi,
+      starts: (Array.isArray(r.meetings) ? (r.meetings as any[]) : []).map((m) => String(m.s)),
+      end: r.lastEnd.toISOString(),
+      meetLink: result?.bookings?.[0]?.meetLink || null,
+      cancelledAt: result?.cancelledAt || null,
+    };
+  });
 }
 
 export async function loadHost(userId: number) {

@@ -8,7 +8,7 @@ import { BOOKING_LIMITS, type Iv } from '@/lib/booking/engine';
 import { GoogleCalendarApi, decryptToken, fetchCalendarTimeZone, revokeToken } from '@/lib/booking/google';
 import {
   bookingFailure, engineFor, hostConfig, hostLogger, isConnected, loadHost, recordBlocks, recordMeetings,
-  requireBookingUser, saveHostConfig, scanOrphans,
+  hiddenFromBooking, isBookingHost, requireBookingHost, requireBookingUser, saveHostConfig, scanOrphans,
 } from '@/lib/booking/server';
 
 type Fail = { ok: false; error: string; detail?: string };
@@ -19,7 +19,7 @@ type Fail = { ok: false; error: string; detail?: string };
 
 export async function saveBookingRulesAction(config: BookingConfig): Promise<{ ok: true; config: BookingConfig } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     const saved = await saveHostConfig(user.id, normalizeBookingConfig(config));
     revalidatePath('/booking');
     return { ok: true, config: saved };
@@ -31,7 +31,7 @@ export async function saveBookingRulesAction(config: BookingConfig): Promise<{ o
 /** Liga/desliga só a limpeza automática, sem mexer no resto das regras (nem no rascunho da tela). */
 export async function setAutoCleanupAction(on: boolean): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     const config = hostConfig(await loadHost(user.id));
     config.settings.autoCleanup = Boolean(on);
     await saveHostConfig(user.id, config);
@@ -43,7 +43,7 @@ export async function setAutoCleanupAction(on: boolean): Promise<{ ok: true } | 
 
 export async function setAcceptingAction(accepting: boolean): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     const row = await loadHost(user.id);
     if (row) await prisma.bookingHost.update({ where: { userId: user.id }, data: { accepting } });
     else await prisma.bookingHost.create({ data: { userId: user.id, config: hostConfig(null) as any, accepting } });
@@ -56,7 +56,7 @@ export async function setAcceptingAction(accepting: boolean): Promise<{ ok: true
 
 export async function disconnectGoogleAction(): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     const row = await loadHost(user.id);
     if (row?.refreshTokenEnc) {
       try { await revokeToken(decryptToken(row.refreshTokenEnc)); } catch { /* segue */ }
@@ -77,7 +77,7 @@ export async function disconnectGoogleAction(): Promise<{ ok: true } | Fail> {
 /** Diagnóstico: a agenda responde? Atualiza o fuso guardado. */
 export async function testConnectionAction(): Promise<{ ok: true; email: string; timeZone: string; records: number; upcoming: number } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingHost();
     const row = await loadHost(user.id);
     if (!row || !isConnected(row)) throw new BookingError('calendar_not_connected');
     const api = new GoogleCalendarApi(row);
@@ -105,7 +105,7 @@ export type HostBooking = {
 /** Agendamentos recebidos (últimos 180 dias), com o estado real de cada evento. */
 export async function listHostBookingsAction(): Promise<{ ok: true; bookings: HostBooking[]; truncated: number } | Fail> {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingHost();
     const row = await loadHost(user.id);
     if (!row) return { ok: true, bookings: [], truncated: 0 };
     const since = new Date(Date.now() - 180 * 86400000);
@@ -145,7 +145,7 @@ export async function listHostBookingsAction(): Promise<{ ok: true; bookings: Ho
 
 export async function deleteBookingEventsAction(groups: string[], scope: 'all' | 'blocks' | 'before' | 'after'): Promise<{ ok: true; removed: number; failed: number } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     const row = await loadHost(user.id);
     if (!row) throw new BookingError('calendar_not_connected');
     const safeScope = (['all', 'blocks', 'before', 'after'] as const).includes(scope) ? scope : 'blocks';
@@ -169,7 +169,7 @@ export async function deleteBookingEventsAction(groups: string[], scope: 'all' |
 
 export async function scanOrphansAction(kind: 'deleted' | 'declined') {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingHost();
     const row = await loadHost(user.id);
     if (!row) throw new BookingError('calendar_not_connected');
     const { engine } = engineFor(row);
@@ -182,7 +182,7 @@ export async function scanOrphansAction(kind: 'deleted' | 'declined') {
 
 export async function getBookingLogAction() {
   try {
-    const user = await requireBookingUser();
+    const user = await requireBookingHost();
     const rows = await prisma.bookingLog.findMany({ where: { hostId: user.id }, orderBy: { id: 'desc' }, take: 300 });
     return {
       ok: true as const,
@@ -195,7 +195,7 @@ export async function getBookingLogAction() {
 
 export async function clearBookingLogAction(): Promise<{ ok: true } | Fail> {
   try {
-    const user = await requireBookingUser('escrita');
+    const user = await requireBookingHost('escrita');
     await prisma.bookingLog.deleteMany({ where: { hostId: user.id } });
     return { ok: true };
   } catch (e) {
@@ -211,6 +211,9 @@ async function bookableHost(hostId: number, typeId: string, modo: 'leitura' | 'e
   const user = await requireBookingUser(modo);
   const row = await loadHost(hostId);
   if (!row || !isConnected(row) || !row.accepting) throw new BookingError('host_unavailable');
+  // Só dá para agendar com um SE, e nunca com as contas ocultas do agendamento.
+  const hostUser = await prisma.user.findUnique({ where: { id: hostId }, select: { email: true, role: true, isAdmin: true } });
+  if (!hostUser || !isBookingHost(hostUser) || hiddenFromBooking(hostUser.email)) throw new BookingError('host_unavailable');
   const config = hostConfig(row);
   // Na própria agenda (prévia das regras) todos os tipos valem.
   const types = user.id === hostId ? config.types : allowedTypes(config, { email: user.email, segment: user.segment });

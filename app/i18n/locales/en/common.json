@@ -1990,7 +1990,8 @@
       },
       "subtitle": "Each SE only shows the meeting types they made available to you.",
       "title": "Book with",
-      "titleAccent": "another SE"
+      "titleAccent": "another SE",
+      "titleAccentBooker": "an SE"
     },
     "roles": {
       "block": "held slot",
