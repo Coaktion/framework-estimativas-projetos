@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { exigirAcesso, semCache } from '@/lib/zdcfg/acesso';
+import { exigirAcesso, somenteLeitura, semCache } from '@/lib/zdcfg/acesso';
 import { ErroCofre, credenciais } from '@/lib/zdcfg/cofre';
 import { FaltaRef, executarPasso } from '@/lib/zdcfg/passos';
 import type { Base, Ctx, Passo } from '@/lib/zdcfg/plano';
@@ -16,6 +16,8 @@ export async function POST(req: Request) {
   const quem = await exigirAcesso();
   if (quem instanceof NextResponse) return quem;
   const b = (await req.json()) as { envId: string; aplicar: boolean; base: Base; passo: Passo; ctx: Ctx };
+  // Simular (aplicar=false) não mexe em nada: Só leitura pode. Aplicar exige Total.
+  if (b.aplicar && quem.nivel !== 'FULL') return somenteLeitura();
   try {
     const creds = await credenciais(quem, String(b.envId || ''));
     const c = new ZendeskClient(creds, !b.aplicar, b.ctx?.fakeId ?? 1000, b.ctx?.guideSub || undefined);

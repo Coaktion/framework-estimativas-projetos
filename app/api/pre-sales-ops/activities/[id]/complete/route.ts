@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   return handler(async () => {
-    const u = await exigirUsuario();
+    const u = await exigirUsuario('escrita');
     const texto = await req.text();
     const body = bodyConclusao.parse(texto.trim() ? JSON.parse(texto) : {});
     return ok(

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   return handler(async () => {
-    const u = await exigirUsuario();
+    const u = await exigirUsuario('escrita');
     const { itens } = await lerBody(req, bodyTriagemLote);
     // o zod já validou; o cast só existe porque, sem strictNullChecks (tsconfig
     // do portal), o tipo inferido pelo zod marca todo campo como opcional

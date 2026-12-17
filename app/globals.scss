@@ -517,3 +517,18 @@ html:has(body.has-editor-bar) {
 .tab-content {
   @apply transition-all duration-700;
 }
+
+/* Modo Só leitura (Admin › Permissões por segmento): o editor ganha a classe
+   tc-readonly e os botões de ação marcados com data-ro-hide somem. */
+.tc-readonly [data-ro-hide] {
+  display: none !important;
+}
+/* Campos de dado desabilitados no modo Só leitura: aparência de "travado". */
+.tc-readonly :is(input, select, textarea):disabled,
+.tc-readonly button:disabled:not([aria-pressed="true"]) {
+  cursor: not-allowed;
+}
+.tc-readonly :is(input, select, textarea):disabled {
+  opacity: 0.75;
+  background-color: var(--bg-input, #f8fafc);
+}

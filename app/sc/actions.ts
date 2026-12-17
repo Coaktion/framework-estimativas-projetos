@@ -5,12 +5,12 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
-import { canAccessScopes } from "@/lib/segments";
+import { canWriteArea } from "@/lib/segments";
 import { assertProjectAccess } from "@/lib/project-access";
 
 export async function createProjectAction(formData: FormData) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !canAccessScopes(session.user as any)) {
+  if (!session?.user?.id || !canWriteArea(session.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
 
@@ -35,7 +35,7 @@ export async function createProjectAction(formData: FormData) {
 /** Renomeia um projeto (edição inline no cabeçalho do editor). */
 export async function renameProjectAction(projectId: number, rawName: string) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
 
@@ -56,7 +56,7 @@ export async function renameProjectAction(projectId: number, rawName: string) {
 
 export async function deleteProjectAction(projectId: number) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
   await assertProjectAccess(projectId, session!.user as any, 'manage');

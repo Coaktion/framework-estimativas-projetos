@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useMemo, useEffect } from 'react';
 import type { FormEvent } from 'react';
-import { Plus, Trash2, ExternalLink, Lock, Globe, X, Loader2, Zap, Search, List, LayoutGrid, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, ExternalLink, Lock, Globe, X, Loader2, Zap, Search, List, LayoutGrid, ChevronRight, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { useAppRouter } from '@/components/AppBlockingLoader';
 import { createProjectAction, deleteProjectAction } from './actions';
@@ -38,7 +38,7 @@ type ProjectVersionChip = {
   createdAt: string | Date;
 };
 
-export default function ProjectDashboardClient({ projects, currentUserId }: any) {
+export default function ProjectDashboardClient({ projects, currentUserId, readOnly = false }: any) {
   const { t } = useTranslation();
   const { dateLocale } = useLanguage();
   const router = useAppRouter();
@@ -120,6 +120,13 @@ export default function ProjectDashboardClient({ projects, currentUserId }: any)
 
   return (
     <div className="space-y-8">
+      {readOnly && (
+        <div role="status" className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-900/20 dark:text-amber-100">
+          <Eye className="w-4 h-4 shrink-0" />
+          <span className="text-label font-medium">{t('readOnly.title')}</span>
+          <span className="text-caption opacity-80">{t('readOnly.hint')}</span>
+        </div>
+      )}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
         <div className="min-w-0">
           <h1 className="text-brand-dark font-heading text-page">{t('sc.title')}</h1>
@@ -150,14 +157,14 @@ export default function ProjectDashboardClient({ projects, currentUserId }: any)
               className="w-full h-11 bg-white border border-slate-300 rounded-[10px] pl-10 pr-3 text-body outline-none focus:border-brand-primary focus:ring-[3px] focus:ring-[color:var(--focus-ring)] transition-colors placeholder:text-slate-500"
             />
           </label>
-          <button
+          {!readOnly && <button
             onClick={() => !isCreatingProject && !isDeletingProject && setIsModalOpen(true)}
             disabled={isCreatingProject || isDeletingProject}
             className="h-11 brand-bg-primary px-5 rounded-full text-body font-medium btn-premium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5 shrink-0" />
             <span>{t('sc.newProject')}</span>
-          </button>
+          </button>}
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
+import { canWriteArea } from "@/lib/segments";
 import { normalizeCalculatorTrainingLevel } from "@/lib/training-tiers";
 import {
   MIGRATION_SCOPE_CATEGORY,
@@ -63,6 +64,10 @@ export async function saveAEEstimateAction(formData: any): Promise<AESaveResult>
 
   if (!session?.user) {
     return saveError('auth', getServerT()('errors.notAuthenticated'));
+  }
+  // Salvar estimativa é escrita na Calculadora: só com nível Total.
+  if (!canWriteArea(session.user as any, 'ae')) {
+    return saveError('auth', getServerT()('errors.notAuthorized'));
   }
 
   const {
@@ -250,8 +255,10 @@ export type AEToEstimateTarget =
 export async function createEstimateFromAEAction(estimateId: number, target: AEToEstimateTarget) {
   const session: any = await getServerSession(authOptions);
   const user = session?.user;
-  const { canUseSeTools, canAccessScopes } = await import('@/lib/segments');
-  if (!user || !canUseSeTools(user) || !canAccessScopes(user)) {
+  const { canUseSeTools, canWriteArea, getAccessLevel } = await import('@/lib/segments');
+  // Cria (ou acrescenta versão a) um projeto de Estimativas: exige escrita lá
+  // e, no mínimo, leitura na Calculadora (de onde vem a estimativa).
+  if (!user || !canUseSeTools(user) || !canWriteArea(user, 'scopes') || getAccessLevel(user, 'ae') === 'NONE') {
     return { ok: false as const, error: getServerT()('errors.notAuthorized') };
   }
   try {
@@ -381,7 +388,7 @@ export async function listProjectsForAEAction(query: string) {
 export async function deleteAEEstimatesAction(ids: number[]) {
   const session: any = await getServerSession(authOptions);
   const user = session?.user;
-  if (!user?.id) return { ok: false as const, error: getServerT()('errors.notAuthorized') };
+  if (!user?.id || !canWriteArea(user, 'ae')) return { ok: false as const, error: getServerT()('errors.notAuthorized') };
   const wanted = Array.from(new Set((ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
   if (!wanted.length) return { ok: true as const, count: 0 };
   const rows = await prisma.aEEstimate.findMany({ where: { id: { in: wanted }, deletedAt: null }, select: { id: true, createdBy: true } });

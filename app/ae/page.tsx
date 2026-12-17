@@ -7,6 +7,8 @@ import { cookies } from "next/headers";
 import { AE_VIEW_COOKIE } from "@/lib/editor-view";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getAccessLevel } from "@/lib/segments";
 
 // Depende da URL (?cloneFrom=, ?client=) e da configuração ativa no banco:
 // nunca deve ser pré-renderizada no build.
@@ -14,6 +16,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function AEPage({ searchParams }: { searchParams: { client?: string; cloneFrom?: string } }) {
   const session = await getServerSession(authOptions);
+  // Nova estimativa é escrita: Nenhum volta ao início; Só leitura vai ao histórico.
+  const level = getAccessLevel(session?.user as any, 'ae');
+  if (level === 'NONE') redirect('/');
+  if (level === 'READ') redirect('/ae/history');
   const categoriesData = await prisma.category.findMany({
     where: { isActive: true },
     orderBy: { name: 'asc' },

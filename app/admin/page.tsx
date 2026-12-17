@@ -146,6 +146,7 @@ export default async function AdminPage() {
       trainingLibrary={trainingLibrary}
       trainingTiersSaved={trainingTiersSaved}
       segmentPermissions={segmentPermissions.matrix}
+      segmentLevels={segmentPermissions.levels}
       segmentPermissionsSaved={segmentPermissions.saved}
     />
   );

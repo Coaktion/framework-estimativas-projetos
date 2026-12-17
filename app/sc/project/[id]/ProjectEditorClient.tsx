@@ -330,7 +330,7 @@ function normalizeLayoutConfig(
   return { categoryOrder, subcategoryOrder, itemOrder };
 }
 
-export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts, trainingTiers }: any) {
+export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts, trainingTiers, readOnly = false }: any) {
   const { t } = useTranslation();
   const { language, dateLocale } = useLanguage();
 
@@ -1611,7 +1611,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     const splitSum = splitQuantityOf(a);
     return (
       <div className="inline-flex flex-col items-center gap-1.5">
-        <select
+        <select disabled={readOnly}
           value={phaseChoiceOf(a)}
           onChange={(e) => {
             const v = e.target.value;
@@ -1633,7 +1633,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             {a.parts.map((part) => (
               <label key={part.phase} className="flex items-center gap-1.5 text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)]">
                 <span>{t('editor.phaseShort', { n: part.phase })}</span>
-                <input
+                <input disabled={readOnly}
                   type="number"
                   min={0}
                   step="any"
@@ -1728,7 +1728,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       {!compact && (
         <span className="hidden md:inline text-caption font-medium text-brand-dark whitespace-nowrap">{t('editor.trainingTierLabel')}</span>
       )}
-      <select
+      <select disabled={readOnly}
         value={trainingTier || ''}
         onChange={(e) => { const next = normalizeTrainingTier(e.target.value); if (next) setTrainingTier(next); }}
         aria-label={t('editor.trainingTierAria')}
@@ -1774,14 +1774,14 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         <td className="py-4 text-right">
           <div className="flex items-center justify-end space-x-2">
             <label className="flex items-center cursor-pointer group/toggle" title={t('editor.manualAdjustment')}>
-              <input type="checkbox" name={checkKey} checked={manualOn} onChange={handleInputChange} className="sr-only" />
+              <input disabled={readOnly} type="checkbox" name={checkKey} checked={manualOn} onChange={handleInputChange} className="sr-only" />
               <div className={`w-6 h-3 rounded-full relative shadow-inner transition-all ${manualOn ? 'bg-brand-secondary dark:bg-[color:var(--secondary)]' : 'bg-slate-100 dark:bg-[color:var(--bg-input)] dark:border dark:border-[color:var(--border-main)]'}`}>
                 <div className={`absolute top-[1px] left-[1px] bg-white dark:bg-[color:var(--bg-card)] rounded-full h-2.5 w-2.5 transition-all ${manualOn ? 'translate-x-3' : ''}`} />
               </div>
               {!ultraCompact && <span className="ml-1.5 text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] group-hover/toggle:text-brand-secondary dark:group-hover/toggle:text-[color:var(--secondary)] transition-colors">{t('common.manual')}</span>}
             </label>
             {manualOn && (
-              <NumericInput
+              <NumericInput disabled={readOnly}
                 mode="decimal"
                 name={valKey}
                 value={formData[valKey] || ''}
@@ -1814,7 +1814,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
         {!compact && (
           <span className="hidden md:inline text-caption font-medium text-brand-dark whitespace-nowrap">{t('editor.phaseBulkLabel')}</span>
         )}
-        <select
+        <select disabled={readOnly}
           value={current}
           onChange={(e) => {
             const v = e.target.value;
@@ -2574,7 +2574,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
                 {canDeleteVersion && (
-                  <button
+                  <button data-ro-hide
                     type="button"
                     onClick={handleDeleteVersion}
                     disabled={isPending}
@@ -2731,7 +2731,8 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
   }
 
   return (
-    <form className={`${ultraCompact ? 'editor-ultra space-y-3' : 'space-y-8'} pb-12 xl:mx-[calc((100%_-_min(100vw_-_80px,1680px))/2)]`} onSubmit={(e) => e.preventDefault()}>
+    <form className={`${ultraCompact ? 'editor-ultra space-y-3' : 'space-y-8'} pb-12 xl:mx-[calc((100%_-_min(100vw_-_80px,1680px))/2)]${readOnly ? ' tc-readonly' : ''}`} onSubmit={(e) => e.preventDefault()}>
+      {readOnly && <ReadOnlyNotice />}
       {/* Header: Project Controls */}
       <div className="bg-white p-8 rounded-3xl border border-slate-300 mb-8 shadow-sm">
         <div className="flex flex-col space-y-6">
@@ -2759,7 +2760,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   />
                 ) : (
                   <h1 className="text-brand-dark font-heading text-section ">
-                    <button
+                    <button disabled={readOnly}
                       type="button"
                       onClick={startEditingName}
                       title={t('editor.renameProject')}
@@ -2768,7 +2769,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                       <span>{projectName}</span>
                       {isRenaming
                         ? <Loader2 className="w-4 h-4 text-slate-400 animate-spin shrink-0" />
-                        : <Pencil className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0" />}
+                        : !readOnly && <Pencil className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0" />}
                     </button>
                   </h1>
                 )}
@@ -2794,7 +2795,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             </div>
             
             <div className="flex items-center gap-3 w-full lg:w-auto min-w-0">
-              <button 
+              <button data-ro-hide 
                 type="button" 
                 onClick={handleClone}
                 disabled={isPending || !currentVersion}
@@ -2861,7 +2862,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8 pt-8 border-t border-slate-200 dark:border-[color:var(--border-main)]">
             <div className="space-y-2">
               <label className="block text-caption font-medium text-slate-400 ml-1">{t('plans.sku')}</label>
-              <select
+              <select disabled={readOnly}
                 value={skuType}
                 onChange={(e) => setSkuType(normalizeSkuType(e.target.value))}
                 className="w-full bg-white border border-slate-300 rounded-xl px-5 py-3 text-label font-medium tracking-tight focus:ring-2 focus:ring-brand-primary outline-none transition-all"
@@ -2872,7 +2873,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             </div>
             <div className="space-y-2">
               <label className="block text-caption font-medium text-slate-400 ml-1">{t('plans.tier')}</label>
-              <select
+              <select disabled={readOnly}
                 value={planTier}
                 onChange={(e) => setPlanTier(normalizePlanTier(e.target.value))}
                 className="w-full bg-white border border-slate-300 rounded-xl px-5 py-3 text-label font-medium tracking-tight focus:ring-2 focus:ring-brand-primary outline-none transition-all"
@@ -2885,7 +2886,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             <div className="space-y-2">
               <label className="block text-caption font-medium text-slate-400 ml-1">{t('editor.deploymentType')}</label>
               <div className="flex bg-slate-100 dark:bg-[color:var(--bg-input)] p-1 rounded-xl max-w-md">
-                <button
+                <button disabled={readOnly}
                   type="button"
                   onClick={() => setDeploymentType('new')}
                   className={`flex-1 py-2.5 rounded-lg text-caption font-medium transition-all ${
@@ -2896,7 +2897,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                 >
                   {t('editor.deploymentNew')}
                 </button>
-                <button
+                <button disabled={readOnly}
                   type="button"
                   onClick={() => setDeploymentType('optimization')}
                   className={`flex-1 py-2.5 rounded-lg text-caption font-medium transition-all ${
@@ -2911,7 +2912,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             </div>
             <div className="space-y-2">
               <label htmlFor="editor-phase-count" className="block text-caption font-medium text-slate-400 ml-1">{t('editor.phaseCount')}</label>
-              <select
+              <select disabled={readOnly}
                 id="editor-phase-count"
                 value={phaseCount}
                 onChange={(e) => setPhaseCount(normalizePhaseCount(e.target.value))}
@@ -2925,7 +2926,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             </div>
             <div className="space-y-2">
               <label htmlFor="editor-project-region" className="block text-caption font-medium text-slate-400 ml-1">{t('editor.projectRegion')}</label>
-              <select
+              <select disabled={readOnly}
                 id="editor-project-region"
                 value={projectRegion}
                 onChange={(e) => setProjectRegion(normalizeRegion(e.target.value) || '')}
@@ -2952,7 +2953,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                     {versionName || t('editor.versionNotSaved', { name: nextVersionLabel })}
                   </span>
                   {currentVersion && !isEditingDescription && (
-                    <button
+                    <button data-ro-hide
                       type="button"
                       onClick={() => { setDescriptionDraft(versionDescription); setIsEditingDescription(true); }}
                       disabled={isSavingDescription}
@@ -3278,7 +3279,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
               {visibleCategories.map((cat: string) => {
                 const isChecked = formData[`check_area_${cat}`] === 'on';
                 return (
-                  <button
+                  <button disabled={readOnly}
                     key={cat}
                     type="button"
                     aria-pressed={isChecked}
@@ -3327,7 +3328,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                     {visibleCategories.map((cat: string, index: number) => {
                       const isChecked = formData[`check_area_${cat}`] === 'on';
                       return (
-                        <button
+                        <button disabled={readOnly}
                           key={cat}
                           type="button"
                           onClick={() => {
@@ -3407,7 +3408,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                           : 'border-slate-300 dark:border-[color:var(--border-main)] text-slate-500 dark:text-[color:var(--text-muted)] hover:border-brand-primary'
                       }`}
                     >
-                      <input
+                      <input disabled={readOnly}
                         type="checkbox"
                         checked={on}
                         onChange={(e) => toggleShortcut(sc, e.target.checked)}
@@ -3459,7 +3460,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
               visibleCategories
                 .filter((cat: string) => formData[`check_area_${cat}`] === 'on')
                 .map((cat: string) => (
-                  <button
+                  <button disabled={readOnly}
                     key={cat}
                     type="button"
                     onClick={() => setCategoryChecked(cat, false)}
@@ -3839,7 +3840,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       </td>
                                       <td className="py-4 px-4">
                                         <div className="flex justify-center">
-                                          <NumericInput
+                                          <NumericInput disabled={readOnly}
                                             mode="integer"
                                             name={`item_${p.id}_qty`}
                                             value={formData[`item_${p.id}_qty`] || ''}
@@ -3866,7 +3867,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       <td className="py-4 text-right">
                                         <div className="flex items-center justify-end space-x-2">
                                           <label className="flex items-center cursor-pointer group/toggle" title={t('editor.manualAdjustment')}>
-                                            <input
+                                            <input disabled={readOnly}
                                               type="checkbox"
                                               name={`item_override_check_${p.id}`}
                                               checked={formData[`item_override_check_${p.id}`] === 'on'}
@@ -3883,7 +3884,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                             {!ultraCompact && <span className="ml-1.5 text-caption font-medium text-slate-400 dark:text-[color:var(--text-muted)] group-hover/toggle:text-brand-secondary dark:group-hover/toggle:text-[color:var(--secondary)] transition-colors ">{t('common.manual')}</span>}
                                           </label>
                                           {formData[`item_override_check_${p.id}`] === 'on' && (
-                                            <NumericInput
+                                            <NumericInput disabled={readOnly}
                                               mode="decimal"
                                               name={`item_override_val_${p.id}`}
                                               value={formData[`item_override_val_${p.id}`] || ''}
@@ -3935,7 +3936,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                           return (
                             <tr key={pkg.id} className="bg-white hover:bg-slate-50/20 transition-colors">
                               <td className="py-4 text-body align-top pr-4">
-                                <input 
+                                <input disabled={readOnly} 
                                   type="text" 
                                   value={pkg.name}
                                   onChange={(e) => updateCustomPackage(pkg.id, 'name', e.target.value)}
@@ -3943,7 +3944,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                   className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-label mb-2 font-medium text-brand-dark focus:ring-2 focus:ring-brand-primary outline-none transition-all"
                                 />
                                 <div className="flex items-center space-x-2 mb-2">
-                                  <select 
+                                  <select disabled={readOnly} 
                                     value={pkg.skill}
                                     onChange={(e) => updateCustomPackage(pkg.id, 'skill', e.target.value)}
                                     className="bg-slate-50 border border-slate-200 rounded px-3 py-1.5 text-caption font-medium tracking-tight outline-none focus:ring-1 focus:ring-brand-primary"
@@ -3956,13 +3957,13 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                   </select>
                                 </div>
                                 <div className="flex space-x-2">
-                                  <textarea 
+                                  <textarea disabled={readOnly} 
                                     value={pkg.scopeIn}
                                     onChange={(e) => updateCustomPackage(pkg.id, 'scopeIn', e.target.value)}
                                     placeholder={t('editor.included')} rows={1} 
                                     className="text-caption font-bold w-1/2 bg-white border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-brand-primary outline-none transition-all"
                                   />
-                                  <textarea 
+                                  <textarea disabled={readOnly} 
                                     value={pkg.scopeOut}
                                     onChange={(e) => updateCustomPackage(pkg.id, 'scopeOut', e.target.value)}
                                     placeholder={t('editor.notIncluded')} rows={1} 
@@ -3971,7 +3972,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                 </div>
                               </td>
                               <td className="py-4 text-label align-top text-center pt-6 font-medium text-slate-400 dark:text-[color:var(--text-main)]">
-                                <NumericInput
+                                <NumericInput disabled={readOnly}
                                   mode="decimal"
                                   value={pkg.hours || ''}
                                   onValueChange={(v) => updateCustomPackage(pkg.id, 'hours', v)}
@@ -3980,7 +3981,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                 />
                               </td>
                               <td className="py-4 text-label align-top text-center pt-6">
-                                <NumericInput
+                                <NumericInput disabled={readOnly}
                                   mode="integer"
                                   value={pkg.qty || ''}
                                   onValueChange={(v) => updateCustomPackage(pkg.id, 'qty', v)}
@@ -4004,7 +4005,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                               <td className="py-4 text-label align-top text-right pt-6">
                                 <div className="flex items-center justify-end space-x-2">
                                   <label className="flex items-center cursor-pointer group/toggle">
-                                    <input 
+                                    <input disabled={readOnly} 
                                       type="checkbox" 
                                       checked={pkg.overrideCheck}
                                       onChange={(e) => updateCustomPackage(pkg.id, 'overrideCheck', e.target.checked)}
@@ -4020,7 +4021,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                     <span className="ml-2 text-caption font-medium text-slate-400 group-hover/toggle:text-brand-secondary transition-colors ">{t('common.manual')}</span>
                                   </label>
                                   {pkg.overrideCheck && (
-                                    <NumericInput
+                                    <NumericInput disabled={readOnly}
                                       mode="decimal"
                                       value={pkg.overrideVal || ''}
                                       onValueChange={(v) => updateCustomPackage(pkg.id, 'overrideVal', v)}
@@ -4028,7 +4029,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                       className="w-16 bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-label font-medium text-right focus:ring-2 focus:ring-brand-secondary outline-none"
                                     />
                                   )}
-                                  <button 
+                                  <button data-ro-hide 
                                     type="button" 
                                     onClick={() => {
                                       if(confirm(t('editor.confirmRemove'))) {
@@ -4052,7 +4053,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   </div>
                   
                   <div className={`${ultraCompact ? 'mt-2 pt-2' : 'mt-6 pt-4'} border-t border-slate-50 dark:border-[color:var(--border-main)]`}>
-                    <button 
+                    <button data-ro-hide 
                       type="button" 
                       onClick={() => addCustomPackage(cat)}
                       className="inline-flex items-center px-5 py-2.5 rounded-xl bg-brand-dark dark:bg-[color:var(--primary)] dark:text-brand-ink text-[color:var(--bg-main)] text-caption font-medium hover:opacity-90 dark:hover:opacity-90 transition-all group shadow-md"
@@ -4076,7 +4077,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                             <p className="text-caption font-medium text-slate-400 ">{t('editor.marketplaceFlatNote')}</p>
                           </div>
                         </div>
-                        <button 
+                        <button data-ro-hide 
                           type="button"
                           onClick={addMarketplaceApp}
                           className="bg-brand-primary text-brand-ink px-4 py-2 rounded-xl text-caption font-medium hover:opacity-90 transition-all flex items-center space-x-2 shadow-lg shadow-green-900/10"
@@ -4092,7 +4093,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                             <div className="flex-1 space-y-3">
                               <div className="space-y-1">
                                 <label className="text-caption font-medium text-slate-400 ml-1">{t('editor.appName')}</label>
-                                <input 
+                                <input disabled={readOnly} 
                                   type="text"
                                   value={app.name}
                                   onChange={(e) => updateMarketplaceApp(app.id, 'name', e.target.value)}
@@ -4102,7 +4103,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                               </div>
                               <div className="space-y-1">
                                 <label className="text-caption font-medium text-slate-400 ml-1">{t('editor.marketplaceLink')}</label>
-                                <input 
+                                <input disabled={readOnly} 
                                   type="url"
                                   value={app.link}
                                   onChange={(e) => updateMarketplaceApp(app.id, 'link', e.target.value)}
@@ -4117,7 +4118,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                                 </div>
                               )}
                             </div>
-                            <button 
+                            <button data-ro-hide 
                               type="button"
                               onClick={() => removeMarketplaceApp(app.id)}
                               className="mt-6 p-2 text-slate-300 hover:text-red-500 transition-colors bg-white rounded-lg border border-slate-200 shadow-sm"
@@ -4174,20 +4175,20 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
           {/* Skill Breakdown · 3 colunas: Implantação | SD | GP/DEV/DESIGN */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pb-4 border-b border-slate-100 dark:border-[color:var(--border-main)]">
             {/* Coluna 1: Implantação (altura total) */}
-            <SkillCard skill="Implantação" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} />
+            <SkillCard skill="Implantação" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} />
 
             {/* Coluna 2: Solution Design (altura total) */}
-            <SkillCard skill="Solution Design" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} />
+            <SkillCard skill="Solution Design" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} />
 
             {/* Coluna 3: GP + Desenvolvimento + Design (stack vertical */}
             <div className="flex flex-col gap-5">
-              <SkillCard skill="GP" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} compact />
-              <SkillCard skill="Desenvolvimento" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} compact />
-              <SkillCard skill="Design" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} compact />
+              <SkillCard skill="GP" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} compact />
+              <SkillCard skill="Desenvolvimento" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} compact />
+              <SkillCard skill="Design" totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} compact />
               {/* Skills cadastradas no Admin além das cinco padrão (ou item sem skill):
                   as horas delas contam no total, então aparecem aqui. */}
               {extraSkills.map((skill) => (
-                <SkillCard key={skill} skill={skill} totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} compact />
+                <SkillCard key={skill} skill={skill} totals={totals} percents={percents} overrides={overrides} variables={variables} setPercents={setPercents} setOverrides={setOverrides} readOnly={readOnly} compact />
               ))}
             </div>
           </div>
@@ -4871,7 +4872,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             <span className="block text-caption font-medium text-slate-500 mb-1">{t('editor.techScopeLink')}</span>
             <span className="relative block">
               <LinkIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-              <input
+              <input disabled={readOnly}
                 type="url"
                 value={techLink}
                 onChange={(e) => setTechLink(e.target.value)}
@@ -4884,7 +4885,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
             <span className="block text-caption font-medium text-slate-500 mb-1">{t('editor.requestLink')}</span>
             <span className="relative block">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-              <input
+              <input disabled={readOnly}
                 type="url"
                 value={zohoLink}
                 onChange={(e) => setZohoLink(e.target.value)}
@@ -4959,7 +4960,7 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
               <span className="block text-caption text-slate-500">{t('editor.grandTotal')}</span>
               <span className="font-heading text-[26px] leading-none text-brand-dark tabular-nums">{Math.round(totals.grandTotal || 0)}H</span>
             </div>
-            <button
+            <button data-ro-hide
               type="button"
               onClick={handleSave}
               disabled={isPending}
@@ -5097,7 +5098,9 @@ function SkillCard({
   setPercents,
   setOverrides,
   compact = false,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   skill: string;
   totals: any;
   percents: { gp: number; discovery: number; validation: number };
@@ -5151,12 +5154,14 @@ function SkillCard({
         {isImpl && (
           <div className="grid grid-cols-1 gap-1.5 w-full mt-1">
             <InlinePercentCtrl
+              readOnly={readOnly}
               label={t('ae.discovery')}
               value={percents.discovery}
               onChange={(n) => setPercents(p => ({ ...p, discovery: Math.max(0, n) }))}
               onReset={() => setPercents(p => ({ ...p, discovery: getVariableNumber(variables, ['DISCOVERY_STANDARD'], 0) }))}
             />
             <InlinePercentCtrl
+              readOnly={readOnly}
               label={t('ae.validation')}
               value={percents.validation}
               onChange={(n) => setPercents(p => ({ ...p, validation: Math.max(0, n) }))}
@@ -5167,6 +5172,7 @@ function SkillCard({
         {isGP && (
           <div className="w-full mt-1">
             <InlinePercentCtrl
+              readOnly={readOnly}
               label="GP"
               value={percents.gp}
               onChange={(n) => setPercents(p => ({ ...p, gp: Math.max(0, n) }))}
@@ -5245,7 +5251,7 @@ function SkillCard({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {hasOverride && (
-                    <button
+                    <button disabled={readOnly}
                       type="button"
                       onClick={() => setOverrides(o => ({ ...o, discovery: o.discovery !== null ? null : totals.discVal }))}
                       className={`
@@ -5264,7 +5270,7 @@ function SkillCard({
                     </button>
                   )}
                   {isImpl && isValidation && (
-                    <button
+                    <button disabled={readOnly}
                       type="button"
                       onClick={() => setOverrides(o => ({ ...o, validation: o.validation !== null ? null : totals.validVal }))}
                       className={`
@@ -5286,7 +5292,7 @@ function SkillCard({
                     <div className="w-[72px] shrink-0 text-right">
                       {
                         (hasOverride && overrides.discovery !== null) ? (
-                          <NumericInput
+                          <NumericInput disabled={readOnly}
                             mode="decimal"
                             value={overrides.discovery}
                             // Campo vazio não destrava: ao sair, volta o último valor válido.
@@ -5294,7 +5300,7 @@ function SkillCard({
                             className="w-full bg-slate-100 dark:bg-[color:var(--bg-input-solid)] dark:border-[color:var(--border-main)] border border-slate-200 rounded-md px-1.5 py-1 text-caption font-medium text-right text-brand-secondary dark:text-[color:var(--secondary)] outline-none tabular-nums"
                           />
                         ) : (isImpl && isValidation && overrides.validation !== null) ? (
-                          <NumericInput
+                          <NumericInput disabled={readOnly}
                             mode="decimal"
                             value={overrides.validation}
                             onValueChange={(v) => { if (v) setOverrides(o => ({ ...o, validation: parseFloat(v) })); }}
@@ -5336,7 +5342,7 @@ function SkillCard({
             <span className={`text-caption font-medium transition-colors ${overrides.gp !== null ? 'text-brand-primary dark:text-[color:var(--primary)]' : 'text-slate-500 dark:text-[color:var(--text-muted)]'}`}>
               {overrides.gp !== null ? t('common.manual') : t('common.default')}
             </span>
-            <button
+            <button disabled={readOnly}
               type="button"
               onClick={() => setOverrides(o => ({ ...o, gp: o.gp !== null ? null : totals.gpVal }))}
               className={`
@@ -5363,7 +5369,7 @@ function SkillCard({
                 <span className="text-caption font-medium text-slate-500 dark:text-[color:var(--text-muted)] mb-0.5">h</span>
               </div>
             ) : (
-              <NumericInput
+              <NumericInput disabled={readOnly}
                 mode="decimal"
                 value={overrides.gp}
                 onValueChange={(v) => { if (v) setOverrides(o => ({ ...o, gp: parseFloat(v) })); }}
@@ -5383,7 +5389,9 @@ function InlinePercentCtrl({
   onChange,
   onReset,
   full = false,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   label: string;
   value: number;
   onChange: (n: number) => void;
@@ -5397,7 +5405,7 @@ function InlinePercentCtrl({
         {label}
       </span>
       <div className="flex items-center justify-end gap-1 ml-auto">
-        <NumericInput
+        <NumericInput disabled={readOnly}
           mode="decimal"
           allowZero
           value={value}
@@ -5407,7 +5415,7 @@ function InlinePercentCtrl({
         />
         <span className="text-brand-secondary dark:text-[color:var(--secondary)] text-caption font-medium">%</span>
       </div>
-      <button
+      <button disabled={readOnly}
         type="button"
         onClick={onReset}
         className="p-1 rounded-md text-slate-400 dark:text-[color:var(--text-main)] hover:text-brand-primary dark:hover:text-[color:var(--primary)] hover:bg-slate-100 dark:hover:bg-[color:var(--bg-input-solid)] transition-all shrink-0"
@@ -5419,3 +5427,14 @@ function InlinePercentCtrl({
   );
 }
 
+/** Faixa do modo Só leitura (Admin › Permissões por segmento: nível Só leitura em Estimativas). */
+function ReadOnlyNotice() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-900/20 dark:text-amber-100">
+      <Eye className="w-4 h-4 shrink-0" />
+      <span className="text-label font-medium">{t('readOnly.title')}</span>
+      <span className="text-caption opacity-80">{t('readOnly.hint')}</span>
+    </div>
+  );
+}

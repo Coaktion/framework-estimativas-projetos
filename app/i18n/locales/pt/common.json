@@ -835,7 +835,8 @@
     "tplTimeMaterials": "Time & Materials",
     "unavailable": "Indisponível",
     "zdAutoConfigSubtitle": "Demos",
-    "estudosSubtitle": "Time de pré-vendas"
+    "estudosSubtitle": "Time de pré-vendas",
+    "recordingsSubtitle": "Reuniões gravadas por cliente e produto"
   },
   "loader": {
     "brand": "Aktie Now Tool Center"
@@ -889,7 +890,9 @@
     "preSalesOpsMenu": "Pre Sales Ops",
     "preSalesOpsMenuTitle": "Ferramentas do time de pré-vendas: Radar, Estudos, ZD Auto Config e Planejamento",
     "planejamento": "Planejamento",
-    "planejamentoTitle": "Kanban das iniciativas internas do time de pré-vendas"
+    "planejamentoTitle": "Kanban das iniciativas internas do time de pré-vendas",
+    "recordings": "Gravações",
+    "recordingsTitle": "Vídeos de reuniões anteriores com clientes, para consulta"
   },
   "plans": {
     "categoryGateHint": "Abaixo do plano mínimo a categoria inteira desaparece do framework, mesmo que algum item dentro dela não tenha restrição própria. Vazio = sem restrição.",
@@ -1987,7 +1990,8 @@
       },
       "subtitle": "Para cada SE aparecem só os tipos de reunião que ele liberou para você.",
       "title": "Agendar com",
-      "titleAccent": "outro SE"
+      "titleAccent": "outro SE",
+      "titleAccentBooker": "um SE"
     },
     "roles": {
       "block": "horário reservado",
@@ -3060,7 +3064,7 @@
   },
   "permissions": {
     "title": "Permissões por segmento",
-    "intro": "Quem vê e usa cada área do Tool Center, por segmento. ADMIN tem sempre todas as permissões. As mudanças valem na próxima página que cada pessoa abrir.",
+    "intro": "O nível de acesso de cada segmento em cada área do Tool Center, e as capacidades extras. ADMIN tem sempre acesso total. As mudanças valem na próxima página que cada pessoa abrir.",
     "defaultsNotice": "Valendo os padrões: a matriz ainda não foi salva.",
     "reset": "Restaurar padrão",
     "resetConfirm": "Restaurar as permissões padrão de todos os segmentos?",
@@ -3101,6 +3105,58 @@
     "perm_seTools": "Ferramentas do SE",
     "permHint_seTools": "Gerar estimativa do Framework a partir da Calculadora, relatos de bugs e sugestões e changelog.",
     "perm_notifications": "Sininho de notificações",
-    "permHint_notifications": "Ver o sininho sempre (sem esta permissão, ele só aparece quando há notificação)."
+    "permHint_notifications": "Ver o sininho sempre (sem esta permissão, ele só aparece quando há notificação).",
+    "level_NONE": "Nenhum",
+    "level_READ": "Só leitura",
+    "level_FULL": "Total",
+    "levelsLegend": "Nas áreas: Nenhum esconde a área e a API recusa o acesso; Só leitura deixa ver, mas bloqueia criar, editar, excluir, duplicar e mover; Total é o acesso completo.",
+    "perm_recordings": "Gravações de reuniões",
+    "permHint_recordings": "Assistir aos vídeos de reuniões anteriores. Total também envia, edita e exclui."
+  },
+  "readOnly": {
+    "title": "Somente leitura",
+    "hint": "Você pode ver as estimativas, mas não criar, editar, excluir, duplicar ou mover itens."
+  },
+  "viewAs": {
+    "menuTitle": "Ver como",
+    "menuHint": "Use o Tool Center como alguém deste segmento para validar permissões.",
+    "banner": "Visualizando como {{segment}}",
+    "bannerHint": "Menu, permissões e dados são os deste segmento. O Admin fica oculto.",
+    "exit": "Sair da simulação"
+  },
+  "recordings": {
+    "title": "Gravações",
+    "titleAccent": "de reuniões",
+    "subtitle": "Vídeos de reuniões anteriores com clientes, para consulta quando precisar.",
+    "new": "Nova gravação",
+    "edit": "Editar gravação",
+    "search": "Buscar cliente ou descrição...",
+    "allProducts": "Todos os produtos",
+    "empty": "Nenhuma gravação ainda.",
+    "emptyFiltered": "Nenhuma gravação com esses filtros.",
+    "client": "Cliente",
+    "products": "Produtos Zendesk apresentados",
+    "description": "Descrição",
+    "descriptionOptional": "Descrição (opcional)",
+    "descriptionPlaceholder": "Contexto da reunião, pontos importantes, próximos passos...",
+    "driveUrl": "Link do vídeo no Google Drive",
+    "driveUrlHint": "Suba o vídeo numa pasta do Drive compartilhada com a empresa e cole aqui o link de compartilhamento.",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "confirmDelete": "Excluir a gravação de \"{{name}}\"? O vídeo continua no Google Drive.",
+    "watch": "Assistir",
+    "openInDrive": "Abrir no Drive",
+    "close": "Fechar",
+    "addedBy": "Enviado por {{name}} em {{date}}",
+    "count_one": "{{count}} gravação",
+    "count_other": "{{count}} gravações",
+    "playerHint": "Se o vídeo não carregar, confira se você está logado com a conta Google da empresa ou abra no Drive.",
+    "err_client_required": "Informe o nome do cliente.",
+    "err_products_required": "Marque pelo menos um produto.",
+    "err_drive_url_invalid": "Cole um link válido do Google Drive (drive.google.com/file/d/...).",
+    "err_forbidden": "Você não tem permissão para alterar gravações.",
+    "err_not_found": "Gravação não encontrada.",
+    "err_generic": "Não foi possível salvar. Tente de novo."
   }
 }

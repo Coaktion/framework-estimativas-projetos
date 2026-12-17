@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getServerT } from "@/app/i18n/server";
-import { canAccessScopes } from "@/lib/segments";
+import { canWriteArea } from "@/lib/segments";
 import { assertProjectAccess, canReadProject } from "@/lib/project-access";
 import { nextVersionNumber, versionNameFor } from "@/lib/version-utils";
 
@@ -36,7 +36,7 @@ function safeHours(hours: unknown): number {
  */
 export async function saveProjectVersionAction(projectId: number, formData: any) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
   await assertProjectAccess(projectId, session!.user as any);
@@ -106,7 +106,7 @@ export async function saveProjectVersionAction(projectId: number, formData: any)
 
 export async function cloneProjectVersionAction(projectId: number, sourceVersionId: number, description: string, newTechLink: string) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
 
@@ -155,7 +155,7 @@ export async function cloneProjectVersionAction(projectId: number, sourceVersion
  */
 export async function updateVersionDescriptionAction(projectId: number, versionId: number, rawDescription: string) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
   await assertProjectAccess(projectId, session!.user as any);
@@ -182,7 +182,7 @@ export async function updateVersionDescriptionAction(projectId: number, versionI
  */
 export async function deleteProjectVersionAction(projectId: number, versionId: number) {
   const session = await getServerSession(authOptions);
-  if (!canAccessScopes(session?.user as any)) {
+  if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
   const user = session!.user as any;

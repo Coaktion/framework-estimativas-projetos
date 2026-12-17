@@ -48,7 +48,7 @@ import ShortcutsAdmin from '@/components/ShortcutsAdmin';
 import TrainingTiersAdmin from '@/components/TrainingTiersAdmin';
 import SegmentPermissionsAdmin from '@/components/SegmentPermissionsAdmin';
 
-export default function AdminClient({ packages, categories, skills, variables, versions, users, activeAeConfig, aeConfigHistory, zohoConfig, zohoConfigured, editorShortcuts, shortcutCatalog, trainingTiers, trainingLibrary, trainingTiersSaved, segmentPermissions, segmentPermissionsSaved }: any) {
+export default function AdminClient({ packages, categories, skills, variables, versions, users, activeAeConfig, aeConfigHistory, zohoConfig, zohoConfigured, editorShortcuts, shortcutCatalog, trainingTiers, trainingLibrary, trainingTiersSaved, segmentPermissions, segmentLevels, segmentPermissionsSaved }: any) {
   const { t } = useTranslation();
   const { language, dateLocale } = useLanguage();
   const { data: session } = useSession();
@@ -1595,7 +1595,7 @@ export default function AdminClient({ packages, categories, skills, variables, v
 
         {activeTab === 'users' && activeUsersTab === 'permissions' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <SegmentPermissionsAdmin initialMatrix={segmentPermissions} saved={Boolean(segmentPermissionsSaved)} />
+            <SegmentPermissionsAdmin initialMatrix={segmentPermissions} initialLevels={segmentLevels} saved={Boolean(segmentPermissionsSaved)} />
           </div>
         )}
 

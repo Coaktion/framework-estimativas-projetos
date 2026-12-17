@@ -1,7 +1,7 @@
 import prisma from '@/lib/prisma';
-import { canAccessBooking, normalizeSegment } from '@/lib/segments';
+import { normalizeSegment } from '@/lib/segments';
 import { allowedTypes } from '@/lib/booking/config';
-import { getBookingUser, hostConfig, isConnected } from '@/lib/booking/server';
+import { getBookingUser, hiddenFromBooking, hostConfig, isBookingHost, isConnected, loadMyBookings } from '@/lib/booking/server';
 import HostPickerClient, { type HostCard } from './HostPickerClient';
 
 /** SEs (e admins com agenda conectada) com quem dá para agendar. */
@@ -15,7 +15,8 @@ export default async function BookWithSePage() {
   const booker = { email: me.email, segment: me.segment };
 
   const hosts: HostCard[] = users
-    .filter((u) => u.id !== me.id && canAccessBooking(u))
+    // Só SEs (anfitriões), menos as contas que nunca são agendadas.
+    .filter((u) => u.id !== me.id && isBookingHost(u) && !hiddenFromBooking(u.email))
     .map((u) => {
       const row = rowOf.get(u.id) || null;
       const connected = isConnected(row);
@@ -26,5 +27,7 @@ export default async function BookWithSePage() {
     // Admins sem agenda conectada não são SEs: ficam fora da lista.
     .filter((h) => h.status !== 'not_connected' || h.segment === 'SC');
 
-  return <HostPickerClient hosts={hosts} />;
+  // Quem não é SE abre aqui direto: sem o "voltar" e com os próprios agendamentos.
+  const myBookings = me.isHost ? null : await loadMyBookings(me.id);
+  return <HostPickerClient hosts={hosts} isHost={me.isHost} myBookings={myBookings} />;
 }

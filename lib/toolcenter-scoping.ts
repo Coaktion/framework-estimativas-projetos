@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { canAccessScoping } from '@/lib/segments';
+import { canAccessScoping, canWriteArea } from '@/lib/segments';
 import { scopingLigado } from '@/lib/feature-flags';
 import { ToolCenterError, type ToolCenterContext } from '@/lib/toolcenter';
 import { latestBankVersionId, loadBank } from '@/lib/scoping/bank';
@@ -31,9 +31,12 @@ const sessionUrl = (ctx: ToolCenterContext, id: string) => `${ctx.origin}/scopin
 /** As ferramentas de scoping só aparecem onde o módulo está ligado. */
 export const scopingToolsEnabled = scopingLigado;
 
-function assertScoping(ctx: ToolCenterContext) {
+function assertScoping(ctx: ToolCenterContext, mode: 'read' | 'write' = 'read') {
   if (!scopingLigado) throw new ToolCenterError('O Scoping está desligado neste ambiente.', 'forbidden');
   if (!canAccessScoping(ctx.user as any)) throw new ToolCenterError('Seu usuário não tem acesso ao Scoping.', 'forbidden');
+  if (mode === 'write' && !canWriteArea(ctx.user as any, 'scoping')) {
+    throw new ToolCenterError('Seu acesso ao Scoping é somente leitura.', 'forbidden');
+  }
 }
 
 async function openSession(sessionId: string, opts: { write?: boolean } = {}) {
@@ -105,7 +108,7 @@ export const createSessionInput = z.object({
 });
 
 export async function scopingCreateSession(ctx: ToolCenterContext, input: z.infer<typeof createSessionInput>) {
-  assertScoping(ctx);
+  assertScoping(ctx, 'write');
   const bankVersionId = await latestBankVersionId(uid(ctx));
   const bank = await loadBank(bankVersionId);
   const valid = new Set(bank.tracks.map((t) => t.key));
@@ -210,7 +213,7 @@ export const proposeInput = z.object({
 });
 
 export async function scopingProposeAnswers(ctx: ToolCenterContext, input: z.infer<typeof proposeInput>) {
-  assertScoping(ctx);
+  assertScoping(ctx, 'write');
   const s = await openSession(input.sessionId, { write: true });
   const result = await createProposals(s.id, uid(ctx), input.proposals);
   return {
@@ -234,7 +237,7 @@ export const setPendingInput = z.object({
 });
 
 export async function scopingSetPending(ctx: ToolCenterContext, input: z.infer<typeof setPendingInput>) {
-  assertScoping(ctx);
+  assertScoping(ctx, 'write');
   const s = await openSession(input.sessionId, { write: true });
   const bank = await loadBank(s.bankVersionId);
   if (!bank.questions.some((q) => q.key === input.questionKey)) throw new ToolCenterError(`Pergunta ${input.questionKey} não existe neste banco.`);
@@ -308,7 +311,7 @@ export const appendNotesInput = z.object({
  * próximos passos). O bloco vem marcado como complemento do Claude.
  */
 export async function scopingAppendNotes(ctx: ToolCenterContext, input: z.infer<typeof appendNotesInput>) {
-  assertScoping(ctx);
+  assertScoping(ctx, 'write');
   const s = await openSession(input.sessionId);
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const header = `--- Complemento do Claude${input.sourceLabel ? ` (${input.sourceLabel})` : ''} · ${stamp} UTC ---`;

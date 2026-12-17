@@ -2,7 +2,7 @@
  * Operações do Tool Center expostas para integrações (MCP).
  *
  * Tudo aqui age COMO o usuário dono da chave e segue as mesmas regras da tela:
- *  - só quem acessa o editor de escopos (canAccessScopes) usa;
+ *  - só quem acessa o editor de escopos usa (Só leitura: só as ferramentas de leitura);
  *  - projeto visível = do próprio usuário ou não privado (igual à lista /sc);
  *  - versões são sempre CRIADAS — nada aqui altera ou apaga uma versão
  *    existente, um projeto ou o catálogo.
@@ -13,7 +13,7 @@
 
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
-import { canAccessScopes } from '@/lib/segments';
+import { canReadArea, canWriteArea } from '@/lib/segments';
 import { canReadProject } from '@/lib/project-access';
 import { loadFrameworkCatalog, type FrameworkCatalog } from '@/lib/framework-catalog';
 import {
@@ -50,9 +50,16 @@ export interface ToolCenterContext {
   origin: string;
 }
 
-function assertCanUse(ctx: ToolCenterContext) {
-  if (!canAccessScopes(ctx.user as any)) {
+/**
+ * Nível em Estimativas (Admin › Permissões por segmento), igual ao da tela:
+ * ler exige Só leitura ou Total; criar projeto ou versão exige Total.
+ */
+function assertCanUse(ctx: ToolCenterContext, mode: 'read' | 'write' = 'read') {
+  if (!canReadArea(ctx.user as any, 'scopes')) {
     throw new ToolCenterError('Seu usuário não tem acesso ao editor de escopos.', 'forbidden');
+  }
+  if (mode === 'write' && !canWriteArea(ctx.user as any, 'scopes')) {
+    throw new ToolCenterError('Seu acesso às Estimativas é somente leitura: não é possível criar projetos nem versões.', 'forbidden');
   }
 }
 
@@ -239,7 +246,7 @@ export const createProjectInput = z.object({
 });
 
 export async function createProject(ctx: ToolCenterContext, input: z.infer<typeof createProjectInput>) {
-  assertCanUse(ctx);
+  assertCanUse(ctx, 'write');
   const project = await prisma.project.create({
     data: { name: input.name, isPrivate: Boolean(input.isPrivate), ownerId: userId(ctx), status: 'DRAFT' },
   });
@@ -678,7 +685,7 @@ export async function simulateEstimate(ctx: ToolCenterContext, input: EstimateCo
 }
 
 export async function createEstimateVersion(ctx: ToolCenterContext, input: EstimateInput) {
-  assertCanUse(ctx);
+  assertCanUse(ctx, 'write');
   if (input.dryRun) {
     throw new ToolCenterError('Para só calcular, use a ferramenta simulate_estimate. create_estimate_version sempre grava uma versão nova.');
   }

@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getUserPreferencesAction } from "@/lib/preferences";
 import { loadFrameworkCatalog } from "@/lib/framework-catalog";
-import { canAccessScopes } from "@/lib/segments";
+import { canAccessScopes, getAccessLevel } from "@/lib/segments";
 import { canReadProject, OWNER_PUBLIC_SELECT } from "@/lib/project-access";
 import { cookies } from "next/headers";
 import { EDITOR_VIEW_COOKIE, parseEditorView } from "@/lib/editor-view";
@@ -64,6 +64,7 @@ export default async function ProjectEditorPage({
   return (
     <ProjectEditorClient
       key={`sc-project-${project.id}-v-${currentVersion?.id ?? 'new'}`}
+      readOnly={getAccessLevel(session?.user as any, 'scopes') === 'READ'}
       project={project}
       categories={categories}
       categoryLabels={categoryLabels}

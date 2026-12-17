@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Providers from "@/components/Providers";
 import UserMenu from "@/components/UserMenu";
+import ViewAsBanner from "@/components/ViewAsBanner";
 import Navbar from "@/components/Navbar";
 import NotificationBell from "@/components/NotificationBell";
 import FeedbackButton from "@/components/FeedbackButton";
@@ -67,6 +68,8 @@ export default async function RootLayout({
                <UserMenu />
             </div>
           </nav>
+
+          <ViewAsBanner />
 
           <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 flex-1">
             {children}

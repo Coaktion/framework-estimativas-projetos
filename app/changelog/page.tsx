@@ -50,7 +50,12 @@ export default async function ChangelogPage() {
     take: 300,
   });
   const changes = editor
-    ? await prisma.adminChange.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 })
+    ? await prisma.adminChange.findMany({
+        // "Ver como" já foi registrado por um tempo: não é alteração, fica de fora.
+        where: { action: { notIn: ['view_as_start', 'view_as_stop'] } },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      })
     : [];
   const userIds = Array.from(new Set([...entries.map((e) => e.publishedBy), ...changes.flatMap((c) => [c.userId, c.publishedBy])].filter(Boolean))) as number[];
   const users = userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, email: true } }) : [];

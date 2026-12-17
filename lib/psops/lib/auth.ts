@@ -12,7 +12,7 @@
  */
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { canAccessPreSalesOps } from '@/lib/segments';
+import { getAccessLevel, type AccessLevel } from '@/lib/segments';
 import { NaoAutenticado, SemPermissao } from './erros';
 import { ehGestorPor, parseGestores } from './gestores';
 
@@ -30,6 +30,8 @@ export interface PsOpsUser {
   gestor: boolean;
   /** Permissões da matriz do Admin (Usuários › Permissões por segmento), da sessão. */
   permissoes?: readonly string[] | null;
+  /** Nível de cada área (NONE | READ | FULL), da sessão. */
+  niveis?: Partial<Record<string, AccessLevel>> | null;
 }
 
 /** Usuário da sessão do portal, ou null. Nunca inventa usuário. */
@@ -52,25 +54,35 @@ export async function usuarioAtual(): Promise<PsOpsUser | null> {
     papel: u.role ?? null,
     admin,
     permissoes: Array.isArray(u.permissions) ? u.permissions : null,
+    niveis: u.accessLevels && typeof u.accessLevels === 'object' ? u.accessLevels : null,
     // Lido direto (e não por env()): a validação de TODAS as variáveis do módulo
     // não pode derrubar as telas só porque outra variável está mal configurada.
     gestor: ehGestorPor({ admin, email }, parseGestores(process.env.PSOPS_GESTORES)),
   };
 }
 
-/** Exige sessão E acesso ao módulo. */
-export async function exigirUsuario(): Promise<PsOpsUser> {
+/** Nível do usuário no Radar (Admin › Permissões por segmento). */
+export function nivelNoRadar(u: PsOpsUser): AccessLevel {
+  return getAccessLevel({ isAdmin: u.admin, role: u.papel, permissions: u.permissoes, accessLevels: u.niveis as any }, 'preSalesOps');
+}
+
+/**
+ * Exige sessão E acesso ao módulo. 'leitura' (padrão): Só leitura ou Total.
+ * 'escrita': só Total — triar, descartar, editar atividades, artefatos,
+ * notas de estudo e planejamento.
+ */
+export async function exigirUsuario(modo: 'leitura' | 'escrita' = 'leitura'): Promise<PsOpsUser> {
   const u = await usuarioAtual();
   if (!u) throw new NaoAutenticado();
-  if (!canAccessPreSalesOps({ isAdmin: u.admin, role: u.papel, permissions: u.permissoes })) {
-    throw new SemPermissao('usar o Pre-Sales Ops');
-  }
+  const nivel = nivelNoRadar(u);
+  if (nivel === 'NONE') throw new SemPermissao('usar o Pre-Sales Ops');
+  if (modo === 'escrita' && nivel !== 'FULL') throw new SemPermissao('alterar o Pre-Sales Ops (acesso somente leitura)');
   return u;
 }
 
 /** Ações que mexem na operação: coletar, reconciliar, definir dono de artefato. */
 export async function exigirGestor(acao: string): Promise<PsOpsUser> {
-  const u = await exigirUsuario();
+  const u = await exigirUsuario('escrita');
   if (!u.gestor) throw new SemPermissao(acao);
   return u;
 }

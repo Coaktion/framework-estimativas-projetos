@@ -15,6 +15,13 @@
 import { NextResponse } from 'next/server';
 import type { ZodTypeAny } from 'zod';
 import { authenticateApiKey } from '@/lib/api-keys';
+import { canWriteArea, type AccessArea } from '@/lib/segments';
+import { CHANGELOG_KINDS } from '@/lib/changelog';
+import { FEATURE_KEYS } from '@/lib/tool-features';
+import {
+  canEditChangelog, changelogCreateDraft, changelogCreateInput, changelogList, changelogListInput,
+  changelogToolsEnabled, changelogUpdateDraft, changelogUpdateInput,
+} from '@/lib/toolcenter-changelog';
 import {
   ToolCenterError, type ToolCenterContext,
   catalogInput, getCatalog,
@@ -51,6 +58,10 @@ const INSTRUCTIONS = [
   '(3) simulate_estimate para conferir totais e avisos (não grava; o projeto é opcional);',
   '(4) create_project se o cliente ainda não tiver projeto; (5) create_estimate_version para salvar a versão nova.',
   'Nenhuma ferramenta altera ou apaga versões existentes. Responda ao usuário com o link da versão.',
+  ...(changelogToolsEnabled ? [
+    'Changelog: changelog_list para ver os rascunhos existentes; changelog_create_draft para criar um rascunho (título, resumo e itens em pt, en e es; feature = área do Tool Center);',
+    'changelog_update_draft para ajustar um rascunho. Publicar é só pela tela do Changelog, depois de revisar.',
+  ] : []),
   ...(scopingToolsEnabled ? [
     'Scoping a partir de uma gravação: (1) leia a transcrição com as ferramentas de reunião que você tiver;',
     '(2) scoping_search_sessions (ou scoping_create_session) para achar a sessão; (3) scoping_get_session (sem onlyOpen, para ver também o que o pré-vendas já anotou) e scoping_get_notes;',
@@ -460,7 +471,110 @@ const SCOPING_TOOLS: Tool[] = [
   },
 ];
 
-const ALL_TOOLS: Tool[] = scopingToolsEnabled ? [...TOOLS, ...SCOPING_TOOLS] : TOOLS;
+const LOCALIZED_PROP = { type: 'object', properties: { pt: { type: 'string' }, en: { type: 'string' }, es: { type: 'string' } }, additionalProperties: false };
+
+const CHANGELOG_ITEMS_PROP = {
+  type: 'array',
+  description: 'Itens da publicação. kind: new (novidade), improved (melhoria) ou fixed (correção). feature: área do Tool Center. date: dia da mudança (AAAA-MM-DD). text: o texto em pt, en e es.',
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: CHANGELOG_KINDS },
+      feature: { type: 'string', enum: FEATURE_KEYS },
+      date: { type: 'string', description: 'AAAA-MM-DD' },
+      text: LOCALIZED_PROP,
+    },
+    required: ['kind', 'feature', 'text'],
+    additionalProperties: false,
+  },
+};
+
+const CHANGELOG_TOOLS: Tool[] = [
+  {
+    name: 'changelog_list',
+    title: 'Changelog: listar',
+    description: 'Rascunhos (padrão) ou publicações do changelog, mais recentes primeiro, com título, resumo e itens nos 3 idiomas. Use antes de criar, para não duplicar.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['draft', 'published'], description: 'Padrão: draft.' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Padrão: 10.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+    input: changelogListInput,
+    run: changelogList,
+  },
+  {
+    name: 'changelog_create_draft',
+    title: 'Changelog: criar rascunho',
+    description: 'Cria um RASCUNHO no changelog do Tool Center (título, resumo e itens em pt, en e es). Não publica: um SE ou admin revisa e publica pela tela do Changelog.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        release: { type: 'string', description: 'Rótulo opcional (ex.: "15/12/2026").' },
+        title: LOCALIZED_PROP,
+        summary: LOCALIZED_PROP,
+        items: CHANGELOG_ITEMS_PROP,
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: changelogCreateInput,
+    run: changelogCreateDraft,
+  },
+  {
+    name: 'changelog_update_draft',
+    title: 'Changelog: editar rascunho',
+    description: 'Edita um rascunho do changelog (id de changelog_list). Campo omitido continua como está; items, se enviado, substitui a lista inteira. Publicações não se editam por aqui.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer' },
+        release: { type: 'string' },
+        title: LOCALIZED_PROP,
+        summary: LOCALIZED_PROP,
+        items: CHANGELOG_ITEMS_PROP,
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    input: changelogUpdateInput,
+    run: changelogUpdateDraft,
+  },
+];
+
+const ALL_TOOLS: Tool[] = [
+  ...TOOLS,
+  ...(scopingToolsEnabled ? SCOPING_TOOLS : []),
+  ...(changelogToolsEnabled ? CHANGELOG_TOOLS : []),
+];
+
+/**
+ * Ferramentas que escrevem, e a área de cada uma: quem tem só leitura nessa
+ * área (Admin › Permissões por segmento) não as vê em tools/list, e a chamada
+ * é recusada em lib/toolcenter*.ts de qualquer forma.
+ */
+const WRITE_TOOLS: Record<string, AccessArea> = {
+  create_project: 'scopes',
+  create_estimate_version: 'scopes',
+  scoping_create_session: 'scoping',
+  scoping_propose_answers: 'scoping',
+  scoping_set_pending: 'scoping',
+  scoping_append_notes: 'scoping',
+};
+
+function toolsFor(ctx: ToolCenterContext): Tool[] {
+  return ALL_TOOLS.filter((tool) => {
+    // Changelog: só para quem escreve no changelog (ferramentas do SE / admin).
+    if (tool.name.startsWith('changelog_')) return canEditChangelog(ctx);
+    const area = WRITE_TOOLS[tool.name];
+    return !area || canWriteArea(ctx.user as any, area);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // JSON-RPC
@@ -517,7 +631,7 @@ async function handleMessage(ctx: ToolCenterContext, msg: JsonRpcMessage) {
       return rpcResult(msg.id, {});
     case 'tools/list':
       return rpcResult(msg.id, {
-        tools: ALL_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
+        tools: toolsFor(ctx).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
       });
     case 'tools/call': {
       const result = await callTool(ctx, msg.params);
