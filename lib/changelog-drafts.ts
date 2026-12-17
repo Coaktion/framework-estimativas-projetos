@@ -29,6 +29,7 @@ const item = (date: string, kind: ChangelogKind, feature: string, pt: string, en
 export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
   {
     key: '2026-12-15-zdcfg-views-caso-uso-por-grupo',
+    publishedAt: '2026-12-17',
     release: '15/12/2026',
     title: {
       pt: 'ZD Auto Config: views de caso de uso só para os grupos da demo',
