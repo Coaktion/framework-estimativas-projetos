@@ -28,6 +28,27 @@ const item = (date: string, kind: ChangelogKind, feature: string, pt: string, en
 
 export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
   {
+    key: '2026-12-15-zdcfg-views-caso-uso-por-grupo',
+    publishedAt: '2026-12-17',
+    release: '15/12/2026',
+    title: {
+      pt: 'ZD Auto Config: views de caso de uso só para os grupos da demo',
+      en: 'ZD Auto Config: use-case views only for the demo groups',
+      es: 'ZD Auto Config: vistas de caso de uso solo para los grupos de la demo',
+    },
+    summary: {
+      pt: 'Na instância compartilhada, as views de caso de uso de uma demo deixam de aparecer para quem apresenta outra.',
+      en: 'On the shared instance, one demo\'s use-case views no longer show up for people presenting another demo.',
+      es: 'En la instancia compartida, las vistas de caso de uso de una demo dejan de aparecer para quien presenta otra.',
+    },
+    items: [
+      item('2026-12-15', 'improved', 'zdAutoConfig',
+        'As 3 views de caso de uso ficam visíveis só para os grupos da demo criados (ou reaproveitados) na mesma execução. Se um grupo falhar, a view fica restrita aos que existem, com aviso; sem nenhum grupo, a view não é criada. A simulação mostra os grupos de cada view. As 17 views padrão não mudam.',
+        'The 3 use-case views are visible only to the demo groups created (or reused) in the same run. If a group fails, the view is restricted to the ones that exist, with a warning; with no group at all, the view is not created. The simulation shows each view\'s groups. The 17 standard views do not change.',
+        'Las 3 vistas de caso de uso quedan visibles solo para los grupos de la demo creados (o reutilizados) en la misma ejecución. Si un grupo falla, la vista queda restringida a los que existen, con aviso; sin ningún grupo, la vista no se crea. La simulación muestra los grupos de cada vista. Las 17 vistas estándar no cambian.'),
+    ],
+  },
+  {
     key: '2026-12-10-pre-sales-ops-planejamento',
     publishedAt: '2026-12-10',
     release: '10/12/2026',

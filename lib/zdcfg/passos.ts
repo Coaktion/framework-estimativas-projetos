@@ -668,6 +668,23 @@ export async function executarPasso(
       const ordenar = coluna(v.ordenar_por || 'atualizado');
       if (desconhecidas.length) return pular(`chave_ref inexistente em colunas/agrupamento/ordenação: ${desconhecidas.join(', ')}`);
       if (!ctx.brandId) return pular('marca da demo não criada; sem ela a view mostraria tickets de todas as marcas');
+      // visibilidade: só os grupos da demo criados (ou reaproveitados) NESTA execução, pelos ids
+      // guardados no ctx; nunca busca grupo por nome na instância, que é compartilhada entre demos
+      const nomesGrupos = passo.grupos ?? Object.keys(ctx.groups);
+      const comId = nomesGrupos.filter((n) => ctx.groups[n] !== undefined);
+      const gids = comId.map((n) => ctx.groups[n]);
+      if (!gids.length) {
+        if (!ctx.vcuSemGrupos) {
+          log('Views de caso de uso não criadas: nenhum grupo da demo disponível para restringir a visibilidade.');
+          ctx.vcuSemGrupos = true;
+        }
+        return pular('nenhum grupo da demo disponível');
+      }
+      const faltam = nomesGrupos.filter((n) => ctx.groups[n] === undefined);
+      if (faltam.length) {
+        log(`ATENÇÃO: view ${titulo} restrita a ${gids.length} de ${nomesGrupos.length} grupos da demo (sem id nesta execução: ${faltam.map(disp).join(', ')})`);
+      }
+      const visivel = comId.map(disp).join(', ');
 
       const all: object[] = [
         statusCond(v.status),
@@ -682,11 +699,11 @@ export async function executarPasso(
       };
       // a API aceita o id numérico do campo; se recusar, tenta o formato custom_fields_<id>
       const enviar = (cf: (n: number) => string | number) => c.post('/views.json', {
-        view: { title: titulo, active: true, conditions: { all, any: [] }, execution: execution(cf) },
+        view: { title: titulo, active: true, conditions: { all, any: [] }, execution: execution(cf), restriction: { type: 'Group', ids: gids } },
       });
       const detalhe = `[status ${(all[0] as any).operator} ${(all[0] as any).value} + marca ${ctx.brandId} + `
         + `${v.campo_ref}=${tag}; colunas: ${v.colunas.join(', ') || 'padrão'}`
-        + `${v.agrupar_por ? `; agrupar: ${v.agrupar_por}` : ''}; ordenar: ${v.ordenar_por} desc]`;
+        + `${v.agrupar_por ? `; agrupar: ${v.agrupar_por}` : ''}; ordenar: ${v.ordenar_por} desc; visível para: ${visivel}]`;
       try {
         let r: any;
         try {

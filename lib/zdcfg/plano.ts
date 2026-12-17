@@ -45,6 +45,8 @@ export type Ctx = {
   reusar?: boolean;
   existentes?: Partial<Record<TipoExistente, string[]>>;
   marcaReusada?: boolean;
+  /** já avisou que as views de caso de uso ficaram sem grupo para restringir */
+  vcuSemGrupos?: boolean;
 };
 
 export type TipoExistente = 'trigger' | 'view' | 'macro' | 'sla' | 'schedule';
@@ -84,7 +86,7 @@ export type Passo =
   | { tipo: 'trigger'; gatilho: DefaultTrigger }
   | { tipo: 'views_setup' }
   | { tipo: 'view'; view: View }
-  | { tipo: 'view_caso_uso'; view: UseCaseView }
+  | { tipo: 'view_caso_uso'; view: UseCaseView; /** grupos da planilha (1_Grupos): a view fica visível só para eles */ grupos?: string[] }
   | { tipo: 'macro'; macro: Macro }
   | { tipo: 'guide_setup'; exigirLocale?: boolean; /** artigos com Acesso = logado (aviso no início do Guide) */ logados?: number }
   | { tipo: 'section'; titulo: string }
@@ -180,7 +182,7 @@ export function modulos(bp: Blueprint, temaArquivo: string | null): Modulo[] {
     // fora do toggle das views padrão: depende só da própria seleção
     {
       nome: 'views_caso_uso',
-      passos: bp.views_caso_uso.map((view) => ({ tipo: 'view_caso_uso', view }) as Passo),
+      passos: bp.views_caso_uso.map((view) => ({ tipo: 'view_caso_uso', view, grupos: bp.grupos.map((g) => g.nome) }) as Passo),
       aoFinal: 'views_caso_uso',
     },
     { nome: 'macros', passos: bp.macros.map((macro) => ({ tipo: 'macro', macro })) },
