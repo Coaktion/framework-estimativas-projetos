@@ -171,6 +171,10 @@ model Project {
   owner       User             @relation(fields: [ownerId], references: [id])
   status      String           @default("DRAFT")
   isPrivate   Boolean          @default(false)
+  // Projeto público: true = colaborativo (qualquer um com acesso a Estimativas
+  // salva versões); false = só o dono (e admin) edita, os demais só veem e
+  // podem CLONAR para um projeto próprio. Sem efeito em projeto privado.
+  othersCanEdit Boolean        @default(true)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   versions    ProjectVersion[]

@@ -39,7 +39,7 @@ export async function saveProjectVersionAction(projectId: number, formData: any)
   if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
-  await assertProjectAccess(projectId, session!.user as any);
+  await assertProjectAccess(projectId, session!.user as any, 'edit');
 
   const {
     saveMode,
@@ -110,7 +110,7 @@ export async function cloneProjectVersionAction(projectId: number, sourceVersion
     throw new Error(getServerT()('errors.notAuthorized'));
   }
 
-  await assertProjectAccess(projectId, session!.user as any);
+  await assertProjectAccess(projectId, session!.user as any, 'edit');
 
   const cleanDescription = String(description || '').trim();
   if (!cleanDescription) throw new Error('Version description is required');
@@ -158,7 +158,7 @@ export async function updateVersionDescriptionAction(projectId: number, versionI
   if (!canWriteArea(session?.user as any, 'scopes')) {
     throw new Error(getServerT()('errors.notAuthorized'));
   }
-  await assertProjectAccess(projectId, session!.user as any);
+  await assertProjectAccess(projectId, session!.user as any, 'edit');
 
   const description = String(rawDescription || '').trim().slice(0, 2000);
   if (!description) throw new Error('Version description is required');
@@ -186,7 +186,7 @@ export async function deleteProjectVersionAction(projectId: number, versionId: n
     throw new Error(getServerT()('errors.notAuthorized'));
   }
   const user = session!.user as any;
-  const project = await assertProjectAccess(projectId, user);
+  const project = await assertProjectAccess(projectId, user, 'edit');
   const version = await prisma.projectVersion.findFirst({
     where: { id: Number(versionId), projectId: Number(projectId), deletedAt: null },
     select: { id: true, createdBy: true },

@@ -363,14 +363,17 @@ export async function createEstimateFromAEAction(estimateId: number, target: AET
   }
 }
 
-/** Projetos que o usuário enxerga (seus ou públicos), para escolher onde criar a versão. */
+/**
+ * Projetos onde o usuário pode criar a versão: os seus e os públicos
+ * colaborativos. Público "outros só clonam" de outra pessoa fica de fora.
+ */
 export async function listProjectsForAEAction(query: string) {
   const session: any = await getServerSession(authOptions);
   const user = session?.user;
   const { canUseSeTools, canAccessScopes } = await import('@/lib/segments');
   if (!user || !canUseSeTools(user) || !canAccessScopes(user)) return [];
   const q = String(query || '').trim();
-  const where: any = user.isAdmin ? {} : { OR: [{ ownerId: Number(user.id) }, { isPrivate: false }] };
+  const where: any = user.isAdmin ? {} : { OR: [{ ownerId: Number(user.id) }, { isPrivate: false, othersCanEdit: true }] };
   const rows = await prisma.project.findMany({
     where: { ...where, deletedAt: null, ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) },
     select: { id: true, name: true, owner: { select: { name: true } }, _count: { select: { versions: { where: { deletedAt: null } } } } },

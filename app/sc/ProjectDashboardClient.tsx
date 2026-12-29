@@ -2,12 +2,13 @@
 
 import { useState, useTransition, useMemo, useEffect } from 'react';
 import type { FormEvent } from 'react';
-import { Plus, Trash2, ExternalLink, Lock, Globe, X, Loader2, Zap, Search, List, LayoutGrid, ChevronRight, Eye } from 'lucide-react';
+import { Plus, Trash2, ExternalLink, Lock, Globe, X, Loader2, Zap, Search, List, LayoutGrid, ChevronRight, Eye, Copy } from 'lucide-react';
 import Link from 'next/link';
 import { useAppRouter } from '@/components/AppBlockingLoader';
 import { createProjectAction, deleteProjectAction } from './actions';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/components/LanguageProvider';
+import CloneProjectDialog from './CloneProjectDialog';
 
 /** Horas em formato curto: 148h, 47,5h. Mesmo formato do histórico da AE. */
 function formatHours(value: number): string {
@@ -47,6 +48,15 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
   const [isDeletingProject, startDeletingProject] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
   const [projectScope, setProjectScope] = useState<'mine' | 'all'>('mine');
+  // Toggles do modal de criação: "Outros só podem clonar" só vale para projeto público.
+  const [newIsPrivate, setNewIsPrivate] = useState(false);
+  const [newCloneOnly, setNewCloneOnly] = useState(false);
+  // Clonar projeto (a partir da versão mais recente).
+  const [cloneTarget, setCloneTarget] = useState<{ project: { id: number; name: string }; version: { id: number; ordinal: number } } | null>(null);
+  const openClone = (project: any) => {
+    const latest = [...((project.versions || []) as ProjectVersionChip[])].sort((a, b) => b.ordinal - a.ordinal)[0];
+    if (latest) setCloneTarget({ project: { id: project.id, name: project.name }, version: { id: latest.id, ordinal: latest.ordinal } });
+  };
   // Lista (tabela) é o padrão; a visualização em cards continua disponível e fica lembrada no navegador.
   const [view, setView] = useState<'list' | 'cards'>('list');
   useEffect(() => {
@@ -211,6 +221,12 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                             {project.isPrivate ? <Lock className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
                             {project.isPrivate ? t('common.private') : t('common.public')}
                           </span>
+                          {!project.isPrivate && project.othersCanEdit === false && (
+                            <span className={BADGE} title={t('visibility.cloneOnlyHint')}>
+                              <Copy className="w-3.5 h-3.5" />
+                              {t('visibility.badgeCloneOnly')}
+                            </span>
+                          )}
                           {project.status === 'AE_ESTIMATE' && (
                             <span className={BADGE}>
                               <span className="w-2 h-2 rounded-full bg-[color:var(--warning)]" />
@@ -241,9 +257,18 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                       <td className="px-4 py-3.5">
                         <div className="flex items-center justify-end gap-1">
                           <Link href={`/sc/project/${project.id}`} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-medium text-brand-dark hover:bg-slate-100 whitespace-nowrap">
-                            {t('sc.editScope')}
+                            {project.canEdit ? t('sc.editScope') : t('sc.viewScope')}
                             <ChevronRight className="w-4 h-4" />
                           </Link>
+                          {!readOnly && versions.length > 0 && <button
+                            type="button"
+                            onClick={() => openClone(project)}
+                            className="p-2 rounded-lg text-slate-500 hover:text-brand-dark hover:bg-slate-100 transition-colors"
+                            title={t('clone.button')}
+                            aria-label={`${t('clone.button')}: ${project.name}`}
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>}
                           {project.canManage && <button
                             onClick={() => handleDelete(project.id, project.name)}
                             disabled={isDeletingProject}
@@ -277,6 +302,12 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                       {project.isPrivate ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <Globe className="w-3.5 h-3.5 shrink-0" />}
                       <span>{project.isPrivate ? t('common.private') : t('common.public')}</span>
                     </span>
+                    {!project.isPrivate && project.othersCanEdit === false && (
+                      <span className="px-4 py-1.5 rounded-xl text-caption font-medium border bg-slate-100 text-brand-dark border-slate-200 flex items-center space-x-2" title={t('visibility.cloneOnlyHint')}>
+                        <Copy className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('visibility.badgeCloneOnly')}</span>
+                      </span>
+                    )}
                     {project.status === 'AE_ESTIMATE' && (
                       <span className="px-4 py-1.5 rounded-xl text-caption font-medium border bg-slate-100 text-brand-dark border-slate-200 flex items-center space-x-2">
                         <Zap className="w-3.5 h-3.5 shrink-0" />
@@ -340,9 +371,19 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                   title={t('sc.openLatestVersion')}
                   className="text-label font-medium text-brand-dark hover:text-brand-primary flex items-center space-x-2 transition-all"
                 >
-                    <span>{t('sc.editScope')}</span>
+                    <span>{project.canEdit ? t('sc.editScope') : t('sc.viewScope')}</span>
                     <ExternalLink className="w-3 h-3 shrink-0" />
                   </Link>
+                <div className="flex items-center gap-2">
+                {!readOnly && (project.versions || []).length > 0 && <button
+                  type="button"
+                  onClick={() => openClone(project)}
+                  className="text-slate-400 hover:text-brand-dark transition-colors p-1"
+                  title={t('clone.button')}
+                  aria-label={`${t('clone.button')}: ${project.name}`}
+                >
+                  <Copy className="w-4 h-4 shrink-0" />
+                </button>}
                 {project.canManage && <button
                   onClick={() => handleDelete(project.id, project.name)}
                   disabled={isDeletingProject}
@@ -351,6 +392,7 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                 >
                   {isDeletingProject ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Trash2 className="w-4 h-4 shrink-0" />}
                 </button>}
+                </div>
               </div>
             </div>
           ))}
@@ -405,11 +447,33 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
                     type="checkbox"
                     name="isPrivate"
                     id="isPrivate"
+                    checked={newIsPrivate}
+                    onChange={(e) => setNewIsPrivate(e.target.checked)}
                     disabled={isCreatingProject}
                     className="absolute w-6 h-6 transition duration-200 ease-in-out transform bg-white dark:bg-[color:var(--bg-card)] border-4 border-slate-200 dark:border-[color:var(--border-main)] rounded-full appearance-none cursor-pointer checked:translate-x-6 checked:border-brand-primary outline-none disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
+
+              {!newIsPrivate && (
+                <div className="flex items-center space-x-4 bg-slate-50 dark:bg-[color:var(--bg-input)] dark:border dark:border-[color:var(--border-main)] p-6 rounded-2xl border border-slate-100">
+                  <div className="flex-1 min-w-0">
+                    <label htmlFor="cloneOnly" className={`block text-body font-bold tracking-tight ${isCreatingProject ? 'text-slate-400 dark:text-[color:var(--text-muted)]' : 'text-brand-dark dark:text-[color:var(--text-main)]'}`}>{t('visibility.cloneOnlyToggle')}</label>
+                    <p className="text-label text-slate-400 dark:text-[color:var(--text-muted)] font-medium mt-0.5">{t('visibility.cloneOnlyToggleHint')}</p>
+                  </div>
+                  <div className={`relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full shrink-0 ${isCreatingProject ? 'opacity-50 cursor-not-allowed' : ''} bg-slate-200 dark:bg-[color:var(--bg-input)] dark:border dark:border-[color:var(--border-main)]`}>
+                    <input
+                      type="checkbox"
+                      name="cloneOnly"
+                      id="cloneOnly"
+                      checked={newCloneOnly}
+                      onChange={(e) => setNewCloneOnly(e.target.checked)}
+                      disabled={isCreatingProject}
+                      className="absolute w-6 h-6 transition duration-200 ease-in-out transform bg-white dark:bg-[color:var(--bg-card)] border-4 border-slate-200 dark:border-[color:var(--border-main)] rounded-full appearance-none cursor-pointer checked:translate-x-6 checked:border-brand-primary outline-none disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-col space-y-4 pt-4">
                 <button
@@ -432,6 +496,10 @@ export default function ProjectDashboardClient({ projects, currentUserId, readOn
             </form>
           </div>
         </div>
+      )}
+
+      {cloneTarget && (
+        <CloneProjectDialog project={cloneTarget.project} version={cloneTarget.version} onClose={() => setCloneTarget(null)} />
       )}
     </div>
   );

@@ -48,7 +48,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { saveProjectVersionAction, cloneProjectVersionAction } from './actions';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
-import { renameProjectAction } from '../../actions';
+import { renameProjectAction, updateProjectVisibilityAction } from '../../actions';
+import CloneProjectDialog, { visibilityOf, useVisibilityOptions } from '../../CloneProjectDialog';
 import { deleteProjectVersionAction, updateVersionDescriptionAction } from './actions';
 import { useSession } from 'next-auth/react';
 import MigrationSummary from '@/components/MigrationSummary';
@@ -330,7 +331,7 @@ function normalizeLayoutConfig(
   return { categoryOrder, subcategoryOrder, itemOrder };
 }
 
-export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts, trainingTiers, readOnly = false }: any) {
+export default function ProjectEditorClient({ project, categories, categoryLabels, categoryRecords, packagesByCategory, subcategoriesByCategory, orphanPackages, currentVersion, allVersions, variables, preferences, initialView, shortcuts, trainingTiers, readOnly = false, ownerLocked = false, canClone = false, canManage = false }: any) {
   const { t } = useTranslation();
   const { language, dateLocale } = useLanguage();
 
@@ -2007,6 +2008,28 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
 
   const exportPreviewRef = useRef<HTMLDivElement>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  // Clonar projeto (vira um projeto novo do usuário) e visibilidade (só dono/admin).
+  const [isCloneProjectOpen, setIsCloneProjectOpen] = useState(false);
+  const visibilityOptions = useVisibilityOptions();
+  const [visibility, setVisibility] = useState(() => visibilityOf(project));
+  const [isSavingVisibility, startSavingVisibility] = useTransition();
+  const changeVisibility = (next: string) => {
+    const previous = visibility;
+    setVisibility(next as any);
+    startSavingVisibility(async () => {
+      try {
+        await updateProjectVisibilityAction(project.id, next as any);
+      } catch (e) {
+        console.error(e);
+        setVisibility(previous);
+        alert(t('visibility.saveFailed'));
+      }
+    });
+  };
+  const currentVersionOrdinal = (() => {
+    const i = allVersions.findIndex((v: any) => v.id === currentVersion?.id);
+    return i >= 0 ? allVersions.length - i : allVersions.length || 1;
+  })();
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
 
   /** Linhas do resumo de horas, na mesma ordem e com os mesmos valores da tela. */
@@ -2732,7 +2755,16 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
 
   return (
     <form className={`${ultraCompact ? 'editor-ultra space-y-3' : 'space-y-8'} pb-12 xl:mx-[calc((100%_-_min(100vw_-_80px,1680px))/2)]${readOnly ? ' tc-readonly' : ''}`} onSubmit={(e) => e.preventDefault()}>
-      {readOnly && <ReadOnlyNotice />}
+      {ownerLocked && canClone
+        ? <OwnerLockedNotice owner={project.owner?.name} onClone={() => setIsCloneProjectOpen(true)} />
+        : readOnly && <ReadOnlyNotice />}
+      {isCloneProjectOpen && currentVersion && (
+        <CloneProjectDialog
+          project={{ id: project.id, name: projectName }}
+          version={{ id: currentVersion.id, ordinal: currentVersionOrdinal }}
+          onClose={() => setIsCloneProjectOpen(false)}
+        />
+      )}
       {/* Header: Project Controls */}
       <div className="bg-white p-8 rounded-3xl border border-slate-300 mb-8 shadow-sm">
         <div className="flex flex-col space-y-6">
@@ -2791,10 +2823,41 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   </select>
                   <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
+                {canManage && (
+                  <>
+                    <span className="text-caption font-medium text-slate-400 pl-2 shrink-0">{t('visibility.label')}</span>
+                    <div className="relative min-w-0">
+                      <select
+                        value={visibility}
+                        onChange={(e) => changeVisibility(e.target.value)}
+                        disabled={isSavingVisibility}
+                        aria-label={t('visibility.label')}
+                        title={visibilityOptions.find((o) => o.value === visibility)?.hint}
+                        className="max-w-full truncate bg-white border border-slate-200 rounded-lg text-caption font-medium p-2 pr-8 focus:ring-2 focus:ring-brand-primary outline-none appearance-none cursor-pointer shadow-sm transition-all disabled:opacity-60"
+                      >
+                        {visibilityOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                      {isSavingVisibility
+                        ? <Loader2 className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" />
+                        : <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
             
             <div className="flex items-center gap-3 w-full lg:w-auto min-w-0">
+              {canClone && (
+                <button
+                  type="button"
+                  onClick={() => setIsCloneProjectOpen(true)}
+                  title={t('clone.subtitle', { name: projectName, version: `V${currentVersionOrdinal}` })}
+                  className="shrink-1 min-w-0 lg:flex-none lg:shrink-0 border-2 border-brand-dark text-brand-dark px-4 lg:px-6 py-3.5 rounded-xl font-medium hover:bg-brand-dark hover:text-[color:var(--bg-main)] transition-all flex items-center justify-center gap-2 text-label overflow-hidden"
+                >
+                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t('clone.button')}</span>
+                </button>
+              )}
               <button data-ro-hide 
                 type="button" 
                 onClick={handleClone}
@@ -5422,6 +5485,22 @@ function InlinePercentCtrl({
         title={t('editor.resetLabel', { label })}
       >
         <RotateCcw className="w-3.5 h-3.5.5" />
+      </button>
+    </div>
+  );
+}
+
+/** Faixa do projeto público "outros só clonam", vista por quem não é o dono. */
+function OwnerLockedNotice({ owner, onClone }: { owner?: string | null; onClone: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-300 bg-sky-50 px-5 py-3 text-sky-900 dark:border-sky-500/40 dark:bg-sky-900/20 dark:text-sky-100">
+      <Eye className="w-4 h-4 shrink-0" />
+      <span className="text-label font-medium">{t('clone.lockedTitle')}</span>
+      <span className="text-caption opacity-80 flex-1 min-w-[12rem]">{owner ? t('clone.lockedHint', { owner }) : t('clone.lockedHintNoOwner')}</span>
+      <button type="button" onClick={onClone}
+        className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full brand-bg-primary text-brand-ink text-label font-medium btn-premium">
+        <Copy className="w-3.5 h-3.5" /> {t('clone.button')}
       </button>
     </div>
   );

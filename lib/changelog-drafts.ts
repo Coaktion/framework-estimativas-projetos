@@ -28,6 +28,34 @@ const item = (date: string, kind: ChangelogKind, feature: string, pt: string, en
 
 export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
   {
+    key: '2026-12-29-estimativas-somente-clonar',
+    release: '29/12/2026',
+    title: {
+      pt: 'Estimativas: projeto público "só clonar" e Clonar projeto',
+      en: 'Estimates: "clone only" public projects and Clone project',
+      es: 'Estimaciones: proyecto público "solo clonar" y Clonar proyecto',
+    },
+    summary: {
+      pt: 'O dono pode deixar o projeto público só para consulta: os demais veem e clonam para um projeto próprio, sem editar o original.',
+      en: 'The owner can make a project public for viewing only: others can see it and clone it into their own project, without editing the original.',
+      es: 'El dueño puede dejar el proyecto público solo para consulta: los demás lo ven y lo clonan a un proyecto propio, sin editar el original.',
+    },
+    items: [
+      item('2026-12-29', 'new', 'estimates',
+        'Nova visibilidade "Público · outros só clonam": todos veem, só o dono (e admins) salva versões. Dá para escolher ao criar a estimativa (toggle "Outros só podem clonar") e o dono troca depois no seletor Visibilidade do editor. Projetos existentes continuam como estavam.',
+        'New "Public · others clone only" visibility: everyone can see it, only the owner (and admins) save versions. You can pick it when creating the estimate ("Others can only clone" toggle), and the owner can change it later in the editor\'s Visibility selector. Existing projects stay as they were.',
+        'Nueva visibilidad "Público · otros solo clonan": todos lo ven, solo el dueño (y los admins) guarda versiones. Se elige al crear la estimación (interruptor "Los demás solo pueden clonar") y el dueño la cambia después en el selector Visibilidad del editor. Los proyectos existentes siguen como estaban.'),
+      item('2026-12-29', 'new', 'estimates',
+        'Botão "Clonar projeto" no editor e na lista: cria um projeto novo seu a partir da versão aberta (vira a V1), com nome e visibilidade à escolha. Os links de escopo técnico e Zoho não são copiados. O antigo "Clonar" passa a se chamar "Clonar versão".',
+        '"Clone project" button in the editor and in the list: creates a new project of yours from the open version (it becomes V1), with the name and visibility you choose. The technical scope and Zoho links are not copied. The old "Clone" is now called "Clone version".',
+        'Botón "Clonar proyecto" en el editor y en la lista: crea un proyecto nuevo tuyo a partir de la versión abierta (pasa a ser la V1), con el nombre y la visibilidad que elijas. Los enlaces de alcance técnico y Zoho no se copian. El antiguo "Clonar" pasa a llamarse "Clonar versión".'),
+      item('2026-12-29', 'improved', 'estimates',
+        'A regra vale também na API e no MCP: num projeto "só clonar" de outra pessoa não dá para gravar versão, e a Calculadora AE não o oferece como destino da estimativa.',
+        'The rule also applies to the API and the MCP: you cannot save a version to someone else\'s "clone only" project, and the AE Calculator does not offer it as a destination for the estimate.',
+        'La regla también vale en la API y el MCP: en un proyecto "solo clonar" de otra persona no se puede guardar versión, y la Calculadora AE no lo ofrece como destino de la estimación.'),
+    ],
+  },
+  {
     key: '2026-12-15-zdcfg-views-caso-uso-por-grupo',
     publishedAt: '2026-12-17',
     release: '15/12/2026',

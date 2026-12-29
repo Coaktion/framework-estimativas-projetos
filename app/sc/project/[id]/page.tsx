@@ -7,7 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { getUserPreferencesAction } from "@/lib/preferences";
 import { loadFrameworkCatalog } from "@/lib/framework-catalog";
 import { canAccessScopes, getAccessLevel } from "@/lib/segments";
-import { canReadProject, OWNER_PUBLIC_SELECT } from "@/lib/project-access";
+import { canEditProject, canManageProject, canReadProject, OWNER_PUBLIC_SELECT } from "@/lib/project-access";
 import { cookies } from "next/headers";
 import { EDITOR_VIEW_COOKIE, parseEditorView } from "@/lib/editor-view";
 
@@ -61,10 +61,18 @@ export default async function ProjectEditorPage({
     ? requested
     : allVersions[0];
 
+  // Só leitura por permissão do segmento (Admin › Permissões) OU porque o dono
+  // marcou o projeto público como "outros só podem clonar".
+  const levelReadOnly = getAccessLevel(session?.user as any, 'scopes') === 'READ';
+  const ownerLocked = !canEditProject(project, session!.user as any);
+
   return (
     <ProjectEditorClient
       key={`sc-project-${project.id}-v-${currentVersion?.id ?? 'new'}`}
-      readOnly={getAccessLevel(session?.user as any, 'scopes') === 'READ'}
+      readOnly={levelReadOnly || ownerLocked}
+      ownerLocked={ownerLocked}
+      canClone={!levelReadOnly && !!currentVersion}
+      canManage={!levelReadOnly && canManageProject(project, session!.user as any)}
       project={project}
       categories={categories}
       categoryLabels={categoryLabels}

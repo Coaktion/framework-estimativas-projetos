@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { canReadArea, canWriteArea } from '@/lib/segments';
-import { canReadProject } from '@/lib/project-access';
+import { canEditProject, canReadProject, projectVisibility } from '@/lib/project-access';
 import { loadFrameworkCatalog, type FrameworkCatalog } from '@/lib/framework-catalog';
 import {
   DEFAULT_TRAINING_TIER, TRAINING_TIERS, TRAINING_TIER_KEY, handoverOverrideCheckKey, handoverOverrideValKey,
@@ -198,6 +198,8 @@ export async function searchProjects(ctx: ToolCenterContext, input: z.infer<type
     name: p.name,
     owner: p.owner?.name || p.owner?.email,
     isPrivate: p.isPrivate,
+    visibility: projectVisibility(p),
+    canEdit: canEditProject(p, ctx.user),
     versionCount: p._count.versions,
     latestVersion: p.versions[0]
       ? {
@@ -226,6 +228,9 @@ export async function getProject(ctx: ToolCenterContext, input: z.infer<typeof g
     name: project.name,
     owner: project.owner?.name || project.owner?.email,
     isPrivate: project.isPrivate,
+    visibility: projectVisibility(project),
+    // false = projeto público "outros só clonam": dá para ler, não para gravar versão.
+    canEdit: canEditProject(project, ctx.user),
     url: editorUrl(ctx, project.id),
     versions: versions.map((v) => ({
       id: v.id,
@@ -243,12 +248,20 @@ export async function getProject(ctx: ToolCenterContext, input: z.infer<typeof g
 export const createProjectInput = z.object({
   name: z.string().trim().min(1).max(120),
   isPrivate: z.boolean().optional(),
+  /** Só para projeto público: true = os demais só veem e clonam (não editam). */
+  othersCloneOnly: z.boolean().optional(),
 });
 
 export async function createProject(ctx: ToolCenterContext, input: z.infer<typeof createProjectInput>) {
   assertCanUse(ctx, 'write');
   const project = await prisma.project.create({
-    data: { name: input.name, isPrivate: Boolean(input.isPrivate), ownerId: userId(ctx), status: 'DRAFT' },
+    data: {
+      name: input.name,
+      isPrivate: Boolean(input.isPrivate),
+      othersCanEdit: Boolean(input.isPrivate) || !input.othersCloneOnly,
+      ownerId: userId(ctx),
+      status: 'DRAFT',
+    },
   });
   return { id: project.id, name: project.name, url: editorUrl(ctx, project.id) };
 }
@@ -690,6 +703,12 @@ export async function createEstimateVersion(ctx: ToolCenterContext, input: Estim
     throw new ToolCenterError('Para só calcular, use a ferramenta simulate_estimate. create_estimate_version sempre grava uma versão nova.');
   }
   const project = await findVisibleProject(ctx, input.projectId);
+  if (!canEditProject(project, ctx.user)) {
+    throw new ToolCenterError(
+      `O projeto ${project.id} é público só para consulta: apenas o dono grava versões. Crie um projeto seu (create_project) e grave a versão nele.`,
+      'forbidden',
+    );
+  }
   const { data, version, totals, warnings, summary } = await computeEstimate(ctx, input);
 
   const existing = await prisma.projectVersion.findMany({ where: { projectId: project.id }, select: { versionName: true } });

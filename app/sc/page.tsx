@@ -1,4 +1,4 @@
-import { canManageProject, OWNER_PUBLIC_SELECT } from "@/lib/project-access";
+import { canEditProject, canManageProject, OWNER_PUBLIC_SELECT } from "@/lib/project-access";
 import prisma from "@/lib/prisma";
 import ProjectDashboardClient from "./ProjectDashboardClient";
 import { getServerSession } from "next-auth";
@@ -52,6 +52,8 @@ export default async function ProjectDashboard() {
     ...project,
     // Só leitura: ninguém renomeia nem exclui, mesmo sendo dono.
     canManage: !readOnly && canManageProject(project, session!.user as any),
+    // Público "só clonar" de outra pessoa: abre só para ver (e clonar).
+    canEdit: !readOnly && canEditProject(project, session!.user as any),
     versions: (project.versions || []).map((v: any, index: number) => ({
       id: v.id,
       ordinal: index + 1,

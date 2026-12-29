@@ -546,7 +546,7 @@
     "phaseExportNote": "with Discovery, Validation, PM and DRN shares",
     "clientAreas": "Client Areas",
     "clientFolder": "Client Folder - AE Estimate",
-    "clone": "Clone",
+    "clone": "Clone version",
     "cloneLinkRequired": "The Technical Scope link is required. The operation was cancelled.",
     "collapseAll": "Collapse all",
     "collapseSubcategory": "Collapse",
@@ -945,7 +945,8 @@
     "viewCards": "Cards",
     "viewList": "List",
     "createFailed": "Couldn't create the estimate. Please try again.",
-    "deleteFailed": "Couldn't delete the estimate. Please try again."
+    "deleteFailed": "Couldn't delete the estimate. Please try again.",
+    "viewScope": "View Scope"
   },
   "segment": {
     "accountExecutive": "Account Executive",
@@ -3158,5 +3159,34 @@
     "err_forbidden": "You don't have permission to change recordings.",
     "err_not_found": "Recording not found.",
     "err_generic": "Couldn't save. Please try again."
+  },
+  "clone": {
+    "button": "Clone project",
+    "title": "Clone project",
+    "subtitle": "Creates a new project of yours from {{version}} of \"{{name}}\". The original does not change.",
+    "nameLabel": "New project name",
+    "defaultName": "Copy of {{name}}",
+    "visibilityLabel": "New project visibility",
+    "linksNote": "The technical scope and Zoho links are not copied.",
+    "submit": "Clone",
+    "failed": "Could not clone the project. Please try again.",
+    "versionDescription": "Cloned from \"{{name}}\" ({{version}})",
+    "lockedTitle": "Only the owner edits this project",
+    "lockedHint": "{{owner}} made this project public for viewing only. You can see everything and clone it into a project of yours.",
+    "lockedHintNoOwner": "The owner made this project public for viewing only. You can see everything and clone it into a project of yours."
+  },
+  "visibility": {
+    "label": "Visibility",
+    "private": "Private",
+    "privateHint": "Only you (and admins) can see it.",
+    "public": "Public · everyone edits",
+    "publicHint": "Anyone with Estimates access can see it and save versions.",
+    "cloneOnly": "Public · others clone only",
+    "cloneOnlyHint": "Everyone can see it, only you edit; others can clone it.",
+    "badgeCloneOnly": "Clone only",
+    "saved": "Visibility updated.",
+    "saveFailed": "Could not change the visibility.",
+    "cloneOnlyToggle": "Others can only clone",
+    "cloneOnlyToggleHint": "Others can see and clone this project, but not edit it."
   }
 }

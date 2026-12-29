@@ -251,6 +251,7 @@ const TOOLS: Tool[] = [
       properties: {
         name: { type: 'string', description: 'Ex.: "Olist - Implantação Zendesk".' },
         isPrivate: { type: 'boolean', description: 'Privado = só você vê. Padrão: false.' },
+        othersCloneOnly: { type: 'boolean', description: 'Só para projeto público: os demais veem e podem clonar, mas só você grava versões. Padrão: false (todos editam).' },
       },
       required: ['name'],
       additionalProperties: false,

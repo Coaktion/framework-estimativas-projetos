@@ -546,7 +546,7 @@
     "phaseExportNote": "com Discovery, Validação, GP e DRN rateados",
     "clientAreas": "Áreas do Cliente",
     "clientFolder": "Pasta de Cliente - Estimativa AE",
-    "clone": "Clonar",
+    "clone": "Clonar versão",
     "cloneLinkRequired": "O link do Escopo Técnico é obrigatório. A operação foi cancelada.",
     "collapseAll": "Recolher todas",
     "collapseSubcategory": "Recolher",
@@ -945,7 +945,8 @@
     "viewCards": "Cards",
     "viewList": "Lista",
     "createFailed": "Não foi possível criar a estimativa. Tente novamente.",
-    "deleteFailed": "Não foi possível excluir a estimativa. Tente novamente."
+    "deleteFailed": "Não foi possível excluir a estimativa. Tente novamente.",
+    "viewScope": "Ver Escopo"
   },
   "segment": {
     "accountExecutive": "Account Executive",
@@ -3158,5 +3159,34 @@
     "err_forbidden": "Você não tem permissão para alterar gravações.",
     "err_not_found": "Gravação não encontrada.",
     "err_generic": "Não foi possível salvar. Tente de novo."
+  },
+  "clone": {
+    "button": "Clonar projeto",
+    "title": "Clonar projeto",
+    "subtitle": "Cria um projeto novo seu a partir da {{version}} de \"{{name}}\". O original não muda.",
+    "nameLabel": "Nome do novo projeto",
+    "defaultName": "Cópia de {{name}}",
+    "visibilityLabel": "Visibilidade do novo projeto",
+    "linksNote": "Os links de escopo técnico e Zoho não são copiados.",
+    "submit": "Clonar",
+    "failed": "Não foi possível clonar o projeto. Tente novamente.",
+    "versionDescription": "Clonado de \"{{name}}\" ({{version}})",
+    "lockedTitle": "Somente o dono edita este projeto",
+    "lockedHint": "{{owner}} deixou o projeto público só para consulta. Você pode ver tudo e clonar para um projeto seu.",
+    "lockedHintNoOwner": "O dono deixou o projeto público só para consulta. Você pode ver tudo e clonar para um projeto seu."
+  },
+  "visibility": {
+    "label": "Visibilidade",
+    "private": "Privado",
+    "privateHint": "Só você (e admins) vê.",
+    "public": "Público · todos editam",
+    "publicHint": "Quem tem acesso a Estimativas vê e salva versões.",
+    "cloneOnly": "Público · outros só clonam",
+    "cloneOnlyHint": "Todos veem, só você edita; os demais podem clonar.",
+    "badgeCloneOnly": "Só clonar",
+    "saved": "Visibilidade atualizada.",
+    "saveFailed": "Não foi possível mudar a visibilidade.",
+    "cloneOnlyToggle": "Outros só podem clonar",
+    "cloneOnlyToggleHint": "Os demais veem e clonam, mas não editam este projeto."
   }
 }
