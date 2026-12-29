@@ -6,10 +6,11 @@
  * Backlog → Em andamento → Concluído, com arrastar e soltar.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/components/LanguageProvider';
-import { api } from '@/lib/psops/client/api';
+import { api, ErroRequisicao } from '@/lib/psops/client/api';
+import { encontrarDuplicados } from '@/lib/planejamento-duplicados';
 import type { Pessoa, RespostaPessoas } from '@/lib/psops/client/tipos';
 import {
   PLANEJAMENTO_CATEGORIAS,
@@ -228,6 +229,7 @@ function Conteudo() {
         <ModalItem
           key={editando}
           item={emEdicao}
+          itens={itens ?? []}
           pessoas={pessoas}
           euId={euId}
           onFechar={() => setEditando(null)}
@@ -277,8 +279,11 @@ function Card({ a, onAbrir }: { a: PlanejamentoItem; onAbrir: () => void }) {
   );
 }
 
+type ItemParecido = { id: string; titulo: string; status: string; responsavelNome: string | null; semelhanca: number };
+
 function ModalItem({
   item,
+  itens,
   pessoas,
   euId,
   onFechar,
@@ -286,6 +291,7 @@ function ModalItem({
   avisar,
 }: {
   item: PlanejamentoItem | null;
+  itens: PlanejamentoItem[];
   pessoas: Pessoa[];
   euId: string | null;
   onFechar: () => void;
@@ -302,6 +308,15 @@ function ModalItem({
   const [status, setStatus] = useState<PlanejamentoStatus>(item?.status ?? 'BACKLOG');
   const [ocupado, setOcupado] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
+  // Duplicidade: aviso enquanto digita (com os itens já carregados no quadro)
+  // e, se o servidor recusar ao salvar, confirmação "salvar mesmo assim".
+  const [recusados, setRecusados] = useState<ItemParecido[] | null>(null);
+  const tituloMudou = novo || titulo.trim() !== (item?.titulo ?? '');
+  const parecidos: ItemParecido[] = useMemo(
+    () => (tituloMudou && titulo.trim().length >= 4 ? encontrarDuplicados(titulo, itens, { ignorarId: item?.id }) : []),
+    [titulo, itens, item?.id, tituloMudou],
+  );
+  const listaParecidos = recusados ?? parecidos;
   const criadoEm = item ? new Date(item.criadoEm) : new Date();
 
   useEffect(() => {
@@ -314,7 +329,7 @@ function ModalItem({
 
   const podeSalvar = titulo.trim().length > 0 && categoria !== '' && !ocupado;
 
-  const salvar = async () => {
+  const salvar = async (permitirDuplicado = false) => {
     if (!podeSalvar) return;
     setOcupado(true);
     const corpo = {
@@ -323,6 +338,7 @@ function ModalItem({
       categoria,
       responsavelId: responsavelId || null,
       status,
+      ...(permitirDuplicado ? { permitirDuplicado: true } : {}),
     };
     try {
       if (novo) await api.post('/api/pre-sales-ops/planejamento', corpo);
@@ -330,6 +346,12 @@ function ModalItem({
       avisar(novo ? t('psops.planejamento.criado') : t('psops.planejamento.salvo'));
       await onSalvou();
     } catch (e) {
+      const dup = e instanceof ErroRequisicao && e.status === 409 ? (e.detalhe as any)?.duplicados : null;
+      if (Array.isArray(dup) && dup.length) {
+        setRecusados(dup);
+        setOcupado(false);
+        return;
+      }
       avisar((e as Error).message, 'erro');
       setOcupado(false);
     }
@@ -392,10 +414,43 @@ function ModalItem({
                 maxLength={200}
                 value={titulo}
                 disabled={ocupado}
-                onChange={(e) => setTitulo(e.target.value)}
+                onChange={(e) => { setTitulo(e.target.value); setRecusados(null); }}
                 placeholder={t('psops.planejamento.tituloPlaceholder')}
                 className={`${campo} font-bold`}
               />
+              {listaParecidos.length > 0 ? (
+                <div
+                  role={recusados ? 'alert' : 'status'}
+                  className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-amber-900 dark:border-amber-500/40 dark:bg-amber-900/20 dark:text-amber-100"
+                >
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-bold">
+                    <AlertTriangle size={14} aria-hidden />
+                    {recusados ? t('psops.planejamento.duplicadoRecusado') : t('psops.planejamento.duplicadoAviso')}
+                  </div>
+                  <ul className="mt-1.5 space-y-1">
+                    {listaParecidos.map((d) => (
+                      <li key={d.id} className="text-[12px] leading-snug">
+                        <span className="font-semibold">“{d.titulo}”</span>{' '}
+                        <span className="opacity-80">
+                          · {t(`psops.planejamento.coluna.${d.status}`)}
+                          {d.responsavelNome ? ` · ${d.responsavelNome}` : ''}
+                          {` · ${Math.round(d.semelhanca * 100)}%`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {recusados ? (
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={() => void salvar(true)}
+                      className={`${btnSecundario} mt-2`}
+                    >
+                      {novo ? t('psops.planejamento.criarMesmoAssim') : t('psops.planejamento.salvarMesmoAssim')}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div>

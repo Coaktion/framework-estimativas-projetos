@@ -1589,7 +1589,11 @@
       "simApagar": "Sim, apagar",
       "criado": "Item criado.",
       "salvo": "Item salvo.",
-      "apagado": "Item apagado."
+      "apagado": "Item apagado.",
+      "duplicadoAviso": "Já existe item parecido:",
+      "duplicadoRecusado": "Não salvei: já existe item parecido. É o mesmo trabalho?",
+      "criarMesmoAssim": "Não, é outro: criar mesmo assim",
+      "salvarMesmoAssim": "Não, é outro: salvar mesmo assim"
     }
   },
   "aeConfig": {

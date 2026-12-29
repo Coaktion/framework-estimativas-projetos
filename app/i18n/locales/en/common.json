@@ -1589,7 +1589,11 @@
       "simApagar": "Yes, delete",
       "criado": "Item created.",
       "salvo": "Item saved.",
-      "apagado": "Item deleted."
+      "apagado": "Item deleted.",
+      "duplicadoAviso": "A similar item already exists:",
+      "duplicadoRecusado": "Not saved: a similar item already exists. Is it the same work?",
+      "criarMesmoAssim": "No, it's different: create anyway",
+      "salvarMesmoAssim": "No, it's different: save anyway"
     }
   },
   "aeConfig": {

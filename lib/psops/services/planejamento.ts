@@ -6,7 +6,8 @@
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { PLANEJAMENTO_CATEGORIAS, PLANEJAMENTO_STATUS, type PlanejamentoItem } from '@/lib/planejamento';
-import { NaoEncontrado } from '../lib/http';
+import { encontrarDuplicados } from '@/lib/planejamento-duplicados';
+import { NaoEncontrado, RegraDeNegocio } from '../lib/http';
 import { pessoasPorId } from './usuarios';
 
 const texto = (max: number) => z.string().trim().max(max);
@@ -17,6 +18,8 @@ export const bodyCriarPlanejamento = z.object({
   categoria: z.enum(PLANEJAMENTO_CATEGORIAS),
   responsavelId: z.string().min(1).nullish(),
   status: z.enum(PLANEJAMENTO_STATUS).optional(),
+  /** Já viu os itens parecidos e quer criar mesmo assim. */
+  permitirDuplicado: z.boolean().optional(),
 });
 
 export const bodyEditarPlanejamento = z
@@ -26,6 +29,7 @@ export const bodyEditarPlanejamento = z
     categoria: z.enum(PLANEJAMENTO_CATEGORIAS),
     responsavelId: z.string().min(1).nullable(),
     status: z.enum(PLANEJAMENTO_STATUS),
+    permitirDuplicado: z.boolean(),
   })
   .partial();
 
@@ -66,11 +70,56 @@ export async function listarPlanejamento(prisma: PrismaClient) {
   return montar(prisma, linhas);
 }
 
+export interface PlanejamentoDuplicado {
+  id: string;
+  titulo: string;
+  status: string;
+  categoria: string;
+  responsavelNome: string | null;
+  semelhanca: number;
+}
+
+/** Itens com título parecido (ver lib/planejamento-duplicados.ts). */
+export async function duplicadosDoPlanejamento(
+  prisma: PrismaClient,
+  titulo: string,
+  ignorarId?: string | null,
+): Promise<PlanejamentoDuplicado[]> {
+  const linhas = await prisma.psOpsPlanejamentoItem.findMany({
+    select: { id: true, titulo: true, status: true, categoria: true, responsavelId: true },
+  });
+  const achados = encontrarDuplicados(titulo, linhas, { ignorarId });
+  if (!achados.length) return [];
+  const pessoas = await pessoasPorId(prisma, achados.map((a) => a.responsavelId));
+  return achados.map((a) => ({
+    id: a.id,
+    titulo: a.titulo,
+    status: a.status,
+    categoria: a.categoria,
+    responsavelNome: a.responsavelId ? (pessoas[a.responsavelId]?.nome ?? null) : null,
+    semelhanca: a.semelhanca,
+  }));
+}
+
+/** Erro 409 com os parecidos em `detalhe.duplicados`: a tela pede confirmação. */
+export class TituloDuplicado extends RegraDeNegocio {
+  constructor(readonly duplicados: PlanejamentoDuplicado[]) {
+    super(
+      `Já existe item parecido no Planejamento: ${duplicados.map((d) => `"${d.titulo}"`).join(', ')}.`,
+      { duplicados },
+    );
+  }
+}
+
 export async function criarPlanejamento(
   prisma: PrismaClient,
   dados: z.infer<typeof bodyCriarPlanejamento>,
   usuarioId: string,
 ) {
+  if (!dados.permitirDuplicado) {
+    const duplicados = await duplicadosDoPlanejamento(prisma, dados.titulo);
+    if (duplicados.length) throw new TituloDuplicado(duplicados);
+  }
   const status = dados.status ?? 'BACKLOG';
   const linha = await prisma.psOpsPlanejamentoItem.create({
     data: {
@@ -93,6 +142,11 @@ export async function editarPlanejamento(
 ) {
   const atual = await prisma.psOpsPlanejamentoItem.findUnique({ where: { id } });
   if (!atual) throw new NaoEncontrado('Item do planejamento');
+  // Renomear também checa duplicidade (contra os outros itens).
+  if (dados.titulo !== undefined && dados.titulo !== atual.titulo && !dados.permitirDuplicado) {
+    const duplicados = await duplicadosDoPlanejamento(prisma, dados.titulo, id);
+    if (duplicados.length) throw new TituloDuplicado(duplicados);
+  }
   const mudouStatus = dados.status !== undefined && dados.status !== atual.status;
   const linha = await prisma.psOpsPlanejamentoItem.update({
     where: { id },

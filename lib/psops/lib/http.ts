@@ -33,7 +33,8 @@ export class NaoEncontrado extends Error {
 
 export class RegraDeNegocio extends Error {
   readonly status = 409;
-  constructor(m: string) {
+  /** Dados para a tela agir (ex.: os itens duplicados), vão em `detalhe`. */
+  constructor(m: string, readonly detalhe?: unknown) {
     super(m);
   }
 }
@@ -53,7 +54,7 @@ export async function handler<T>(fn: () => Promise<T>) {
     if (e instanceof NaoAutenticado) return erro(401, e.message);
     if (e instanceof SemPermissao) return erro(403, e.message);
     if (e instanceof NaoEncontrado) return erro(404, e.message);
-    if (e instanceof RegraDeNegocio) return erro(409, e.message);
+    if (e instanceof RegraDeNegocio) return erro(409, e.message, e.detalhe);
     console.error('[psops] erro não tratado:', e);
     return erro(500, 'Erro interno.');
   }

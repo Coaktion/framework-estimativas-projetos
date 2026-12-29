@@ -31,9 +31,9 @@ export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
     key: '2026-12-29-estimativas-somente-clonar',
     release: '29/12/2026',
     title: {
-      pt: 'Estimativas: projeto "só clonar", Clonar projeto e excluir versões',
-      en: 'Estimates: "clone only" projects, Clone project and deleting versions',
-      es: 'Estimaciones: proyecto "solo clonar", Clonar proyecto y eliminar versiones',
+      pt: 'Estimativas "só clonar" e exclusão de versões; Planejamento no MCP',
+      en: '"Clone only" estimates and deleting versions; Planning in the MCP',
+      es: 'Estimaciones "solo clonar" y eliminar versiones; Planificación en el MCP',
     },
     summary: {
       pt: 'O dono pode deixar o projeto público só para consulta: os demais veem e clonam para um projeto próprio, sem editar o original.',
@@ -57,6 +57,14 @@ export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
         'Botão "Versões" no editor: lista todas as versões (horas, descrição, data e quem criou) e exclui as marcadas de uma vez. Cada versão só pode ser excluída pelo dono do projeto, por quem a criou ou por um admin; pelo menos uma tem que ficar. A exclusão é só na tela: um admin restaura em Admin › Estimativas excluídas.',
         '"Versions" button in the editor: lists every version (hours, description, date and who created it) and deletes the checked ones at once. A version can only be deleted by the project owner, its creator or an admin; at least one must remain. Deletion only hides it: an admin restores it in Admin › Deleted estimates.',
         'Botón "Versiones" en el editor: lista todas las versiones (horas, descripción, fecha y quién la creó) y elimina las marcadas de una vez. Cada versión solo la puede eliminar el dueño del proyecto, quien la creó o un admin; al menos una debe quedar. La eliminación es solo en pantalla: un admin la restaura en Admin › Estimaciones eliminadas.'),
+      item('2026-12-29', 'new', 'planejamento',
+        'Planejamento no MCP do Tool Center: listar itens (com filtros), checar duplicidade, criar, editar ou mover cards e ver quem pode ser responsável. Segue o nível do Pre-Sales Ops (Só leitura não cria nem edita); apagar continua só na tela.',
+        'Planning in the Tool Center MCP: list items (with filters), check for duplicates, create, edit or move cards and see who can be assigned. It follows the Pre-Sales Ops level (Read only cannot create or edit); deleting is still only in the UI.',
+        'Planificación en el MCP del Tool Center: listar ítems (con filtros), revisar duplicados, crear, editar o mover tarjetas y ver quién puede ser responsable. Sigue el nivel de Pre-Sales Ops (Solo lectura no crea ni edita); eliminar sigue solo en la pantalla.'),
+      item('2026-12-29', 'improved', 'planejamento',
+        'Checagem de duplicidade: ao digitar o título de um item novo aparecem os parecidos (sem acento, caixa ou palavras vazias, inclusive concluídos). Criar ou renomear com título parecido pede confirmação na tela, e o MCP só cria com confirmação explícita.',
+        'Duplicate check: while you type a new item\'s title, similar items show up (ignoring accents, case and filler words, including done ones). Creating or renaming with a similar title asks for confirmation in the UI, and the MCP only creates with explicit confirmation.',
+        'Revisión de duplicados: al escribir el título de un ítem nuevo aparecen los parecidos (sin acentos, mayúsculas ni palabras vacías, incluso los concluidos). Crear o renombrar con un título parecido pide confirmación en la pantalla, y el MCP solo crea con confirmación explícita.'),
     ],
   },
   {

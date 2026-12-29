@@ -9,7 +9,8 @@
  * A rota fica fora do middleware de login (ver middleware.ts) e se protege
  * sozinha: sem chave válida, 401 antes de qualquer coisa.
  *
- * As ferramentas só leem, criam projeto e criam versão nova (lib/toolcenter.ts).
+ * As ferramentas só leem, criam projeto e criam versão nova (lib/toolcenter.ts),
+ * cuidam do Scoping, do Changelog e do Planejamento (lib/toolcenter-*.ts).
  */
 
 import { NextResponse } from 'next/server';
@@ -32,6 +33,15 @@ import {
   estimateInput, createEstimateVersion,
   getVersionInput, getVersion,
 } from '@/lib/toolcenter';
+import { PLANEJAMENTO_CATEGORIAS, PLANEJAMENTO_STATUS } from '@/lib/planejamento';
+import {
+  canReadPlanejamento,
+  planejamentoListInput, planejamentoList,
+  planejamentoCheckInput, planejamentoCheckDuplicates,
+  planejamentoCreateInput, planejamentoCreate,
+  planejamentoUpdateInput, planejamentoUpdate,
+  planejamentoPeopleInput, planejamentoPeople,
+} from '@/lib/toolcenter-planejamento';
 import {
   scopingToolsEnabled,
   listTracksInput, scopingListTracks,
@@ -62,6 +72,10 @@ const INSTRUCTIONS = [
     'Changelog: changelog_list para ver os rascunhos existentes; changelog_create_draft para criar um rascunho (título, resumo e itens em pt, en e es; feature = área do Tool Center);',
     'changelog_update_draft para ajustar um rascunho. Publicar é só pela tela do Changelog, depois de revisar.',
   ] : []),
+  'Planejamento (kanban interno do pré-vendas: BACKLOG → DOING → DONE; categorias TOOL_CENTER, ESTRUTURACAO, PROCESSOS, DOCUMENTACOES):',
+  'planejamento_list para ver os itens; ANTES de criar, planejamento_check_duplicates com o título;',
+  'planejamento_create recusa título parecido com item existente: mostre os parecidos ao usuário e, se for o mesmo trabalho, use planejamento_update; só repita com allowDuplicate: true se o usuário confirmar que é outro trabalho.',
+  'planejamento_update edita ou move o card (status). planejamento_people lista quem pode ser responsável ("me" = você). Apagar é só pela tela.',
   ...(scopingToolsEnabled ? [
     'Scoping a partir de uma gravação: (1) leia a transcrição com as ferramentas de reunião que você tiver;',
     '(2) scoping_search_sessions (ou scoping_create_session) para achar a sessão; (3) scoping_get_session (sem onlyOpen, para ver também o que o pré-vendas já anotou) e scoping_get_notes;',
@@ -548,10 +562,105 @@ const CHANGELOG_TOOLS: Tool[] = [
   },
 ];
 
+const PLAN_CATEGORY = { type: 'string', enum: PLANEJAMENTO_CATEGORIAS, description: 'TOOL_CENTER, ESTRUTURACAO (Estruturação), PROCESSOS ou DOCUMENTACOES (Documentações).' };
+const PLAN_STATUS = { type: 'string', enum: PLANEJAMENTO_STATUS, description: 'BACKLOG (a fazer), DOING (em andamento) ou DONE (concluído).' };
+
+const PLANEJAMENTO_TOOLS: Tool[] = [
+  {
+    name: 'planejamento_list',
+    title: 'Planejamento: listar itens',
+    description: 'Itens do kanban do Planejamento (Pre Sales Ops), mais novos primeiro, com contagem por coluna. Filtros opcionais por status, categoria, responsável e texto.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: PLAN_STATUS,
+        category: PLAN_CATEGORY,
+        assignee: { type: 'string', description: 'id do responsável (planejamento_people), "me" ou "none" (sem responsável).' },
+        query: { type: 'string', description: 'Busca no título e na descrição.' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Padrão: 50.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+    input: planejamentoListInput,
+    run: planejamentoList,
+  },
+  {
+    name: 'planejamento_check_duplicates',
+    title: 'Planejamento: checar duplicidade',
+    description: 'Procura itens com título parecido (sem acento, caixa ou palavras vazias; inclui concluídos). Use antes de criar ou renomear um item.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        ignoreId: { type: 'string', description: 'Ao renomear: id do próprio item, para não comparar com ele mesmo.' },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+    input: planejamentoCheckInput,
+    run: planejamentoCheckDuplicates,
+  },
+  {
+    name: 'planejamento_create',
+    title: 'Planejamento: criar item',
+    description: 'Cria um card no Planejamento. Se já existir item com título parecido, NÃO cria e devolve os parecidos; só repita com allowDuplicate: true se o usuário confirmar que é outro trabalho.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Título curto e específico (até 200 caracteres).' },
+        description: { type: 'string' },
+        category: PLAN_CATEGORY,
+        status: { ...PLAN_STATUS, description: 'Padrão: BACKLOG.' },
+        assigneeId: { type: 'string', description: 'id de planejamento_people ou "me". Omitido: sem responsável.' },
+        allowDuplicate: { type: 'boolean', description: 'Criar mesmo havendo item parecido (só com confirmação do usuário).' },
+      },
+      required: ['title', 'category'],
+      additionalProperties: false,
+    },
+    annotations: CREATES,
+    input: planejamentoCreateInput,
+    run: planejamentoCreate,
+  },
+  {
+    name: 'planejamento_update',
+    title: 'Planejamento: editar ou mover item',
+    description: 'Edita um card (id de planejamento_list) ou o move de coluna pelo status. Campo omitido continua como está. Renomear para um título parecido com outro item exige allowDuplicate: true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        description: { type: ['string', 'null'] },
+        category: PLAN_CATEGORY,
+        status: PLAN_STATUS,
+        assigneeId: { type: ['string', 'null'], description: 'id, "me", ou null para tirar o responsável.' },
+        allowDuplicate: { type: 'boolean' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    input: planejamentoUpdateInput,
+    run: planejamentoUpdate,
+  },
+  {
+    name: 'planejamento_people',
+    title: 'Planejamento: pessoas',
+    description: 'Quem pode ser responsável por um item (usuários com acesso ao Pre-Sales Ops), com o seu id em "me".',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+    input: planejamentoPeopleInput,
+    run: planejamentoPeople,
+  },
+];
+
 const ALL_TOOLS: Tool[] = [
   ...TOOLS,
   ...(scopingToolsEnabled ? SCOPING_TOOLS : []),
   ...(changelogToolsEnabled ? CHANGELOG_TOOLS : []),
+  ...PLANEJAMENTO_TOOLS,
 ];
 
 /**
@@ -566,12 +675,16 @@ const WRITE_TOOLS: Record<string, AccessArea> = {
   scoping_propose_answers: 'scoping',
   scoping_set_pending: 'scoping',
   scoping_append_notes: 'scoping',
+  planejamento_create: 'preSalesOps',
+  planejamento_update: 'preSalesOps',
 };
 
 function toolsFor(ctx: ToolCenterContext): Tool[] {
   return ALL_TOOLS.filter((tool) => {
     // Changelog: só para quem escreve no changelog (ferramentas do SE / admin).
     if (tool.name.startsWith('changelog_')) return canEditChangelog(ctx);
+    // Planejamento: só para quem tem acesso ao Pre-Sales Ops.
+    if (tool.name.startsWith('planejamento_') && !canReadPlanejamento(ctx)) return false;
     const area = WRITE_TOOLS[tool.name];
     return !area || canWriteArea(ctx.user as any, area);
   });
