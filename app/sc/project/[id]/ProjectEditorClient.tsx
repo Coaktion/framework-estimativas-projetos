@@ -42,7 +42,7 @@ import { Fragment, useState, useMemo, useEffect, useTransition, useRef, useCallb
 import {
   Save, Copy, Download, Link as LinkIcon, Box, Check, ChevronDown, Plus, Trash2, Search, Zap, Layout, Settings, Users, Loader2,
   CheckSquare, MessageSquare, AlertTriangle, ShieldCheck, CheckCircle2, RotateCcw, EyeOff, Eye, X, ChevronRight,
-  ArrowUp, ArrowDown, Pencil, Rows3, Columns2, LayoutGrid, ChevronsUpDown
+  ArrowUp, ArrowDown, Pencil, Rows3, Columns2, LayoutGrid, ChevronsUpDown, History
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -50,6 +50,7 @@ import { saveProjectVersionAction, cloneProjectVersionAction } from './actions';
 import { nextVersionNumber, versionNameFor } from '@/lib/version-utils';
 import { renameProjectAction, updateProjectVisibilityAction } from '../../actions';
 import CloneProjectDialog, { visibilityOf, useVisibilityOptions } from '../../CloneProjectDialog';
+import VersionsDialog from './VersionsDialog';
 import { deleteProjectVersionAction, updateVersionDescriptionAction } from './actions';
 import { useSession } from 'next-auth/react';
 import MigrationSummary from '@/components/MigrationSummary';
@@ -2334,6 +2335,18 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
     || Number(project?.ownerId) === Number(sessionUser.id)
     || Number(currentVersion?.createdBy) === Number(sessionUser.id)
   );
+  // Janela "Versões": lista todas e exclui as marcadas.
+  const [isVersionsOpen, setIsVersionsOpen] = useState(false);
+  const handleVersionsDeleted = (ids: number[]) => {
+    setIsVersionsOpen(false);
+    if (currentVersion && ids.includes(currentVersion.id)) {
+      // A versão aberta saiu: abre a mais recente que sobrou.
+      savedStateRef.current = serializedState; // a guarda não pergunta de novo
+      router.push(`/sc/project/${project.id}`);
+    } else {
+      router.refresh();
+    }
+  };
   const handleDeleteVersion = () => {
     if (!currentVersion) return;
     if (!confirm(t('editor.deleteVersionConfirm', { name: versionName }))) return;
@@ -2758,6 +2771,18 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
       {ownerLocked && canClone
         ? <OwnerLockedNotice owner={project.owner?.name} onClone={() => setIsCloneProjectOpen(true)} />
         : readOnly && <ReadOnlyNotice />}
+      {isVersionsOpen && (
+        <VersionsDialog
+          projectId={project.id}
+          versions={allVersions}
+          currentVersionId={currentVersion?.id}
+          userId={Number(sessionUser.id)}
+          isOwnerOrAdmin={Boolean(sessionUser.isAdmin) || Number(project?.ownerId) === Number(sessionUser.id)}
+          readOnly={readOnly}
+          onClose={() => setIsVersionsOpen(false)}
+          onDeleted={handleVersionsDeleted}
+        />
+      )}
       {isCloneProjectOpen && currentVersion && (
         <CloneProjectDialog
           project={{ id: project.id, name: projectName }}
@@ -2823,6 +2848,19 @@ export default function ProjectEditorClient({ project, categories, categoryLabel
                   </select>
                   <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
+                {allVersions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsVersionsOpen(true)}
+                    disabled={isPending}
+                    title={t('versions.title')}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-caption font-medium text-brand-dark hover:border-slate-400 shadow-sm transition-colors disabled:opacity-50 shrink-0"
+                  >
+                    <History className="w-3.5 h-3.5" />
+                    {t('versions.button')}
+                    <span className="text-slate-400 tabular-nums">{allVersions.length}</span>
+                  </button>
+                )}
                 {canManage && (
                   <>
                     <span className="text-caption font-medium text-slate-400 pl-2 shrink-0">{t('visibility.label')}</span>

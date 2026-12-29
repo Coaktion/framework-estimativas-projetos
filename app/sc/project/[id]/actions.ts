@@ -205,3 +205,40 @@ export async function deleteProjectVersionAction(projectId: number, versionId: n
   revalidatePath('/sc');
   return { ok: true as const };
 }
+
+/**
+ * Exclui VÁRIAS versões de uma vez (janela "Versões" do editor), SÓ NA TELA,
+ * com as mesmas regras de deleteProjectVersionAction: cada versão só sai se o
+ * usuário for admin, dono do projeto ou quem a criou. Pelo menos uma versão
+ * tem que sobrar (para tirar todas, exclui-se o projeto). Tudo ou nada.
+ */
+export async function deleteProjectVersionsAction(projectId: number, versionIds: number[]) {
+  const session = await getServerSession(authOptions);
+  if (!canWriteArea(session?.user as any, 'scopes')) {
+    throw new Error(getServerT()('errors.notAuthorized'));
+  }
+  const user = session!.user as any;
+  const project = await assertProjectAccess(projectId, user, 'edit');
+  const wanted = Array.from(new Set((versionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
+  if (!wanted.length) return { ok: true as const, count: 0 };
+
+  const versions = await prisma.projectVersion.findMany({
+    where: { id: { in: wanted }, projectId: project.id, deletedAt: null },
+    select: { id: true, createdBy: true },
+  });
+  if (versions.length !== wanted.length) throw new Error('Version not found');
+  const isOwnerOrAdmin = !!user.isAdmin || project.ownerId === Number(user.id);
+  if (!isOwnerOrAdmin && versions.some((v) => v.createdBy !== Number(user.id))) {
+    throw new Error(getServerT()('errors.notAuthorized'));
+  }
+  const remaining = await prisma.projectVersion.count({ where: { projectId: project.id, deletedAt: null } });
+  if (remaining - versions.length < 1) return { ok: false as const, reason: 'last_version' as const };
+
+  await prisma.projectVersion.updateMany({
+    where: { id: { in: versions.map((v) => v.id) }, projectId: project.id, deletedAt: null },
+    data: { deletedAt: new Date(), deletedBy: Number(user.id) || null },
+  });
+  revalidatePath(`/sc/project/${projectId}`);
+  revalidatePath('/sc');
+  return { ok: true as const, count: versions.length };
+}

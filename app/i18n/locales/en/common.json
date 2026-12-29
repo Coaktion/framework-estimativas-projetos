@@ -3188,5 +3188,20 @@
     "saveFailed": "Could not change the visibility.",
     "cloneOnlyToggle": "Others can only clone",
     "cloneOnlyToggleHint": "Others can see and clone this project, but not edit it."
+  },
+  "versions": {
+    "button": "Versions",
+    "title": "Versions",
+    "subtitle": "Check the versions you want to delete. They leave the list; an admin can restore them in Admin › Deleted estimates.",
+    "subtitleReadOnly": "All saved versions of this project.",
+    "select": "Select",
+    "open": "open",
+    "notYours": "Only the project owner, the version's creator or an admin can delete it.",
+    "deleteSelected_one": "Delete {{count}} version",
+    "deleteSelected_other": "Delete {{count}} versions",
+    "confirm_one": "Delete version {{names}}? It leaves the list; an admin can restore it.",
+    "confirm_other": "Delete {{count}} versions ({{names}})? They leave the list; an admin can restore them.",
+    "keepOne": "At least one version must remain. To remove them all, delete the project.",
+    "restoreHint": "Nothing is deleted for good: an admin can restore."
   }
 }

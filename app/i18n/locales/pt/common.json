@@ -3188,5 +3188,20 @@
     "saveFailed": "Não foi possível mudar a visibilidade.",
     "cloneOnlyToggle": "Outros só podem clonar",
     "cloneOnlyToggleHint": "Os demais veem e clonam, mas não editam este projeto."
+  },
+  "versions": {
+    "button": "Versões",
+    "title": "Versões",
+    "subtitle": "Marque as versões que quer excluir. Elas saem da lista; um admin pode restaurá-las em Admin › Estimativas excluídas.",
+    "subtitleReadOnly": "Todas as versões salvas deste projeto.",
+    "select": "Selecionar",
+    "open": "aberta",
+    "notYours": "Só o dono do projeto, quem criou a versão ou um admin pode excluí-la.",
+    "deleteSelected_one": "Excluir {{count}} versão",
+    "deleteSelected_other": "Excluir {{count}} versões",
+    "confirm_one": "Excluir a versão {{names}}? Ela sai da lista; um admin pode restaurá-la.",
+    "confirm_other": "Excluir {{count}} versões ({{names}})? Elas saem da lista; um admin pode restaurá-las.",
+    "keepOne": "Pelo menos uma versão precisa ficar. Para tirar todas, exclua o projeto.",
+    "restoreHint": "Nada é apagado de vez: um admin restaura."
   }
 }

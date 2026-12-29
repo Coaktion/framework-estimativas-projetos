@@ -31,9 +31,9 @@ export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
     key: '2026-12-29-estimativas-somente-clonar',
     release: '29/12/2026',
     title: {
-      pt: 'Estimativas: projeto público "só clonar" e Clonar projeto',
-      en: 'Estimates: "clone only" public projects and Clone project',
-      es: 'Estimaciones: proyecto público "solo clonar" y Clonar proyecto',
+      pt: 'Estimativas: projeto "só clonar", Clonar projeto e excluir versões',
+      en: 'Estimates: "clone only" projects, Clone project and deleting versions',
+      es: 'Estimaciones: proyecto "solo clonar", Clonar proyecto y eliminar versiones',
     },
     summary: {
       pt: 'O dono pode deixar o projeto público só para consulta: os demais veem e clonam para um projeto próprio, sem editar o original.',
@@ -53,6 +53,10 @@ export const CODE_CHANGELOG_DRAFTS: CodeChangelogDraft[] = [
         'A regra vale também na API e no MCP: num projeto "só clonar" de outra pessoa não dá para gravar versão, e a Calculadora AE não o oferece como destino da estimativa.',
         'The rule also applies to the API and the MCP: you cannot save a version to someone else\'s "clone only" project, and the AE Calculator does not offer it as a destination for the estimate.',
         'La regla también vale en la API y el MCP: en un proyecto "solo clonar" de otra persona no se puede guardar versión, y la Calculadora AE no lo ofrece como destino de la estimación.'),
+      item('2026-12-29', 'new', 'estimates',
+        'Botão "Versões" no editor: lista todas as versões (horas, descrição, data e quem criou) e exclui as marcadas de uma vez. Cada versão só pode ser excluída pelo dono do projeto, por quem a criou ou por um admin; pelo menos uma tem que ficar. A exclusão é só na tela: um admin restaura em Admin › Estimativas excluídas.',
+        '"Versions" button in the editor: lists every version (hours, description, date and who created it) and deletes the checked ones at once. A version can only be deleted by the project owner, its creator or an admin; at least one must remain. Deletion only hides it: an admin restores it in Admin › Deleted estimates.',
+        'Botón "Versiones" en el editor: lista todas las versiones (horas, descripción, fecha y quién la creó) y elimina las marcadas de una vez. Cada versión solo la puede eliminar el dueño del proyecto, quien la creó o un admin; al menos una debe quedar. La eliminación es solo en pantalla: un admin la restaura en Admin › Estimaciones eliminadas.'),
     ],
   },
   {

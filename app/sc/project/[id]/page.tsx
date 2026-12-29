@@ -54,6 +54,8 @@ export default async function ProjectEditorPage({
   const versionRows = await prisma.projectVersion.findMany({
     where: { projectId },
     orderBy: { createdAt: 'desc' },
+    // Nome de quem criou (janela "Versões"); só o nome, nada mais do usuário.
+    include: { creator: { select: { name: true } } },
   });
   const allVersions = versionRows.filter((v) => !v.deletedAt);
   const requested = versionId ? versionRows.find(v => v.id === versionId) : null;
